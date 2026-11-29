@@ -104,7 +104,7 @@ const FR=[
 ["◐ Контраст: високий","◐ Contrast: high"],["◐ Контраст","◐ Contrast"],["Високий контраст для полотна й панелей (чорне на білому, чітка рамка)","High contrast for the canvas and the panels (black on white, bold outlines)"],
 ["Ліній немає","No lines"],["Перемалювати не вдалося","Could not redraw"],[": зсув dx ",": offset dx "],
 /* a11y end */];
-const LK="atlas-diagram-lang",LW="atlas-diagram-wlang";let L="uk",W="auto";try{L=localStorage.getItem(LK)||(/^uk|^ru/i.test(navigator.language||"")?"uk":"en");W=localStorage.getItem(LW)||"auto"}catch(e){}if(!["auto","uk","en"].includes(W))W="auto";
+const LK="atlas-diagram-lang",LW="atlas-diagram-wlang";let L=(I._model||{}).lang==="uk"?"uk":"en",W="auto";try{L=localStorage.getItem(LK)||L;W=localStorage.getItem(LW)||"auto"}catch(e){}if(!["auto","uk","en"].includes(W))W="auto";
 const TB=["title","aria-label","placeholder"],SKIP=n=>n.closest&&n.closest("#lg,#wlg,.ptitle,textarea,pre,script,style");
 FR.sort((a,b)=>b[0].length-a[0].length);
 const tr=s=>{const t=s.trim();if(!t||!/[А-Яа-яІіЇїЄєҐґ]/.test(t))return s;const lead=s.slice(0,s.indexOf(t)),tail=s.slice(lead.length+t.length);

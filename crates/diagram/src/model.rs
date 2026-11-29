@@ -64,7 +64,7 @@ pub struct Model {
     /// Per node kind drawing options (box shape, stereotype text). Without an entry a kind keeps its built-in look.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub kinds: BTreeMap<Kind, KindStyle>,
-    /// Language of the legend, column headings and captions the renderer writes (`uk` by default, or `en`).
+    /// Language of the legend, column headings and captions the renderer writes (`en` by default, or `uk`).
     #[serde(default)]
     pub lang: Lang,
     /// How the picture starts: `columns` (the default; roles side by side), `bands` or `layers` (long chains and
@@ -536,10 +536,10 @@ pub enum ArrowStyle {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum Lang {
-    /// Ukrainian (the default).
-    #[default]
+    /// Ukrainian.
     Uk,
-    /// English.
+    /// English (the default).
+    #[default]
     En,
 }
 

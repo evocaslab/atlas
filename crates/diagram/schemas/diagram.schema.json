@@ -56,9 +56,9 @@
       }
     },
     "lang": {
-      "description": "Language of the legend, column headings and captions the renderer writes (`uk` by default, or `en`).",
+      "description": "Language of the legend, column headings and captions the renderer writes (`en` by default, or `uk`).",
       "$ref": "#/$defs/Lang",
-      "default": "uk"
+      "default": "en"
     },
     "nodes": {
       "description": "Data and programs, drawn in columns by role in this order.",
@@ -598,12 +598,12 @@
       "description": "The language of the texts the renderer writes itself (legend, column headings, captions).",
       "oneOf": [
         {
-          "description": "Ukrainian (the default).",
+          "description": "Ukrainian.",
           "type": "string",
           "const": "uk"
         },
         {
-          "description": "English.",
+          "description": "English (the default).",
           "type": "string",
           "const": "en"
         }

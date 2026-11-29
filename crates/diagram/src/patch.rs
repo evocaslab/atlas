@@ -1352,7 +1352,7 @@ mod tests {
     #[test]
     fn page_edits_for_kinds_and_lang_become_patches_and_clear_again() {
         let edits = crate::edits::Edits::parse(
-            r#"{"lang":"en","kinds":{"document":{"shape":"note","stereotype":true},"datum":{"line_width":3}}}"#,
+            r#"{"lang":"uk","kinds":{"document":{"shape":"note","stereotype":true},"datum":{"line_width":3}}}"#,
         )
         .unwrap();
         let mut written = Vec::new();
@@ -1363,7 +1363,7 @@ mod tests {
             text = apply(&text, o).unwrap();
         }
         let m = crate::model::Model::parse(&text).unwrap();
-        assert_eq!(m.lang, Lang::En);
+        assert_eq!(m.lang, Lang::Uk);
         assert_eq!(m.kinds.len(), 2, "{text}");
         let undo = crate::edits::Edits::parse(
             r#"{"lang":"","kinds":{"document":{"shape":null,"stereotype":null},"datum":{"line_width":null}}}"#,
@@ -1374,9 +1374,14 @@ mod tests {
             text = apply(&text, &o).unwrap();
         }
         assert_eq!(text, Y);
+        assert_eq!(
+            crate::model::Model::parse(&text).unwrap().lang,
+            Lang::En,
+            "no `lang` is English"
+        );
         let mut model = crate::model::Model::parse(Y).unwrap();
         edits.apply(&mut model).unwrap();
-        assert_eq!(model.lang, Lang::En);
+        assert_eq!(model.lang, Lang::Uk);
         assert_eq!(model.kinds.len(), 2);
         crate::model::Model::parse("lang: de\nnodes: []\n").unwrap_err();
     }

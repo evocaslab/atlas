@@ -32,7 +32,7 @@ fn with(text: &str, extra: &str) -> Model {
 
 #[test]
 fn lineage_model_says_source_without_division() {
-    let uk = with(LINEAGE, "");
+    let uk = with(LINEAGE, "lang: uk\n");
     assert!(uk.uses_lineage());
     assert_eq!(uk.kind_legend(Kind::Source), "Джерело");
     let svg = render_svg(&uk, "full").unwrap();
@@ -41,8 +41,12 @@ fn lineage_model_says_source_without_division() {
         !svg.contains("Підрозділ"),
         "no division unless the model asks"
     );
-    let en = with(LINEAGE, "lang: en\n");
-    assert_eq!(en.kind_legend(Kind::Source), "Source");
+    let en = with(LINEAGE, "");
+    assert_eq!(
+        en.kind_legend(Kind::Source),
+        "Source",
+        "no `lang` is English"
+    );
     let svg = render_svg(&en, "full").unwrap();
     assert!(svg.contains(">Source<") && !svg.contains("Division"));
 }
@@ -51,7 +55,7 @@ fn lineage_model_says_source_without_division() {
 fn division_caption_only_when_the_model_asks() {
     let asks =
         "kinds:\n  source: {legend: {uk: \"Підрозділ або джерело\", en: \"Division or source\"}}\n";
-    let uk = with(LINEAGE, asks);
+    let uk = with(LINEAGE, &format!("lang: uk\n{asks}"));
     assert!(
         render_svg(&uk, "full")
             .unwrap()
@@ -67,7 +71,7 @@ fn division_caption_only_when_the_model_asks() {
 
 #[test]
 fn structure_model_gets_a_generic_caption() {
-    let uk = with(STRUCTURE, "");
+    let uk = with(STRUCTURE, "lang: uk\n");
     assert!(!uk.uses_lineage());
     assert_eq!(uk.kind_legend(Kind::Source), "Група");
     assert_eq!(
@@ -86,7 +90,7 @@ fn structure_model_gets_a_generic_caption() {
 fn model_names_its_own_caption_per_kind_and_language() {
     let kinds = "kinds:\n  datum: {shape: database, legend: {uk: \"Таблиця\", en: \"Table\"}}\n  \
                  source: {legend: {uk: \"Група таблиць\", en: \"Table group\"}}\n";
-    let uk = with(LINEAGE, kinds);
+    let uk = with(LINEAGE, &format!("lang: uk\n{kinds}"));
     assert_eq!(uk.kind_legend(Kind::Source), "Група таблиць");
     assert_eq!(uk.kind_legend(Kind::Datum), "Таблиця");
     let svg = render_svg(&uk, "full").unwrap();
@@ -112,7 +116,10 @@ fn one_language_given_serves_both() {
         "lang: en\nkinds:\n  datum: {legend: {uk: \"Таблиця\"}}\n",
     );
     assert_eq!(m.kind_legend(Kind::Datum), "Таблиця");
-    let blank = with(STRUCTURE, "kinds:\n  datum: {legend: {uk: \" \"}}\n");
+    let blank = with(
+        STRUCTURE,
+        "lang: uk\nkinds:\n  datum: {legend: {uk: \" \"}}\n",
+    );
     assert_eq!(
         blank.kind_legend(Kind::Datum),
         "Дані, не файл",
