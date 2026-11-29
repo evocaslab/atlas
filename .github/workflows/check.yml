@@ -1,5 +1,5 @@
 # The gate on every push, pull request and merge-queue group: the prek hooks on all files (the same as `just q-check`).
-# The runner's rustup installs the toolchain pinned in rust-toolchain.toml on the first cargo call.
+# The runner's rustup installs the toolchain pinned in rust-toolchain.toml on the first cargo or rustc call.
 # Runs on a GitHub-hosted runner only. The job name `gate` is the required status check of the ruleset on `main`.
 # Actions are pinned by full commit SHA (Dependabot updates the pin and the version comment together).
 name: check
@@ -28,6 +28,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      # Caches ~/.cargo and target/; the key hashes Cargo.lock, rust-toolchain.toml and `rustc -vV`
+      # (that call makes rustup install the pinned toolchain here, before the hooks run).
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Run the hooks
         run: uvx prek@0.5.10 run --all-files
       - name: No fixer changed a file
