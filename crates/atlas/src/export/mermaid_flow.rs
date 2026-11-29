@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 
 use evocaslab_atlas_diagram::flow::{FlowChart, FlowEdge, FlowNode, Shape};
 
-use super::{mm_id, mm_text};
+use super::mermaid::{mm_id, mm_text};
 
 /// An id Mermaid takes for a subgraph: letters, digits and `_` only.
 fn plain_id(text: &str) -> String {
