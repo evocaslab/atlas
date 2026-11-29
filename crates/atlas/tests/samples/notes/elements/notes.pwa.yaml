@@ -1,0 +1,7 @@
+id: notes.pwa
+kind: container
+name: "PWA"
+parent: notes
+tech: "Vue 3, TypeScript"
+sources:
+  - {kind: folder, ref: "web/src"}

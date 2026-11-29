@@ -1,0 +1,5 @@
+id: shop.api--charges--payments
+from: shop.api
+to: payments
+label: "creates charges"
+tech: "HTTPS"

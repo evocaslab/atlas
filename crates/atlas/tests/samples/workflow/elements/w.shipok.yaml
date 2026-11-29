@@ -1,0 +1,6 @@
+id: w.shipok
+kind: component
+name: "Ship ok?"
+parent: w
+tags: [decision]
+lane: Supervisor

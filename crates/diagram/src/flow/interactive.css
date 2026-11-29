@@ -1,0 +1,71 @@
+svg.atlas-i .atlas-play{display:none}
+svg.atlas-i.atlas-js .atlas-play{display:inline}
+svg.atlas-i .atlas-node,svg.atlas-i .atlas-edge,svg.atlas-i .atlas-play,svg.atlas-i .atlas-btn{cursor:pointer}
+svg.atlas-i{--atlas-ink:#1F2328;--atlas-btn:#F6F8FA;--atlas-line:#6E7781}
+@media (prefers-color-scheme:dark){svg.atlas-i{--atlas-ink:#E6EDF3;--atlas-btn:#21262D;--atlas-line:#8B949E}}
+:root[data-theme="light"] svg.atlas-i{--atlas-ink:#1F2328;--atlas-btn:#F6F8FA;--atlas-line:#6E7781}
+:root[data-theme="dark"] svg.atlas-i{--atlas-ink:#E6EDF3;--atlas-btn:#21262D;--atlas-line:#8B949E}
+svg.atlas-i .atlas-btn rect{fill:var(--atlas-btn);stroke:var(--atlas-line);stroke-width:1.5}
+svg.atlas-i .atlas-btn text{fill:var(--atlas-ink);pointer-events:none;font-family:inherit}
+svg.atlas-i .atlas-btn path.f{fill:var(--atlas-ink);pointer-events:none}
+svg.atlas-i .atlas-btn path.s{fill:none;stroke:var(--atlas-ink);stroke-width:1.6;pointer-events:none}
+svg.atlas-i .atlas-btn[aria-pressed="true"] rect{stroke:var(--atlas-hl);stroke-width:2.5}
+svg.atlas-i .atlas-btn.atlas-off,svg.atlas-i .atlas-btn[aria-disabled="true"]{opacity:.55}
+svg.atlas-i .atlas-btn:focus{outline:none}
+svg.atlas-i .atlas-btn:focus-visible rect{stroke:#D97706;stroke-width:3}
+svg.atlas-i{--atlas-on-hl:#FFFFFF}
+@media (prefers-color-scheme:dark){svg.atlas-i{--atlas-on-hl:#1F2328}}
+:root[data-theme="light"] svg.atlas-i{--atlas-on-hl:#FFFFFF}
+:root[data-theme="dark"] svg.atlas-i{--atlas-on-hl:#1F2328}
+svg.atlas-i .atlas-main rect{fill:var(--atlas-hl);stroke:var(--atlas-hl)}
+svg.atlas-i .atlas-main text,svg.atlas-i .atlas-main path.f{fill:var(--atlas-on-hl);font-weight:600}
+svg.atlas-i .atlas-main path.s{stroke:var(--atlas-on-hl)}
+svg.atlas-i .atlas-main:focus-visible rect{stroke:var(--atlas-ink);stroke-width:3}
+svg.atlas-i .atlas-sep{stroke:var(--atlas-line);stroke-width:1.5}
+svg.atlas-i .atlas-count text{fill:var(--atlas-ink);font-variant-numeric:tabular-nums}
+svg.atlas-i .atlas-tip{pointer-events:none}
+svg.atlas-i .atlas-tip rect{fill:var(--atlas-ink)}
+svg.atlas-i .atlas-tip text{fill:var(--atlas-btn)}
+svg.atlas-i:not(.atlas-js) .atlas-bar,svg.atlas-i:not(.atlas-js) .atlas-tip{display:none}
+@media print{svg.atlas-i .atlas-tip{display:none}}
+svg.atlas-i .atlas-jump{touch-action:none}
+svg.atlas-i .atlas-jump circle{pointer-events:none}
+svg.atlas-i .atlas-jump .atlas-tick{fill:var(--atlas-line)}
+svg.atlas-i .atlas-jump .atlas-thumb{fill:var(--atlas-hl);stroke:var(--atlas-ink);stroke-width:1.5}
+svg.atlas-i .atlas-label{cursor:pointer}
+svg.atlas-i .atlas-hit{pointer-events:stroke}
+svg.atlas-i{--atlas-hl:#C2410C;--atlas-up:#1D4ED8;--atlas-hint:#57606A}
+@media (prefers-color-scheme:dark){svg.atlas-i{--atlas-hl:#FBBF24;--atlas-up:#60A5FA;--atlas-hint:#9AA4AF}}
+:root[data-theme="light"] svg.atlas-i{--atlas-hl:#C2410C;--atlas-up:#1D4ED8;--atlas-hint:#57606A}
+:root[data-theme="dark"] svg.atlas-i{--atlas-hl:#FBBF24;--atlas-up:#60A5FA;--atlas-hint:#9AA4AF}
+svg.atlas-i .atlas-hint{fill:var(--atlas-hint);pointer-events:none}
+svg.atlas-i:not(.atlas-js) .atlas-hint{display:none}
+svg.atlas-i.atlas-dim .atlas-node,svg.atlas-i.atlas-dim .atlas-edge,svg.atlas-i.atlas-dim .atlas-label{opacity:.18}
+svg.atlas-i.atlas-dim .atlas-path{opacity:.75}
+svg.atlas-i.atlas-dim.atlas-pinned .atlas-path{opacity:1}
+svg.atlas-i.atlas-dim .atlas-seen{opacity:.8}
+svg.atlas-i.atlas-dim .atlas-on{opacity:1}
+svg.atlas-i .atlas-on.atlas-edge path:not(.atlas-hit){stroke-width:3}
+svg.atlas-i.atlas-c4 .atlas-on.atlas-edge path.ln,svg.atlas-i.atlas-c4 .atlas-on.atlas-edge.trunk path:not(.atlas-hit){stroke-width:4}
+svg.atlas-i .atlas-on.atlas-node>rect,svg.atlas-i .atlas-on.atlas-node>polygon,svg.atlas-i .atlas-on.atlas-node>circle{stroke-width:3}
+svg.atlas-i.atlas-c4 .atlas-on.atlas-node>rect:first-of-type,svg.atlas-i.atlas-c4 .atlas-on.atlas-node>path.form-database,svg.atlas-i.atlas-c4 .atlas-on.atlas-node>path.form-note{stroke-width:3.5}
+svg.atlas-i.atlas-dim .atlas-on.atlas-edge path:not(.atlas-hit),svg.atlas-i.atlas-dim .atlas-path.atlas-edge path:not(.atlas-hit),svg.atlas-i.atlas-dim .atlas-seen.atlas-edge path:not(.atlas-hit){stroke:var(--atlas-hl)}
+svg.atlas-i.atlas-dim .atlas-path.atlas-edge path:not(.atlas-hit){stroke-width:2.5}
+svg.atlas-i.atlas-dim .atlas-up.atlas-edge path:not(.atlas-hit){stroke:var(--atlas-up)}
+svg.atlas-i.atlas-dim .atlas-down.atlas-edge path:not(.atlas-hit){stroke:var(--atlas-hl)}
+svg.atlas-i.atlas-dim .atlas-on.atlas-edge polygon,svg.atlas-i.atlas-dim .atlas-path.atlas-edge polygon{fill:var(--atlas-hl)}
+svg.atlas-i.atlas-dim .atlas-up.atlas-edge polygon{fill:var(--atlas-up)}
+svg.atlas-i.atlas-dim .atlas-down.atlas-edge polygon{fill:var(--atlas-hl)}
+svg.atlas-i.atlas-dim .atlas-up.atlas-node>rect:first-of-type,svg.atlas-i.atlas-dim .atlas-up.atlas-node>polygon,svg.atlas-i.atlas-dim .atlas-up.atlas-node>circle,svg.atlas-i.atlas-dim .atlas-up.atlas-node>path.form-database,svg.atlas-i.atlas-dim .atlas-up.atlas-node>path.form-note{stroke:var(--atlas-up)}
+svg.atlas-i.atlas-dim .atlas-down.atlas-node>rect:first-of-type,svg.atlas-i.atlas-dim .atlas-down.atlas-node>polygon,svg.atlas-i.atlas-dim .atlas-down.atlas-node>circle,svg.atlas-i.atlas-dim .atlas-down.atlas-node>path.form-database,svg.atlas-i.atlas-dim .atlas-down.atlas-node>path.form-note{stroke:var(--atlas-hl)}
+svg.atlas-i.atlas-dim .atlas-on.atlas-node>rect:first-of-type,svg.atlas-i.atlas-dim .atlas-on.atlas-node>polygon,svg.atlas-i.atlas-dim .atlas-on.atlas-node>circle,svg.atlas-i.atlas-dim .atlas-on.atlas-node>path.form-database,svg.atlas-i.atlas-dim .atlas-on.atlas-node>path.form-note,svg.atlas-i.atlas-dim .atlas-path.atlas-node>rect:first-of-type,svg.atlas-i.atlas-dim .atlas-path.atlas-node>polygon,svg.atlas-i.atlas-dim .atlas-path.atlas-node>circle,svg.atlas-i.atlas-dim .atlas-path.atlas-node>path.form-database,svg.atlas-i.atlas-dim .atlas-path.atlas-node>path.form-note{stroke:var(--atlas-hl)}
+svg.atlas-i.atlas-dim .atlas-on.atlas-node>rect:first-of-type,svg.atlas-i.atlas-dim .atlas-on.atlas-node>polygon,svg.atlas-i.atlas-dim .atlas-on.atlas-node>circle,svg.atlas-i.atlas-dim .atlas-on.atlas-node>path.form-database,svg.atlas-i.atlas-dim .atlas-on.atlas-node>path.form-note{stroke:var(--atlas-hl)}
+svg.atlas-i.atlas-dim .atlas-on.atlas-node{filter:drop-shadow(0 0 3px var(--atlas-hl))}
+svg.atlas-i.atlas-go.atlas-dim .atlas-path.atlas-edge path:not(.atlas-hit){stroke-dasharray:7 5;animation:atlas-flow .9s linear infinite}
+@keyframes atlas-flow{to{stroke-dashoffset:-12}}
+@media print{svg.atlas-i .atlas-bar{display:none}}
+svg.atlas-i .atlas-sel>rect:first-of-type,svg.atlas-i .atlas-sel>polygon,svg.atlas-i .atlas-sel>circle,svg.atlas-i .atlas-sel>path.form-database,svg.atlas-i .atlas-sel>path.form-note{stroke:#D97706;stroke-width:4}
+svg.atlas-i .atlas-node:focus,svg.atlas-i .atlas-play:focus{outline:none}
+svg.atlas-i .atlas-node:focus-visible>rect:first-of-type,svg.atlas-i .atlas-node:focus-visible>polygon,svg.atlas-i .atlas-node:focus-visible>circle,svg.atlas-i .atlas-node:focus-visible>path.form-database,svg.atlas-i .atlas-node:focus-visible>path.form-note,svg.atlas-i .atlas-play:focus-visible rect{stroke:#D97706;stroke-width:3}
+@media (prefers-reduced-motion:no-preference){svg.atlas-i .atlas-node,svg.atlas-i .atlas-edge,svg.atlas-i .atlas-label{transition:opacity .18s}}
+@media print{svg.atlas-i.atlas-dim .atlas-node,svg.atlas-i.atlas-dim .atlas-edge,svg.atlas-i.atlas-dim .atlas-label{opacity:1}}

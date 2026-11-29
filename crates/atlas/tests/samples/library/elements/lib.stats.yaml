@@ -1,0 +1,7 @@
+id: lib.stats
+kind: container
+name: "Loan statistics"
+parent: lib
+tech: "Python, systemd"
+sources:
+  - {kind: systemd-unit, ref: "library-stats.service"}

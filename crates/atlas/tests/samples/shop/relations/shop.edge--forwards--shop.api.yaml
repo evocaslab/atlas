@@ -1,0 +1,5 @@
+id: shop.edge--forwards--shop.api
+from: shop.edge
+to: shop.api
+label: "routes the edge does not own"
+tech: "HTTP"

@@ -1,0 +1,6 @@
+format: atlas/0
+workspace: notes
+title: "Notes"
+sources:
+  - {repo: example/notes, path: ., model: docs/atlas/}
+imports: []

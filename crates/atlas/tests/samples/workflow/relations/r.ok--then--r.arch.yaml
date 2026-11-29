@@ -1,0 +1,4 @@
+id: r.ok--then--r.arch
+from: r.ok
+to: r.arch
+guard: "yes"

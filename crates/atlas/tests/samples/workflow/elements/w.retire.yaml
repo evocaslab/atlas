@@ -1,0 +1,7 @@
+id: w.retire
+kind: component
+name: "Retire the session"
+parent: w
+tags: [step]
+lane: Supervisor
+calls: retire

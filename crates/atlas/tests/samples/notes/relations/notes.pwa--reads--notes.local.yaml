@@ -1,0 +1,5 @@
+id: notes.pwa--reads--notes.local
+from: notes.pwa
+to: notes.local
+label: "ops and outbox"
+tech: "IndexedDB"

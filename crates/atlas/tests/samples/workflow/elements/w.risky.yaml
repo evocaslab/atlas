@@ -1,0 +1,6 @@
+id: w.risky
+kind: component
+name: "UI, security or large diff?"
+parent: w
+tags: [decision]
+lane: Supervisor

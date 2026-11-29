@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../../schemas/diagram.schema.json
+# Pilot slice of the bookshop stock pipeline model (an invented system). Strict YAML 1.2 subset: quoted strings, no anchors.
+# Rule: every document or datum names `sources:` (source ids) or says `unknown: true`.
+title: "Bookshop stock pipeline (pilot)"
+views:
+  - {id: management, label: "Management"}
+  - {id: operators, label: "Operators"}
+nodes:
+  - {id: wh, kind: source,   label: "Publisher",   color: "#E69F00", detail: "New releases and reprints."}
+  - {id: fin, kind: source,  label: "Accounts",     color: "#009E73", views: [operators], detail: "Invoices and refunds."}
+  - {id: eng, kind: source,  label: "IT support", color: "#CC79A7", views: [operators], detail: "Web shop and card readers team."}
+  - {id: rn, kind: source,   label: "Park",       color: "#0072B2", detail: "Park branch. Sends the daily sales report every day."}
+  - {id: re, kind: source,   label: "Dock",        color: "#56B4E9", detail: "Dock branch. Sends the daily sales report every day."}
+  - {id: rw, kind: source,   label: "Mill",        color: "#332288", views: [operators], detail: "Mill branch."}
+  - {id: desk, kind: source, label: "Desk",        color: "#D55E00", detail: "Source of the ticket tracker."}
+  - {id: sn,  kind: document, role: collector, label: "Daily sales Park (Word, Excel)", when: "щодня", sources: [rn], detail: "The branch's daily report. The pipeline receives it today.", example_file: "examples/sales-sample.txt"}
+  - {id: se,  kind: document, role: collector, label: "Daily sales Dock (Word, Excel)",  when: "щодня", sources: [re], detail: "The branch's daily report. The pipeline receives it today.", example_file: "examples/sales-sample.txt"}
+  - {id: sw,  kind: document, role: collector, label: "Daily sales Mill", when: "щодня", sources: [rw], views: [operators], detail: "Report of the Mill branch."}
+  - {id: digest, kind: document, role: collector, label: "Weekly digest (Word, 7 parts)", when: "щодня", sources: [wh, rn, re], detail: "One document, 7 parts in order: orders, returns, new titles, late deliveries, inventory, events, planned promotions.", example_file: "examples/digest-parts.txt"}
+  - {id: stock, kind: document, role: collector, label: "Stock sheet (Google Sheet)", sources: [fin, eng], views: [operators], detail: "Collects stock levels; the pipeline receives it through an upload."}
+  - {id: tracker, kind: document, role: collector, label: "Ticket tracker (Excel)", sources: [desk], detail: "One document, 2 parts: inbound tickets and resolved tickets. Time not stated."}
+  - {id: bulk,  kind: datum,    role: collector, label: "New titles", unknown: true, detail: "The source has to be found out."}
+  - {id: layers, kind: datum,   role: collector, label: "Review lists", unknown: true, views: [operators], detail: "The source has to be found out."}
+  - {id: groups, kind: datum,   role: collector, label: "Book club chat groups", unknown: true, views: [operators], detail: "The source has to be found out."}
+  - {id: engine, kind: program, role: output,    label: "Stock Engine", views: [operators], detail: "Covers the branch reports and the stock sheet; the other inputs not yet."}
+  - {id: desk_r, kind: document, role: output,   label: "Desk report (morning)", when: "щодня вранці", detail: "Built from the tracker for Fulfilment and Returns."}
+  - {id: plan,  kind: document, role: output,    label: "Management summary", views: [management], detail: "What management sees."}
+edges:
+  - {from: sn,  to: engine, label: "received today"}
+  - {from: se,  to: engine, label: "received today"}
+  - {from: stock, to: engine, label: "uploaded"}
+  - {from: digest, to: engine, label: "not covered", covered: false}
+  - {from: bulk,   to: engine, label: "not covered", covered: false}
+  - {from: tracker, to: desk_r, label: "feeds"}
+  - {from: digest,  to: plan, label: "summary"}
+  - {from: tracker, to: plan, label: "summary"}

@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Relation",
+  "description": "One relation: an arrow in the diagrams.",
+  "type": "object",
+  "properties": {
+    "action": {
+      "description": "State views: what happens on the way, drawn `/ action` at the end.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "action-labels": {
+      "description": "`action` in other languages.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {}
+    },
+    "async": {
+      "description": "Drawn dashed when set.",
+      "type": "boolean",
+      "default": false
+    },
+    "from": {
+      "description": "The calling end (an element id or `alias:id` of an import).",
+      "type": "string"
+    },
+    "guard": {
+      "description": "Flow and state views: the condition for taking this arrow, drawn `[guard]` after the label.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "guard-labels": {
+      "description": "`guard` in other languages.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {}
+    },
+    "id": {
+      "description": "`<from>--<verb>--<to>`; the file name is `<id>.yaml`.",
+      "type": "string"
+    },
+    "label": {
+      "description": "What flows, in words.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "labels": {
+      "description": "`label` in other languages, picked by `atlas render --lang`.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {}
+    },
+    "pattern": {
+      "description": "Context views: the DDD pattern between the two contexts (`from` is downstream, `to` upstream).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Pattern"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "smell": {
+      "description": "Context views: the id of the boundary smell this coupling is (a smell number or a backlog item).",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "tech": {
+      "description": "Protocol or technology.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "through": {
+      "description": "Context views: where the coupling is in the code, in words (a `file:line` list).",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "to": {
+      "description": "The called end.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "from",
+    "to"
+  ],
+  "$defs": {
+    "Pattern": {
+      "description": "The DDD pattern of a relation between two bounded contexts. `from` is the downstream side, `to` the upstream one\n(the side whose change breaks the other); `shared-kernel` and `partnership` are symmetric.",
+      "oneOf": [
+        {
+          "description": "Both sides own one small shared model.",
+          "type": "string",
+          "const": "shared-kernel"
+        },
+        {
+          "description": "Two teams succeed or fail together and plan together.",
+          "type": "string",
+          "const": "partnership"
+        },
+        {
+          "description": "The upstream plans for the downstream's needs.",
+          "type": "string",
+          "const": "customer-supplier"
+        },
+        {
+          "description": "The downstream takes the upstream model as it is.",
+          "type": "string",
+          "const": "conformist"
+        },
+        {
+          "description": "The downstream translates the upstream model at its border.",
+          "type": "string",
+          "const": "anticorruption-layer"
+        },
+        {
+          "description": "The upstream offers a protocol for everyone.",
+          "type": "string",
+          "const": "open-host-service"
+        },
+        {
+          "description": "A documented shared language (schema, file format) between the two.",
+          "type": "string",
+          "const": "published-language"
+        }
+      ]
+    }
+  }
+}

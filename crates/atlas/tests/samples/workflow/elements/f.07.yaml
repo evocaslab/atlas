@@ -1,0 +1,6 @@
+id: f.07
+kind: component
+name: "The landing removed the worker's worktree"
+tags: [failure]
+at: "6 Land"
+description: "Run the repo's own post-landing checks before the landing cleans up, or leave them to the supervisor's checks"

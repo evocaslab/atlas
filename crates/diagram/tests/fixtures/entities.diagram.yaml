@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=../../schemas/diagram.schema.json
+title: "Entities"
+lang: en
+kinds:
+  program: {shape: rect, stereotype: true}
+nodes:
+  - {id: user, kind: program, role: collector, label: "user", members: ["id: INTEGER PK", "username: TEXT", "email: TEXT ?"]}
+  - {id: session, kind: program, role: collector, label: "session", members: ["id: INTEGER PK", "user_id: INTEGER FK", "expires_at: TEXT"]}
+  - {id: profile, kind: program, role: collector, label: "profile", members: ["user_id: INTEGER PK FK", "a_very_long_attribute_name_that_cannot_fit: TEXT"]}
+  - {id: plain, kind: program, role: collector, label: "plain"}
+edges:
+  - {from: user, to: session, label: "user_id", arrow: none, from_card: "1", to_card: "0..*"}
+  - {from: user, to: profile, label: "user_id", arrow: none, from_card: "1", to_card: "0..1"}

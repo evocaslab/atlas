@@ -1,0 +1,6 @@
+id: w.plan
+kind: component
+name: "Plan: Done when, Not in scope, Open"
+parent: w
+tags: [step]
+lane: Supervisor

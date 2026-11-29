@@ -1,0 +1,31 @@
+[package]
+name = "evocaslab-atlas"
+description = "atlas: validate, tag-check, query and export an architecture model kept as YAML files next to the code (format atlas/0)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "evocaslab-atlas"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde-saphyr.workspace = true
+evocaslab-atlas-diagram.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

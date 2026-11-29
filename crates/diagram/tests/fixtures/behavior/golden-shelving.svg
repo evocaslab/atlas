@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 871 685" width="871" height="685" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" role="img" aria-labelledby="svg-title svg-desc">
+<title id="svg-title">Which shelf a returned book goes to</title>
+<desc id="svg-desc">Flowchart with 11 nodes. returned at to reserved = hold_date &lt;= today (Desk). reserved = hold_date &lt;= today to any active hold at this branch?. any active hold at this branch? to oldest hold first, then by queue number (yes). any active hold at this branch? to any hold? (no). any hold? to oldest hold first, then by queue number (yes). any hold? to nothing (no). returned at to any reader waiting? (Slot). any reader waiting? to new arrivals (no). any reader waiting? to draw u (yes). draw u to new arrivals (u &lt; prob_new_shelf). draw u to random display shelf, else random open shelf (next prob_display). draw u to random open genre shelf, else any genre shelf (otherwise).</desc>
+<defs>
+<marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#444444"/></marker>
+<marker id="head-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#444444" stroke-width="1.5"/></marker>
+</defs>
+<rect width="871" height="685" fill="#FFFFFF"/>
+<text x="24" y="32" font-size="16" font-weight="bold" fill="#1B1F24">Which shelf a returned book goes to</text>
+<g class="flowchart" transform="translate(516 64)">
+<path d="M-157,30 L-175,30 L-175,92 L-325,92 L-325,136" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M-325,172 L-325,248" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M-325,354 L-325,384 L-281,384 L-281,449 L-281,511 L-271,511 L-271,543" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M-434,301 L-452,301 L-452,384 L-370,384 L-370,419" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M-307,449 L-289,449 L-289,511 L-287,511 L-287,543" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M-433,449 L-451,449 L-451,511 L-447,511 L-447,552" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M-3,30 L15,30 L15,92 L165,92 L165,124" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M286,154 L304,154 L304,216 L270,216 L270,301 L270,384 L278,384 L278,431" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M44,154 L26,154 L26,216 L60,216 L60,283" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M76,319 L76,390 L262,390 L262,431" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M44,319 L44,384 L-160,384 L-160,422" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M60,319 L60,384 L72,384 L72,422" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<g id="n-desk">
+<polygon points="-80,0 -3,30 -80,60 -157,30" fill="#FFF4D6" stroke="#A06A00" stroke-width="1.5"/><text x="-80" y="35" text-anchor="middle" font-size="13" fill="#1B1F24">returned at</text>
+</g>
+<g id="n-held">
+<rect x="-433" y="136" width="216" height="36" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="-325" y="159" text-anchor="middle" font-size="13" fill="#1B1F24">reserved = hold_date &lt;= today</text>
+</g>
+<g id="n-branchhold">
+<polygon points="-325,248 -216,301 -325,354 -434,301" fill="#FFF4D6" stroke="#A06A00" stroke-width="1.5"/><text x="-325" y="297" text-anchor="middle" font-size="13" fill="#1B1F24">any active hold at</text>
+<text x="-325" y="315" text-anchor="middle" font-size="13" fill="#1B1F24">this branch?</text>
+</g>
+<g id="n-oldest">
+<rect x="-372" y="543" width="186" height="54" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="-279" y="566" text-anchor="middle" font-size="13" fill="#1B1F24">oldest hold first, then by</text>
+<text x="-279" y="584" text-anchor="middle" font-size="13" fill="#1B1F24">queue number</text>
+</g>
+<g id="n-anyhold">
+<polygon points="-370,419 -307,449 -370,479 -433,449" fill="#FFF4D6" stroke="#A06A00" stroke-width="1.5"/><text x="-370" y="454" text-anchor="middle" font-size="13" fill="#1B1F24">any hold?</text>
+</g>
+<g id="n-nothing">
+<rect x="-492" y="552" width="90" height="36" rx="18" fill="#E6F4EA" stroke="#2E7D32" stroke-width="1.5"/><text x="-447" y="575" text-anchor="middle" font-size="13" fill="#1B1F24">nothing</text>
+</g>
+<g id="n-waiting">
+<polygon points="165,124 286,154 165,184 44,154" fill="#FFF4D6" stroke="#A06A00" stroke-width="1.5"/><text x="165" y="159" text-anchor="middle" font-size="13" fill="#1B1F24">any reader waiting?</text>
+</g>
+<g id="n-newshelf">
+<rect x="209" y="431" width="123" height="36" rx="18" fill="#E6F4EA" stroke="#2E7D32" stroke-width="1.5"/><text x="270" y="454" text-anchor="middle" font-size="13" fill="#1B1F24">new arrivals</text>
+</g>
+<g id="n-draw">
+<rect x="25" y="283" width="71" height="36" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="60" y="306" text-anchor="middle" font-size="13" fill="#1B1F24">draw u</text>
+</g>
+<g id="n-display">
+<rect x="-255" y="422" width="190" height="54" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="-160" y="445" text-anchor="middle" font-size="13" fill="#1B1F24">random display shelf, else</text>
+<text x="-160" y="463" text-anchor="middle" font-size="13" fill="#1B1F24">random open shelf</text>
+</g>
+<g id="n-genre">
+<rect x="-35" y="422" width="214" height="54" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="72" y="445" text-anchor="middle" font-size="13" fill="#1B1F24">random open genre shelf, else</text>
+<text x="72" y="463" text-anchor="middle" font-size="13" fill="#1B1F24">any genre shelf</text>
+</g>
+<rect x="-195" y="62" width="40" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="-175" y="78" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">Desk</text>
+<rect x="-340" y="358" width="31" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="-325" y="374" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">yes</text>
+<rect x="-464" y="331" width="24" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="-452" y="347" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">no</text>
+<rect x="-304" y="469" width="31" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="-289" y="485" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">yes</text>
+<rect x="-463" y="469" width="24" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="-451" y="485" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">no</text>
+<rect x="-3" y="62" width="37" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="15" y="78" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">Slot</text>
+<rect x="292" y="174" width="24" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="304" y="190" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">no</text>
+<rect x="11" y="174" width="31" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="26" y="190" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">yes</text>
+<rect x="11" y="343" width="131" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="76" y="359" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">u &lt; prob_new_shelf</text>
+<rect x="-118" y="373" width="120" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="-58" y="389" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">next prob_display</text>
+<rect x="35" y="392" width="74" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="72" y="408" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">otherwise</text>
+</g>
+</svg>

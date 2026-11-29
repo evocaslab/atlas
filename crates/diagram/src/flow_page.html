@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="@@LANG@@">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="@@CSP@@">
+<meta name="color-scheme" content="light dark">
+<title>@@TITLE@@</title>
+<style>
+:root{--bg:#fff;--ink:#1a202c;--muted:#4a5568;--line:#a0aec0;--accent:#0b5cad;--btn:#eef1f5;--dim:.16}
+@media (prefers-color-scheme:dark){:root{--bg:#0f141a;--ink:#e6edf3;--muted:#a9b4c2;--line:#4a5568;--accent:#79b8ff;--btn:#1b222c}}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+button{font:inherit;min-height:36px;padding:0 14px;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:6px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,.m-node:focus-visible,.m-lane:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#s{color:var(--muted);min-height:1.4em}
+#d{overflow:auto;padding:8px 12px}
+#d svg{display:block;max-width:100%;height:auto}
+.m-node,.m-lane{cursor:pointer}
+.m-node:focus,.m-lane:focus{outline:none}
+.m-node:focus-visible,.m-lane:focus-visible{outline:3px solid var(--accent)}
+/* highlight: everything off the path fades, the chosen box and the path keep their colours */
+svg.hl .m-node:not(.lit),svg.hl .m-edge:not(.lit){opacity:var(--dim)}
+.m-node.sel>:not(title):first-of-type{stroke:var(--accent)!important;stroke-width:3.5!important}
+.m-edge.lit path{stroke:var(--accent)!important;stroke-width:2.2}
+.m-edge.lit polygon,.m-edge.lit path[fill]:not([fill=none]){fill:var(--accent)!important}
+/* a folded lane: one dashed box */
+.m-node[data-n^="fold-"]>:not(title):first-of-type{stroke-dasharray:6 3}
+</style>
+</head>
+<body>
+<header>
+<button id="ov" disabled></button>
+<button id="ex" disabled></button>
+<button id="cl"></button>
+<span id="s" role="status" aria-live="polite"></span>
+</header>
+<main id="d">@@SVG@@</main>
+<script>
+@@CONSTS@@
+const $=id=>document.getElementById(id),D=$("d"),UK=document.documentElement.lang==="uk";
+const T=UK?{ov:"Згорнути всі доріжки",ex:"Розгорнути все",cl:"Зняти підсвітку",fold:"Згорнути доріжку",open:"Розгорнути доріжку",
+ lit:(n,m)=>"Підсвічено "+n+" з "+m+" кроків (Esc знімає)",stale:"Вбудований wasm застарів: згортання вимкнено (just wasm-build)",
+ off:"Згортання недоступне без wasm"}
+ :{ov:"Fold all lanes",ex:"Expand all",cl:"Clear highlight",fold:"Fold lane",open:"Expand lane",
+ lit:(n,m)=>n+" of "+m+" boxes lit (Esc clears)",stale:"The embedded wasm is out of date: folding is off (just wasm-build)",
+ off:"Folding needs the wasm module"};
+$("ov").textContent=T.ov;$("ex").textContent=T.ex;$("cl").textContent=T.cl;
+let WX=null,FOLD=[],SEL=null;
+const laneTitle=id=>((CHART.lanes||[]).find(l=>l.id===id)||{}).title||id;
+function wasmRender(req){const enc=new TextEncoder().encode(JSON.stringify(req)),p=WX.alloc(enc.length);
+ new Uint8Array(WX.memory.buffer,p,enc.length).set(enc);const r=WX.render(p,enc.length);WX.dealloc(p,enc.length);
+ const ptr=Number(r>>32n),len=Number(r&0xffffffffn),out=new TextDecoder().decode(new Uint8Array(WX.memory.buffer,ptr,len).slice());WX.dealloc(ptr,len);return JSON.parse(out)}
+function sum(s){let h=2166136261;for(const b of new TextEncoder().encode(s))h=Math.imul(h^b,16777619)>>>0;return h.toString(16).padStart(8,"0")}
+const nodeSel=id=>'.m-node[data-n="'+CSS.escape(id)+'"]';
+function reach(start,adj){const seen=new Set([start]),q=[start];while(q.length){const v=q.pop();(adj[v]||[]).forEach(w=>{if(!seen.has(w)){seen.add(w);q.push(w)}})}return seen}
+function light(id){
+ const s=D.querySelector("svg");s.classList.remove("hl");
+ D.querySelectorAll(".lit,.sel").forEach(x=>x.classList.remove("lit","sel"));
+ D.querySelectorAll(".m-node[aria-pressed]").forEach(x=>x.removeAttribute("aria-pressed"));
+ if(!id||!D.querySelector(nodeSel(id))){SEL=null;$("s").textContent="";return}
+ SEL=id;const out={},inn={};
+ D.querySelectorAll(".m-edge").forEach(e=>{const a=e.dataset.from,b=e.dataset.to;(out[a]=out[a]||[]).push(b);(inn[b]=inn[b]||[]).push(a)});
+ const up=reach(id,inn),down=reach(id,out);let n=0;
+ s.classList.add("hl");
+ D.querySelectorAll(".m-node").forEach(x=>{const k=x.dataset.n,on=up.has(k)||down.has(k);if(on){x.classList.add("lit");n++}x.setAttribute("aria-pressed",k===id);if(k===id)x.classList.add("sel")});
+ D.querySelectorAll(".m-edge").forEach(e=>{const a=e.dataset.from,b=e.dataset.to;if((up.has(a)&&up.has(b))||(down.has(a)&&down.has(b)))e.classList.add("lit")});
+ $("s").textContent=T.lit(n,D.querySelectorAll(".m-node").length)}
+function decorate(){
+ D.querySelectorAll(".m-lane").forEach(h=>{const id=h.dataset.lane,f=FOLD.includes(id);
+  h.setAttribute("aria-expanded",String(!f));h.setAttribute("aria-label",(f?T.open:T.fold)+": "+laneTitle(id))});
+ D.querySelectorAll('.m-node[data-n^="fold-"]').forEach(n=>{const id=n.dataset.n.slice(5);if(FOLD.includes(id)){
+  n.setAttribute("aria-expanded","false");n.setAttribute("aria-label",T.open+": "+laneTitle(id))}});
+ $("ov").disabled=!WX||FOLD.length===(CHART.lanes||[]).length;$("ex").disabled=!WX||FOLD.length===0}
+function setFold(list,focus){
+ if(!WX)return;const r=wasmRender({flow:CHART,fold:list});
+ if(!r.ok){$("s").textContent=r.error;return}
+ FOLD=list;const d=new DOMParser().parseFromString(r.svg,"image/svg+xml").documentElement;
+ D.replaceChildren(document.importNode(d,true));decorate();light(SEL);
+ if(focus){const t=D.querySelector(focus);if(t)t.focus()}}
+function toggle(lane){setFold(FOLD.includes(lane)?FOLD.filter(x=>x!==lane):[...FOLD,lane],'.m-lane[data-lane="'+CSS.escape(lane)+'"]')}
+function act(t){
+ const lane=t.closest(".m-lane");if(lane){toggle(lane.dataset.lane);return}
+ const n=t.closest(".m-node");
+ if(n){const id=n.dataset.n;if(id.startsWith("fold-")&&FOLD.includes(id.slice(5))){toggle(id.slice(5));return}light(SEL===id?null:id);return}
+ light(null)}
+D.addEventListener("click",e=>act(e.target));
+D.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.closest&&e.target.closest(".m-lane,.m-node")){e.preventDefault();act(e.target)}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")light(null)});
+$("cl").onclick=()=>light(null);
+$("ov").onclick=()=>setFold((CHART.lanes||[]).map(l=>l.id),null);
+$("ex").onclick=()=>setFold([],null);
+decorate();
+if(WASM){
+ WebAssembly.compile(Uint8Array.fromBase64?Uint8Array.fromBase64(WASM):Uint8Array.from(atob(WASM),c=>c.charCodeAt(0))).then(mod=>{const imp={};
+  WebAssembly.Module.imports(mod).forEach(i=>{(imp[i.module]=imp[i.module]||{})[i.name]=()=>{throw new Error("wasm import "+i.name)}});
+  return WebAssembly.instantiate(mod,imp)}).then(m=>{WX=m.exports;
+  const r=wasmRender({flow:CHART,fold:[]});
+  if(!r.ok||sum(r.svg)!==SVG_SUM){WX=null;$("s").textContent=T.stale}
+  decorate()}).catch(e=>{WX=null;console.warn("wasm",e);$("s").textContent=T.off})}
+else $("s").textContent=T.off;
+</script>
+</body>
+</html>

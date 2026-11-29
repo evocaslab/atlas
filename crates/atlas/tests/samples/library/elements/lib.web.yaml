@@ -1,0 +1,7 @@
+id: lib.web
+kind: container
+name: "Library web app"
+parent: lib
+tech: "Rust axum + Vue"
+sources:
+  - {kind: crate, ref: "crates/lib-web"}

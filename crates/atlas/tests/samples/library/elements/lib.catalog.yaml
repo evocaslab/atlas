@@ -1,0 +1,7 @@
+id: lib.catalog
+kind: container
+name: "Book catalog"
+parent: lib
+tech: "Markdown in git"
+sources:
+  - {kind: folder, ref: "docs/catalog"}

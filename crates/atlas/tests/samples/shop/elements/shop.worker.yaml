@@ -1,0 +1,7 @@
+id: shop.worker
+kind: container
+name: "worker"
+parent: shop
+tech: "Python"
+sources:
+  - {kind: compose-service, ref: "worker"}

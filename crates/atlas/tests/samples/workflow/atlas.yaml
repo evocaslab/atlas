@@ -1,0 +1,7 @@
+format: atlas/0
+workspace: workflow
+title: "Agent workflow"
+sources:
+  - {repo: example/agent-workflow, path: ., model: docs/workflow/}
+imports: []
+exports: []

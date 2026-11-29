@@ -1,0 +1,5 @@
+id: readers-app--calls--lib.api
+from: readers-app
+to: lib.api
+label: "searches and renews loans"
+tech: "HTTPS"

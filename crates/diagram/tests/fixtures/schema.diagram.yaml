@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=../../schemas/diagram.schema.json
+# A made-up bookshop database in the shape a schema generator writes (one box per table, one line per foreign key).
+title: "Database schema"
+lang: en
+kinds:
+  program: {shape: rect}
+nodes:
+  - {id: author, kind: program, role: collector, label: "author", members: ["id: INTEGER PK", "name: TEXT", "born: TEXT ?", "country: TEXT ?"]}
+  - {id: book, kind: program, role: collector, label: "book", members: ["id: INTEGER PK", "isbn: TEXT", "title: TEXT", "author_id: INTEGER FK", "publisher_id: INTEGER FK ?", "series_id: INTEGER FK ?", "price_cents: INTEGER", "published_on: TEXT ?"]}
+  - {id: branch, kind: program, role: collector, label: "branch", members: ["id: INTEGER PK", "name: TEXT", "city: TEXT", "opened_on: TEXT"]}
+  - {id: category, kind: program, role: collector, label: "category", members: ["id: INTEGER PK", "name: TEXT", "parent_id: INTEGER FK ?"]}
+  - {id: book_category, kind: program, role: collector, label: "book_category", members: ["book_id: INTEGER PK,FK", "category_id: INTEGER PK,FK"]}
+  - {id: copy, kind: program, role: collector, label: "copy", members: ["id: INTEGER PK", "book_id: INTEGER FK", "branch_id: INTEGER FK", "barcode: TEXT", "condition: TEXT", "added_at: TEXT"]}
+  - {id: customer, kind: program, role: collector, label: "customer", members: ["id: INTEGER PK", "name: TEXT", "email: TEXT ?", "joined_at: TEXT", "user_id: INTEGER FK ?"]}
+  - {id: order, kind: program, role: collector, label: "order", members: ["id: INTEGER PK", "customer_id: INTEGER FK", "branch_id: INTEGER FK", "placed_at: TEXT", "status: TEXT", "total_cents: INTEGER"]}
+  - {id: order_line, kind: program, role: collector, label: "order_line", members: ["order_id: INTEGER PK,FK", "line: INTEGER PK", "book_id: INTEGER FK", "quantity: INTEGER", "price_cents: INTEGER"]}
+  - {id: publisher, kind: program, role: collector, label: "publisher", members: ["id: INTEGER PK", "name: TEXT", "city: TEXT ?"]}
+  - {id: review, kind: program, role: collector, label: "review", members: ["id: INTEGER PK", "book_id: INTEGER FK", "customer_id: INTEGER FK", "stars: INTEGER", "text: TEXT ?", "written_at: TEXT"]}
+  - {id: series, kind: program, role: collector, label: "series", members: ["id: INTEGER PK", "name: TEXT", "publisher_id: INTEGER FK ?"]}
+  - {id: stock_move, kind: program, role: collector, label: "stock_move", members: ["seq: INTEGER PK", "copy_id: INTEGER FK", "from_branch_id: INTEGER FK ?", "to_branch_id: INTEGER FK ?", "at: TEXT", "reason: TEXT", "user_id: INTEGER FK"]}
+  - {id: user, kind: program, role: collector, label: "user", members: ["id: INTEGER PK", "username: TEXT", "password_hash: TEXT", "disabled: INTEGER", "failed_logins: INTEGER", "locked_until: TEXT ?", "created_at: TEXT"]}
+  - {id: user_setting, kind: program, role: collector, label: "user_setting", members: ["user_id: INTEGER PK,FK", "locale: TEXT", "theme: TEXT", "start_page: TEXT", "time_zone: TEXT", "updated_at: TEXT"]}
+edges:
+  - {from: author, to: book, label: "author_id", arrow: none, from_card: "1", to_card: "0..*"}
+  - {from: publisher, to: book, label: "publisher_id", arrow: none, from_card: "0..1", to_card: "0..*"}
+  - {from: series, to: book, label: "series_id", arrow: none, from_card: "0..1", to_card: "0..*"}
+  - {from: publisher, to: series, label: "publisher_id", arrow: none, from_card: "0..1", to_card: "0..*"}
+  - {from: category, to: category, label: "parent_id", arrow: none, from_card: "0..1", to_card: "0..*"}
+  - {from: book, to: book_category, label: "book_id", arrow: none, from_card: "1", to_card: "0..*"}
+  - {from: category, to: book_category, label: "category_id", arrow: none, from_card: "1", to_card: "0..*"}
+  - {from: book, to: copy, label: "book_id", arrow: none, from_card: "1", to_card: "0..*"}
+  - {from: branch, to: copy, label: "branch_id", arrow: none, from_card: "1", to_card: "0..*"}
+  - {from: user, to: customer, label: "user_id", arrow: none, from_card: "0..1", to_card: "0..*"}
+  - {from: customer, to: order, label: "customer_id", arrow: none, from_card: "1", to_card: "0..*"}
+  - {from: branch, to: order, label: "branch_id", arrow: none, from_card: "1", to_card: "0..*"}
+  - {from: order, to: order_line, label: "order_id", arrow: none, from_card: "1", to_card: "0..*"}
+  - {from: book, to: order_line, label: "book_id", arrow: none, from_card: "1", to_card: "0..*"}
+  - {from: book, to: review, label: "book_id", arrow: none, from_card: "1", to_card: "0..*"}
+  - {from: customer, to: review, label: "customer_id", arrow: none, from_card: "1", to_card: "0..*"}
+  - {from: copy, to: stock_move, label: "copy_id", arrow: none, from_card: "1", to_card: "0..*"}
+  - {from: branch, to: stock_move, label: "from_branch_id", arrow: none, from_card: "0..1", to_card: "0..*"}
+  - {from: user, to: stock_move, label: "user_id", arrow: none, from_card: "1", to_card: "0..*"}
+  - {from: user, to: user_setting, label: "user_id", arrow: none, from_card: "1", to_card: "0..1"}

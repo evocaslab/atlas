@@ -1,0 +1,149 @@
+# atlas workspace: the model and CLI (`evocaslab-atlas`), the diagram renderer (`evocaslab-atlas-diagram`) and its
+# WebAssembly build (`evocaslab-atlas-diagram-wasm`). Versions live here; crates use `workspace = true`.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/evocaslab/atlas"
+keywords = ["architecture", "diagram", "c4", "model", "yaml"]
+categories = ["command-line-utilities", "development-tools", "visualization"]
+# Not on crates.io yet: the first publish waits for the maintainer.
+publish = false
+
+[workspace.dependencies]
+evocaslab-atlas-diagram = { path = "crates/diagram", default-features = false }
+
+clap = { version = "4.6.7", features = ["derive", "env"] }
+schemars = { version = "1.2.3", features = ["derive"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+serde-saphyr = "2.0.0"
+tempfile = "3.27.0"
+thiserror = "2.0.21"
+
+# Lints warn here; the gate (`cargo clippy -- -D warnings`) denies warnings.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unnameable_types = "warn"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+meta_variable_misuse = "warn"
+redundant_lifetimes = "warn"
+single_use_lifetimes = "warn"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+unit_bindings = "warn"
+unused_lifetimes = "warn"
+unused_macro_rules = "warn"
+
+[workspace.lints.cargo]
+unused_dependencies = "warn"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "warn"
+missing_crate_level_docs = "warn"
+private_doc_tests = "warn"
+private_intra_doc_links = "warn"
+unescaped_backticks = "warn"
+
+# Pedantic, nursery and cargo on as groups, with the few rejected lints allowed below, one reason each;
+# restriction lints picked one by one (never that group). Tests are exempt from the unwrap/expect/panic/print ones
+# through clippy.toml (`allow-*-in-tests`). Suppress only with `#[expect(lint, reason = "...")]`, never `#[allow]`.
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+cargo = { level = "warn", priority = -1 }
+# restriction: no panics or debug leftovers in production code
+dbg_macro = "warn"
+expect_used = "warn"
+panic = "warn"
+print_stderr = "warn"
+print_stdout = "warn"
+string_slice = "warn"
+todo = "warn"
+unimplemented = "warn"
+unreachable = "warn"
+unwrap_used = "warn"
+# restriction: suppressions stay visible and explained
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+# restriction: clearer code, cheap to follow
+as_underscore = "warn"
+assertions_on_result_states = "warn"
+cfg_not_test = "warn"
+clone_on_ref_ptr = "warn"
+create_dir = "warn"
+deref_by_slicing = "warn"
+empty_drop = "warn"
+empty_structs_with_brackets = "warn"
+error_impl_error = "warn"
+exit = "warn"
+filetype_is_file = "warn"
+fn_to_numeric_cast_any = "warn"
+format_push_string = "warn"
+get_unwrap = "warn"
+if_then_some_else_none = "warn"
+infinite_loop = "warn"
+let_underscore_must_use = "warn"
+lossy_float_literal = "warn"
+map_with_unused_argument_over_ranges = "warn"
+mem_forget = "warn"
+mixed_read_write_in_expression = "warn"
+mutex_atomic = "warn"
+needless_raw_strings = "warn"
+pathbuf_init_then_push = "warn"
+precedence_bits = "warn"
+rc_mutex = "warn"
+redundant_test_prefix = "warn"
+redundant_type_annotations = "warn"
+renamed_function_params = "warn"
+rest_pat_in_fully_bound_structs = "warn"
+return_and_then = "warn"
+same_name_method = "warn"
+str_to_string = "warn"
+string_add = "warn"
+string_lit_chars_any = "warn"
+try_err = "warn"
+undocumented_unsafe_blocks = "warn"
+unnecessary_safety_comment = "warn"
+unnecessary_safety_doc = "warn"
+unnecessary_self_imports = "warn"
+unneeded_field_pattern = "warn"
+unseparated_literal_suffix = "warn"
+unused_result_ok = "warn"
+verbose_file_reads = "warn"
+# group lints off for the whole workspace, one reason each
+missing_errors_doc = "allow" # pedantic: each crate's Error enum documents the failures
+multiple_crate_versions = "allow" # cargo: duplicates are deny.toml's job ([bans])
+literal_string_with_formatting_args = "allow" # nursery: fires on templates like "{id}" in .replace()
+missing_const_for_fn = "allow" # nursery: const on every small fn is churn with no caller that needs it
+option_if_let_else = "allow" # nursery: map_or_else chains read worse than if let / else
+redundant_pub_crate = "allow" # nursery: pub(crate) in private modules says the intent
+significant_drop_tightening = "allow" # nursery: false positives on guards used to the end of the block
+too_long_first_doc_paragraph = "allow" # nursery: the first doc paragraph is a full sentence on purpose
+
+# Integer overflow panics in release builds too.
+[profile.release]
+overflow-checks = true
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# The page's wasm relayout: size over speed (a few ms of layout), no debug info, one codegen unit.
+[profile.wasm]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+# wasm32-unknown-unknown already aborts on panic; the line states it.
+panic = "abort"

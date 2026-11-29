@@ -8,9 +8,8 @@ description: Read and keep an architecture model (atlas/0 YAML files next to the
 atlas keeps a text model of a repo's elements (boxes) and relations (arrows) as YAML next to the code. Read it before
 you change code; update it in the same change when you add, move or remove a part.
 
-Status: seed. The CLI is `evocaslab-atlas`; until the code moves into this repo it is built from the evocaslab/hq
-repository, where its binary is still `atlas`; format
-reference: `docs/format.md`.
+Status: early (format `atlas/0`). The CLI is `evocaslab-atlas`, built from this repository
+(`cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas`); format reference: `docs/format.md`.
 
 ## When to use
 

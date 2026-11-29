@@ -1,0 +1,7 @@
+id: notes.sync
+kind: container
+name: "sync server"
+parent: notes
+tech: "Rust, axum"
+sources:
+  - {kind: compose-service, ref: "sync"}

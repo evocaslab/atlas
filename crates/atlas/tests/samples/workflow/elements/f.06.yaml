@@ -1,0 +1,6 @@
+id: f.06
+kind: component
+name: "Findings"
+tags: [failure]
+at: "5 Review"
+description: "Fix on the branch, re-review only the changed lens, then back to 6"

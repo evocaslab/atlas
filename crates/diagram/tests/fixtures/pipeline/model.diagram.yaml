@@ -1,0 +1,82 @@
+# yaml-language-server: $schema=../../../schemas/diagram.schema.json
+# Full information model of an invented bookshop stock pipeline (test fixture; not a real system).
+# Strict YAML 1.2 subset. Rule: every collected document or datum names `sources:` (source ids) or `unknown: true`.
+# Columns: sources (nested containers) -> collection -> results -> consumers (operations, nested containers).
+title: "Bookshop stock information model"
+views:
+  - {id: management, label: "Management"}
+  - {id: operators, label: "Operators"}
+attachments:
+  - {name: "What the engine does with each input", file: examples/engine-pipeline.txt, detail: "From a file in a chat to stored data and outputs."}
+  - {name: "Input inventory (state of 2026-01-15)", file: examples/input-inventory.txt, detail: "Eight inputs, format and frequency."}
+  - {name: "Open questions", file: examples/open-questions.txt, detail: "Questions to the owner, without guessing the answers."}
+  - {name: "Full page in the bookshop repository", url: "https://example.com/bookshop/docs/information-model.md", detail: "Source of this model: diagrams, tables, glossary."}
+glossary:
+  - {term: "PB", full: "Publisher", detail: "Supplier whose editor writes the Word report."}
+groups:
+  - {id: people, label: "Data sources", icon: "👤", detail: "Everyone who supplies input: teams and branches that write reports, and the chats and the review site. Every line starts here; the line colour is the source."}
+  - {id: staff, parent: people, label: "Teams", icon: "🏢", detail: "Publisher, Accounts, IT support and the help desk: editors and shift leads; each team writes its own report, arrival time not stated."}
+  - {id: corps, parent: people, label: "Branches", icon: "🏬", detail: "Three branches send the daily sales report. The engine receives only Dock and Mill."}
+  - {id: chats, label: "Chats and reviews", icon: "🌐", detail: "Book club chat groups, the mid-week returns group and the review site: not reports, but streams of messages and lists."}
+  - {id: wa, parent: chats, label: "Book club chat groups", icon: "💬", detail: "\"Park\" and \"Bay\"."}
+  - {id: units, label: "Team reports", icon: "🗂️", detail: "Three Word reports from Publisher, Accounts and IT support. The engine does not see them."}
+  - {id: covgp, label: "Branch sales reports", icon: "📋", detail: "Daily reports of the three branches: Word and Excel. The engine receives only Dock and Mill."}
+  - {id: reports, label: "Reports for operations", icon: "📨", detail: "Morning reports that shift leads prepare from documents and data; Fulfilment and Returns work from them."}
+  - {id: delta_src, parent: chats, label: "Reviews", icon: "🗺️", detail: "Web site with reader reviews; rated lists are taken from it."}
+  - {id: delta_layers, label: "Review lists", icon: "🗺️", detail: "Review lists that data is taken from. Only the list with star ratings is known; the others are still being found out."}
+  - {id: ops, label: "Operations", icon: "🎯", detail: "Fulfilment, Returns, Shipping and Purchasing: one operations group, each with its own sources. The group has no name yet."}
+  - {id: duty_ops, parent: ops, label: "Fulfilment + Returns", icon: "🎯", detail: "Same management; the subgroup has no name yet. Only they receive the shift report and the Desk report."}
+nodes:
+  - {id: wh, kind: source, icon: "📦", label: "Publisher", color: "#E69F00", group: staff, detail: "New releases and reprints. The publisher's editor writes a Word report."}
+  - {id: fin, kind: source, icon: "💶", label: "Accounts", color: "#009E73", group: staff, detail: "Invoices and refunds. Sends a monthly-close Word report."}
+  - {id: eng, kind: source, icon: "🛠️", label: "IT support", color: "#CC79A7", group: staff, detail: "Web shop, card readers and outage follow-up. Abbreviation not expanded."}
+  - {id: desk, kind: source, icon: "☎️", label: "Desk", color: "#D55E00", group: staff, detail: "Help desk shift lead."}
+  - {id: rn, kind: source, icon: "🏬", label: "Park", color: "#0072B2", group: corps, detail: "Park branch. The engine does not store its report."}
+  - {id: re, kind: source, icon: "🏬", label: "Dock", color: "#56B4E9", group: corps, detail: "Dock branch. Sends the daily sales report every day."}
+  - {id: rw, kind: source, icon: "🏬", label: "Mill", color: "#332288", group: corps, detail: "Mill branch. Sends the daily sales report every day."}
+  - {id: gn, kind: source, icon: "💬", label: "Chat group \"Park\"", color: "#117733", group: wa, detail: "Chat group. A report is generated in it every day at 07:00 UTC."}
+  - {id: gs, kind: source, icon: "💬", label: "Chat group \"Bay\"", color: "#AA4499", group: wa, detail: "Chat group. A report is generated in it every day at 07:00 UTC."}
+  - {id: mw, kind: source, icon: "👥", label: "Group \"Mid-week returns by branch\"", color: "#88CCEE", group: chats, detail: "Sends data as it happens, when an action takes place."}
+  - {id: track, kind: source, icon: "🗺️", label: "Reviews (site with lists)", color: "#882255", group: delta_src, detail: "Web site with reader reviews. Lists with star ratings; which other lists exist is not known."}
+  - {id: d_wh, kind: document, role: collector, label: "Publisher report (Word)", sources: [wh], detail: "Arrival time not stated. The engine does not see it.", group: units, icon: "📝", parts: [{name: "Report", format: word, detail: "One Word file."}]}
+  - {id: d_fin, kind: document, role: collector, label: "Accounts report (Word)", sources: [fin], detail: "Arrival time not stated. The engine does not see it.", group: units, icon: "📝", parts: [{name: "Report", format: word, detail: "One Word file."}]}
+  - {id: d_eng, kind: document, role: collector, label: "IT support report (Word)", sources: [eng], detail: "Arrival time not stated. The engine does not see it.", group: units, icon: "📝", parts: [{name: "Report", format: word, detail: "One Word file."}]}
+  - {id: sn, kind: document, role: collector, label: "Daily sales Park (Word, Excel)", when: "щодня", sources: [rn], detail: "The branch's daily report. The engine does not receive it: none in the database.", example_file: "examples/sales-sample.txt", group: covgp, parts: [{name: "Branch report", format: word, detail: "Report text."}, {name: "Returns table", format: excel, detail: "An Excel sheet.", export: false, example: "Internal figures, not for export."}]}
+  - {id: se, kind: document, role: collector, label: "Daily sales Dock (Word, Excel)", when: "щодня", sources: [re], detail: "The branch's daily report. The engine receives it today (21 days with events).", example_file: "examples/sales-sample.txt", group: covgp, parts: [{name: "Branch report", format: word, detail: "Report text."}, {name: "Returns table", format: excel, detail: "An Excel sheet with a table.", images: [examples/sample-table.png], attachments: [{name: "returns-table.csv", file: examples/returns-table.csv, detail: "Sample returns table as CSV."}]}]}
+  - {id: sw, kind: document, role: collector, label: "Daily sales Mill (Word, Excel)", when: "щодня", sources: [rw], detail: "The branch's daily report. The engine receives it today (19 days with events).", example_file: "examples/sales-sample.txt", group: covgp, parts: [{name: "Branch report", format: word, detail: "Report text."}, {name: "Returns table", format: excel, detail: "An Excel sheet."}]}
+  - {id: digest, kind: document, role: collector, label: "Weekly digest (Word, 7 parts)", sources: [rn, re, rw, gn, gs], detail: "One document of 7 parts: orders, returns, new titles, late deliveries, inventory, events, planned promotions. Made from the branch documents and the chat group data.", example_file: "examples/digest-parts.txt", icon: "📚", parts: [{name: "Parts 1-7", format: word, detail: "Orders, returns, new titles, late deliveries, inventory, events, planned promotions.", example_file: "examples/digest-parts.txt"}, {name: "Appendix", format: pdf, detail: "Signed copy."}]}
+  - {id: stock, kind: document, role: collector, label: "Stock sheet (Google Sheet)", sources: [rn], detail: "Stock table: messages of the Park branch from several chats, processed by the stock tool. The engine receives it. 12,480 rows over 40 days.", icon: "📊", parts: [{name: "Stock table", format: excel, detail: "Google Sheet."}]}
+  - {id: tracker, kind: document, role: collector, label: "Ticket tracker (Excel)", sources: [desk], detail: "One document, 2 parts: \"Inbound tickets\" and \"Resolved tickets\". Time not stated.", icon: "🔢"}
+  - {id: wdoc, kind: document, role: collector, label: "Chat report (Park, Bay)", when: "щодня о 07:00", sources: [gn, gs], detail: "A document generated in the group every day at 07:00 UTC.", icon: "💬", parts: [{name: "Messages", format: text_images, detail: "Text and screenshots from the chat."}]}
+  - {id: mw_data, kind: datum, role: collector, label: "Mid-week returns group data", when: "по факту", sources: [mw], detail: "Data as it happens, when an action takes place. The group's channel is not stated."}
+  - {id: layers_events, kind: datum, role: collector, label: "Review lists with star ratings", sources: [track], group: delta_layers, detail: "Ratings on the site. Time not stated; possibly as they happen."}
+  - {id: layers_other, kind: datum, role: collector, label: "Other review lists", sources: [track], group: delta_layers, detail: "A second source on the same site; which lists exactly is not known."}
+  - {id: engine, kind: program, role: output, label: "Stock Engine", tags: [engine], detail: "Covers the Dock and Mill reports and the stock sheet. Does not see the other inputs.", icon: "⚙️", attachments: [{name: "What the engine does with each input", file: examples/engine-pipeline.txt}]}
+  - {id: shift, kind: document, role: output, label: "Shift report (Word)", when: "щоранку", detail: "Made from the Publisher, Accounts, IT support and weekly digest reports. Goes to Fulfilment and Returns; the manager's note is made from it.", group: reports, icon: "📰", parts: [{name: "Report", format: word, detail: "One page."}], attachments: [{name: "Report sample", file: examples/shift-sample.txt, export: false, detail: "Left out of the export when --documents marked."}]}
+  - {id: desk_r, kind: document, role: output, label: "Desk report", when: "щоранку", detail: "Made from the tracker for Fulfilment and Returns. Format not stated.", group: reports, icon: "📰"}
+  - {id: rep_ful, kind: document, role: output, label: "Fulfilment report", detail: "It \"became\" this report from the Publisher report (there is a \"becomes the report\" line); the same file or a new one is not stated.", group: reports, icon: "📄"}
+  - {id: rep_ret, kind: document, role: output, label: "Returns report", detail: "It \"became\" this report from the Accounts report (there is a \"becomes the report\" line); the same file or a new one is not stated.", group: reports, icon: "📄"}
+  - {id: ful, kind: operation, role: consumer, label: "Fulfilment", detail: "Picking and wrapping. Receives the shift report and the Desk report.", group: duty_ops, icon: "🎯"}
+  - {id: ret, kind: operation, role: consumer, label: "Returns", detail: "Refunds and restocking. Receives the shift report and the Desk report.", group: duty_ops, icon: "🎯"}
+  - {id: disp, kind: operation, role: consumer, label: "Shipping", detail: "Data from the Park and Bay groups and the review lists with star ratings. Does not receive the shift report.", group: ops, icon: "🚚"}
+  - {id: proc, kind: operation, role: consumer, label: "Purchasing", detail: "Data from the group \"Mid-week returns by branch\"; possibly from other review lists. Does not receive the shift report.", group: ops, icon: "🛒"}
+edges:
+  - {from: se, to: engine, label: "received today"}
+  - {from: sw, to: engine, label: "received today"}
+  - {from: sn, to: engine, label: "not received", covered: false}
+  - {from: stock, to: engine, label: "uploaded"}
+  - {from: d_wh, to: shift, label: "part of the report"}
+  - {from: d_fin, to: shift, label: "part of the report"}
+  - {from: d_eng, to: shift, label: "part of the report"}
+  - {from: digest, to: shift, label: "part of the report"}
+  - {from: d_wh, to: rep_ful, label: "becomes the report"}
+  - {from: d_fin, to: rep_ret, label: "becomes the report"}
+  - {from: tracker, to: desk_r, label: "feeds"}
+  - {from: shift, to: ful, label: "for"}
+  - {from: shift, to: ret, label: "for"}
+  - {from: desk_r, to: ful, label: "for"}
+  - {from: desk_r, to: ret, label: "for"}
+  - {from: wdoc, to: disp, label: "data"}
+  - {from: layers_events, to: disp, label: "ratings"}
+  - {from: mw_data, to: proc, label: "as it happens"}
+  - {from: layers_other, to: proc, label: "possibly", covered: false}

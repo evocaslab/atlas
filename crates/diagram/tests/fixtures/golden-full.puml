@@ -1,0 +1,40 @@
+@startuml
+title Bookshop stock pipeline (pilot)
+left to right direction
+actor "Publisher" as s_wh #E69F00
+actor "Accounts" as s_fin #009E73
+actor "IT support" as s_eng #CC79A7
+actor "Park" as s_rn #0072B2
+actor "Dock" as s_re #56B4E9
+actor "Mill" as s_rw #332288
+actor "Desk" as s_desk #D55E00
+artifact "Daily sales Park (Word, Excel)" as n_sn
+artifact "Daily sales Dock (Word, Excel)" as n_se
+artifact "Daily sales Mill" as n_sw
+artifact "Weekly digest (Word, 7 parts)" as n_digest
+artifact "Stock sheet (Google Sheet)" as n_stock
+artifact "Ticket tracker (Excel)" as n_tracker
+database "New titles" as n_bulk
+database "Review lists" as n_layers
+database "Book club chat groups" as n_groups
+component "Stock Engine" as n_engine
+artifact "Desk report (morning)" as n_desk_r
+artifact "Management summary" as n_plan
+s_rn --> n_sn
+s_re --> n_se
+s_rw --> n_sw
+s_wh --> n_digest
+s_rn --> n_digest
+s_re --> n_digest
+s_fin --> n_stock
+s_eng --> n_stock
+s_desk --> n_tracker
+n_sn --> n_engine : received today
+n_se --> n_engine : received today
+n_stock --> n_engine : uploaded
+n_digest -[dotted]-> n_engine : not covered
+n_bulk -[dotted]-> n_engine : not covered
+n_tracker --> n_desk_r : feeds
+n_digest --> n_plan : summary
+n_tracker --> n_plan : summary
+@enduml

@@ -1,7 +1,6 @@
 ---
 id: B-261110-large-modules-in-moved-crates
-status: blocked
-blocked_by: the crates are extracted into this repo (docs/extraction.md); until then they change in evocaslab/hq
+status: todo
 requested: 2026-11-10
 area: review
 size: m
@@ -9,7 +8,9 @@ priority: -5
 request: R-2611100211-6888
 ---
 
-# Large modules in the crates that move here
+# Large modules in the moved crates
+
+The crates moved here on 2026-11-29 (`crates/atlas`, `crates/diagram`, `crates/diagram-wasm`).
 
 Smell scan of 2026-11-10 (refactoring practice, smell-to-rule table) over `crates/atlas`, `crates/hq-diagram` and
 `crates/hq-diagram-wasm` in evocaslab/hq at b427374f, read-only. The countable smells (long function, many arguments,

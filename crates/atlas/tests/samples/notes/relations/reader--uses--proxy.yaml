@@ -1,0 +1,5 @@
+id: reader--uses--proxy
+from: reader
+to: proxy
+label: "opens the app"
+tech: "HTTPS"

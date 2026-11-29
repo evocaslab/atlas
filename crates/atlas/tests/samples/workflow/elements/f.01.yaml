@@ -1,0 +1,6 @@
+id: f.01
+kind: component
+name: "Gate red"
+tags: [failure]
+at: "4 Build, 6 Land"
+description: "Read the first failing step, fix on the branch, rerun that step, then the full gate on the merged tree. A test that fails on an unrelated branch is rerun once; a second failure is a finding, filed as an item"

@@ -1,0 +1,6 @@
+id: ordering
+title: "Backlog ordering: repo term and parallel term"
+include: ["parent = o"]
+style: flow
+direction: TB
+legend: true

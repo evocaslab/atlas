@@ -1,0 +1,4 @@
+id: w.rel--then--w.tag
+from: w.rel
+to: w.tag
+guard: "yes"

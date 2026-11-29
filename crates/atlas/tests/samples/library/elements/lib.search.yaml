@@ -1,0 +1,7 @@
+id: lib.search
+kind: container
+name: "Search index"
+parent: lib
+tech: "Tantivy"
+sources:
+  - {kind: systemd-unit, ref: "search.service"}

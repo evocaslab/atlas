@@ -1,0 +1,6 @@
+id: o.term
+kind: component
+name: "Add repo term: repo + project priority, capped"
+parent: o
+tags: [step]
+lane: Scorer

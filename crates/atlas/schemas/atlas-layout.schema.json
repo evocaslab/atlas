@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Layout",
+  "description": "The sidecar of one view: coordinates only.",
+  "type": "object",
+  "properties": {
+    "engine": {
+      "description": "Layout engine name.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "nodes": {
+      "description": "Element id to position; missing ids are auto-placed.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Position"
+      }
+    },
+    "view": {
+      "description": "The view this file places.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "view"
+  ],
+  "$defs": {
+    "Position": {
+      "description": "A position in a layout sidecar.",
+      "type": "object",
+      "properties": {
+        "x": {
+          "description": "Horizontal coordinate.",
+          "type": "integer",
+          "format": "int32"
+        },
+        "y": {
+          "description": "Vertical coordinate.",
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y"
+      ]
+    }
+  }
+}

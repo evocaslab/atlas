@@ -1,0 +1,6 @@
+id: w.hb
+kind: component
+name: "Hand-back block with Definition of Done"
+parent: w
+tags: [step]
+lane: Worker

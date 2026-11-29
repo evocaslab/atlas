@@ -1,0 +1,497 @@
+//! `atlas validate`: ids, references, duplicates, views, layout sidecars and package imports.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::load::{Finding, Workspace};
+use crate::model::{FORMAT, MAX_CORNER_RADIUS, ViewStyle};
+use crate::query::{Index, Predicate, is_valid_id};
+
+/// The `<name>` of `elements/<name>.yaml`, from a path like `elements/x.yaml`.
+fn stem(file: &str) -> &str {
+    let name = file.rsplit('/').next().unwrap_or(file);
+    name.strip_suffix(".yaml").unwrap_or(name)
+}
+
+/// Check the whole model. Findings are sorted by file, then message, so the output is deterministic.
+#[must_use]
+pub fn validate(ws: &Workspace) -> Vec<Finding> {
+    let mut out = Vec::new();
+    let aliases: BTreeSet<&str> = ws
+        .manifest
+        .value
+        .imports
+        .iter()
+        .map(|i| i.alias.as_str())
+        .collect();
+    manifest(ws, &mut out);
+    let ids = elements(ws, &mut out);
+    let end = |file: &str, what: &str, reference: &str, out: &mut Vec<Finding>| {
+        check_ref(file, what, reference, &ids, &aliases, out);
+    };
+    for e in &ws.elements {
+        if let Some(parent) = &e.value.parent {
+            end(&e.file, "parent", parent, &mut out);
+        }
+    }
+    parent_cycles(ws, &mut out);
+    relations(ws, &end, &mut out);
+    views(ws, &ids, &mut out);
+    layouts(ws, &mut out);
+    crate::context::validate(ws, &mut out);
+    crate::walk::lint(ws, &mut out);
+    for ex in &ws.manifest.value.exports {
+        for id in &ex.elements {
+            if !ids.contains(id.as_str()) {
+                out.push(Finding::error(
+                    "atlas.yaml",
+                    format!("export `{}` lists unknown element `{id}`; add elements/{id}.yaml or remove it", ex.package),
+                ));
+            }
+        }
+    }
+    out.sort_by(|a, b| (&a.file, a.severity, &a.message).cmp(&(&b.file, b.severity, &b.message)));
+    out
+}
+
+fn manifest(ws: &Workspace, out: &mut Vec<Finding>) {
+    let m = &ws.manifest.value;
+    if m.format != FORMAT {
+        out.push(Finding::error(
+            "atlas.yaml",
+            format!("format is `{}`; this atlas reads `{FORMAT}`", m.format),
+        ));
+    }
+    if let Some(r) = m.corner_radius
+        && !(0..=MAX_CORNER_RADIUS).contains(&r)
+    {
+        out.push(Finding::error(
+            "atlas.yaml",
+            format!("corner_radius {r} is out of range; use 0 to {MAX_CORNER_RADIUS}"),
+        ));
+    }
+    if m.draft {
+        out.push(Finding::note(
+            "atlas.yaml",
+            "draft: true; this model was drafted by `atlas init` from the code, so check it and remove `draft: true` once a human confirms it",
+        ));
+    }
+    let mut seen = BTreeSet::new();
+    for i in &m.imports {
+        if !is_valid_id(&i.alias) {
+            out.push(Finding::error(
+                "atlas.yaml",
+                format!(
+                    "import alias `{}` must use only a-z, 0-9, `.` and `-`",
+                    i.alias
+                ),
+            ));
+        }
+        if !seen.insert(i.alias.as_str()) {
+            out.push(Finding::error(
+                "atlas.yaml",
+                format!("import alias `{}` is used twice; rename one", i.alias),
+            ));
+        }
+    }
+}
+
+/// Check element files; returns the set of element ids.
+fn elements<'a>(ws: &'a Workspace, out: &mut Vec<Finding>) -> BTreeSet<&'a str> {
+    let mut by_id: BTreeMap<&str, &str> = BTreeMap::new();
+    for e in &ws.elements {
+        let id = e.value.id.as_str();
+        if !is_valid_id(id) {
+            out.push(Finding::error(
+                &e.file,
+                format!(
+                    "id `{id}` must use only a-z, 0-9, `.` and `-` and not be a bool-like word (yes, no, on, off, null ...); rename the id and the file"
+                ),
+            ));
+        }
+        if stem(&e.file) != id {
+            out.push(Finding::error(
+                &e.file,
+                format!("id `{id}` does not match the file name; rename the file to elements/{id}.yaml or fix the id"),
+            ));
+        }
+        if let Some(first) = by_id.insert(id, e.file.as_str()) {
+            out.push(Finding::error(
+                &e.file,
+                format!(
+                    "duplicate element id `{id}` (also in {first}); ids are unique, rename one"
+                ),
+            ));
+        }
+    }
+    by_id.keys().copied().collect()
+}
+
+fn check_ref(
+    file: &str,
+    what: &str,
+    reference: &str,
+    ids: &BTreeSet<&str>,
+    aliases: &BTreeSet<&str>,
+    out: &mut Vec<Finding>,
+) {
+    if let Some((alias, _)) = reference.split_once(':') {
+        if !aliases.contains(alias) {
+            out.push(Finding::error(
+                file,
+                format!("{what} `{reference}` uses import alias `{alias}`, which atlas.yaml does not declare; add it under `imports`"),
+            ));
+        }
+    } else if !ids.contains(reference) {
+        out.push(Finding::error(
+            file,
+            format!("{what} `{reference}` is not an element; add elements/{reference}.yaml or fix the id"),
+        ));
+    }
+}
+
+fn parent_cycles(ws: &Workspace, out: &mut Vec<Finding>) {
+    let parent: BTreeMap<&str, &str> = ws
+        .elements
+        .iter()
+        .filter_map(|e| e.value.parent.as_deref().map(|p| (e.value.id.as_str(), p)))
+        .collect();
+    for e in &ws.elements {
+        let start = e.value.id.as_str();
+        let mut current = start;
+        let mut steps = 0_usize;
+        while let Some(&next) = parent.get(current) {
+            steps += 1;
+            if next == start || steps > parent.len() {
+                out.push(Finding::error(
+                    &e.file,
+                    format!(
+                        "`{start}` is its own ancestor through `parent`; remove one parent link"
+                    ),
+                ));
+                break;
+            }
+            current = next;
+        }
+    }
+}
+
+/// Checks that a reference names an element or an import: `(file, what, reference, findings)`.
+type RefCheck<'a> = dyn Fn(&str, &str, &str, &mut Vec<Finding>) + 'a;
+
+fn relations(ws: &Workspace, end: &RefCheck<'_>, out: &mut Vec<Finding>) {
+    let mut seen: BTreeMap<&str, &str> = BTreeMap::new();
+    for r in &ws.relations {
+        let v = &r.value;
+        end(&r.file, "from", &v.from, out);
+        end(&r.file, "to", &v.to, out);
+        if stem(&r.file) != v.id {
+            out.push(Finding::error(
+                &r.file,
+                format!(
+                    "id `{}` does not match the file name; rename the file to relations/{}.yaml",
+                    v.id, v.id
+                ),
+            ));
+        }
+        if let Some(first) = seen.insert(v.id.as_str(), r.file.as_str()) {
+            out.push(Finding::error(
+                &r.file,
+                format!("duplicate relation id `{}` (also in {first})", v.id),
+            ));
+        }
+        if v.from == v.to {
+            out.push(Finding::warning(
+                &r.file,
+                format!("`{}` relates to itself; remove it or fix `to`", v.from),
+            ));
+        }
+        if !v.from.contains(':') && !v.to.contains(':') {
+            let verb =
+                v.id.strip_prefix(&format!("{}--", v.from))
+                    .and_then(|rest| rest.strip_suffix(&format!("--{}", v.to)));
+            if verb.is_none_or(|x| !is_valid_id(x)) {
+                out.push(Finding::error(
+                    &r.file,
+                    format!(
+                        "id `{}` must be `{}--<verb>--{}`; fix the id and the file name",
+                        v.id, v.from, v.to
+                    ),
+                ));
+            }
+        }
+    }
+}
+
+fn views(ws: &Workspace, ids: &BTreeSet<&str>, out: &mut Vec<Finding>) {
+    let mut seen: BTreeMap<&str, &str> = BTreeMap::new();
+    for v in &ws.views {
+        let view = &v.value;
+        if !is_valid_id(&view.id) {
+            out.push(Finding::error(
+                &v.file,
+                format!("view id `{}` must use only a-z, 0-9, `.` and `-`", view.id),
+            ));
+        }
+        if stem(&v.file) != view.id {
+            out.push(Finding::error(
+                &v.file,
+                format!(
+                    "id `{}` does not match the file name; rename the file to views/{}.yaml",
+                    view.id, view.id
+                ),
+            ));
+        }
+        if let Some(first) = seen.insert(view.id.as_str(), v.file.as_str()) {
+            out.push(Finding::error(
+                &v.file,
+                format!("duplicate view id `{}` (also in {first})", view.id),
+            ));
+        }
+        if let Some(r) = view.corner_radius
+            && !(0..=MAX_CORNER_RADIUS).contains(&r)
+        {
+            out.push(Finding::error(
+                &v.file,
+                format!(
+                    "view `{}`: corner_radius {r} is out of range; use 0 to {MAX_CORNER_RADIUS}",
+                    view.id
+                ),
+            ));
+        }
+        if view.include.is_empty() {
+            out.push(Finding::error(&v.file, "`include` is empty, so the view shows nothing; add a predicate such as `parent = <id>`"));
+        }
+        for (list, label) in [(&view.include, "include"), (&view.exclude, "exclude")] {
+            for text in list {
+                match Predicate::parse(text) {
+                    Ok(p) => {
+                        for id in p.referenced_ids() {
+                            if !ids.contains(id) {
+                                out.push(Finding::error(
+                                    &v.file,
+                                    format!(
+                                        "{label} `{text}` names unknown element `{id}`; fix the id"
+                                    ),
+                                ));
+                            }
+                        }
+                    }
+                    Err(message) => {
+                        out.push(Finding::error(&v.file, format!("{label}: {message}")));
+                    }
+                }
+            }
+        }
+    }
+    let index = Index::new(ws);
+    for v in &ws.views {
+        if index
+            .view_members(&v.value.include, &v.value.exclude)
+            .is_empty()
+            && !v.value.include.is_empty()
+        {
+            out.push(Finding::warning(
+                &v.file,
+                "the view matches no element; check its predicates",
+            ));
+        }
+    }
+    guard_like_labels(ws, &index, out);
+    missing_languages(ws, &index, out);
+    let view_ids: BTreeSet<&str> = ws.views.iter().map(|v| v.value.id.as_str()).collect();
+    for e in &ws.elements {
+        if let Some(c) = &e.value.calls
+            && !view_ids.contains(c.as_str())
+        {
+            out.push(Finding::error(
+                &e.file,
+                format!("`calls: {c}` names no view; add views/{c}.yaml or fix the id"),
+            ));
+        }
+    }
+}
+
+/// Words that are a branch condition, not an event or a verb.
+const GUARD_WORDS: [&str; 7] = ["yes", "no", "else", "otherwise", "true", "false", "default"];
+
+/// Whether a relation `label` reads as a guard: a condition word or a bracketed text.
+fn looks_like_guard(label: &str) -> bool {
+    let t = label.trim();
+    (t.starts_with('[') && t.ends_with(']')) || GUARD_WORDS.contains(&t.to_lowercase().as_str())
+}
+
+/// In a flow or state view the condition of an arrow is its `guard` (drawn `[guard]` and exported as the Mermaid edge
+/// text); a `label` that only holds a condition ("yes", "[else]") hides it from both.
+fn guard_like_labels(ws: &Workspace, index: &Index<'_>, out: &mut Vec<Finding>) {
+    let mut warned: BTreeSet<&str> = BTreeSet::new();
+    for v in &ws.views {
+        if !crate::export::is_flow(ws, &v.value.id) {
+            continue;
+        }
+        let kind = if v.value.style == Some(ViewStyle::State) {
+            "state"
+        } else {
+            "flow"
+        };
+        let members = index.view_members(&v.value.include, &v.value.exclude);
+        for r in &ws.relations {
+            let rel = &r.value;
+            let Some(label) = rel.label.as_deref() else {
+                continue;
+            };
+            if rel.guard.is_none()
+                && looks_like_guard(label)
+                && members.contains(rel.from.as_str())
+                && members.contains(rel.to.as_str())
+                && warned.insert(rel.id.as_str())
+            {
+                out.push(Finding::warning(
+                    &r.file,
+                    format!(
+                        "label `{label}` looks like a guard in {kind} view `{}`; put the condition in `guard:` (drawn `[guard]`, exported as the edge text) and keep `label` for the event",
+                        v.value.id
+                    ),
+                ));
+            }
+        }
+    }
+}
+
+fn layouts(ws: &Workspace, out: &mut Vec<Finding>) {
+    let ids: BTreeSet<&str> = ws.elements.iter().map(|e| e.value.id.as_str()).collect();
+    let view_ids: BTreeSet<&str> = ws.views.iter().map(|v| v.value.id.as_str()).collect();
+    for l in &ws.layouts {
+        let layout = &l.value;
+        if stem(&l.file) != layout.view {
+            out.push(Finding::error(
+                &l.file,
+                format!(
+                    "view `{}` does not match the file name; rename the file to layout/{}.yaml",
+                    layout.view, layout.view
+                ),
+            ));
+        }
+        if !view_ids.contains(layout.view.as_str()) {
+            out.push(Finding::error(
+                &l.file,
+                format!(
+                    "view `{}` does not exist; add views/{}.yaml or delete this sidecar",
+                    layout.view, layout.view
+                ),
+            ));
+        }
+        for id in layout.nodes.keys() {
+            if !ids.contains(id.as_str()) {
+                out.push(Finding::warning(
+                    &l.file,
+                    format!("position for unknown element `{id}`; delete the entry (the element was renamed or removed)"),
+                ));
+            }
+        }
+    }
+}
+
+/// The language of the plain `name`, `label` and `title` fields.
+const DEFAULT_LANGUAGE: &str = "en";
+
+/// With `languages:` declared, every text a view draws needs a text in each language but the default one: the
+/// `labels` of the view, of each member element (and its `description-labels`), of each relation between members
+/// (`labels`, `guard-labels`, `action-labels`), and the `lane-labels` of free lane names. One warning per file and
+/// language, so `--strict` fails until the translation is complete.
+fn missing_languages(ws: &Workspace, index: &Index<'_>, out: &mut Vec<Finding>) {
+    let m = &ws.manifest.value;
+    if m.languages.is_empty() {
+        return;
+    }
+    let default = m.default_language.as_deref().unwrap_or(DEFAULT_LANGUAGE);
+    if !m.languages.iter().any(|l| l == default) {
+        out.push(Finding::warning(
+            "atlas.yaml",
+            format!("`default-language: {default}` is not in `languages`; add it or name the language of the plain texts"),
+        ));
+    }
+    let wanted: Vec<&str> = m
+        .languages
+        .iter()
+        .map(String::as_str)
+        .filter(|l| *l != default)
+        .collect();
+    let mut gaps: BTreeMap<(String, &str), BTreeSet<String>> = BTreeMap::new();
+    let mut note = |file: &str, lang: &str, what: String| {
+        if let Some(l) = wanted.iter().find(|w| **w == lang) {
+            gaps.entry((file.to_owned(), *l)).or_default().insert(what);
+        }
+    };
+    let element_ids: BTreeSet<&str> = ws.elements.iter().map(|e| e.value.id.as_str()).collect();
+    let mut seen_elements: BTreeSet<&str> = BTreeSet::new();
+    let mut seen_relations: BTreeSet<&str> = BTreeSet::new();
+    for v in &ws.views {
+        for l in &wanted {
+            if !v.value.labels.contains_key(*l) {
+                note(&v.file, l, "title".to_owned());
+            }
+        }
+        let flow = crate::export::is_flow(ws, &v.value.id);
+        let members = index.view_members(&v.value.include, &v.value.exclude);
+        for e in &ws.elements {
+            let el = &e.value;
+            if !members.contains(el.id.as_str()) {
+                continue;
+            }
+            if seen_elements.insert(el.id.as_str()) {
+                for l in &wanted {
+                    if !el.labels.contains_key(*l) {
+                        note(&e.file, l, "name".to_owned());
+                    }
+                    if el.description.is_some() && !el.description_labels.contains_key(*l) {
+                        note(&e.file, l, "description".to_owned());
+                    }
+                }
+            }
+            if flow
+                && let Some(lane) = &el.lane
+                && !element_ids.contains(lane.as_str())
+            {
+                for l in &wanted {
+                    if !v
+                        .value
+                        .lane_labels
+                        .get(lane)
+                        .is_some_and(|m| m.contains_key(*l))
+                    {
+                        note(&v.file, l, format!("lane `{lane}`"));
+                    }
+                }
+            }
+        }
+        for r in &ws.relations {
+            let rel = &r.value;
+            if !members.contains(rel.from.as_str())
+                || !members.contains(rel.to.as_str())
+                || !seen_relations.insert(rel.id.as_str())
+            {
+                continue;
+            }
+            for l in &wanted {
+                if rel.label.is_some() && !rel.labels.contains_key(*l) {
+                    note(&r.file, l, "label".to_owned());
+                }
+                if rel.guard.is_some() && !rel.guard_labels.contains_key(*l) {
+                    note(&r.file, l, "guard".to_owned());
+                }
+                if rel.action.is_some() && !rel.action_labels.contains_key(*l) {
+                    note(&r.file, l, "action".to_owned());
+                }
+            }
+        }
+    }
+    for ((file, lang), what) in gaps {
+        out.push(Finding::warning(
+            &file,
+            format!(
+                "no `{lang}` text for {}; add it under `labels`, `description-labels`, `guard-labels`, `action-labels` or `lane-labels` (`languages` lists `{lang}`)",
+                what.into_iter().collect::<Vec<_>>().join(", ")
+            ),
+        ));
+    }
+}
