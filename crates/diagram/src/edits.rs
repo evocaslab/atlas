@@ -167,8 +167,8 @@ impl Edits {
     fn apply_top_level(&self, model: &mut Model) -> Result<(), RenderError> {
         if let Some(l) = &self.lang {
             model.lang = match l.as_str() {
-                "" | "uk" => Lang::Uk,
-                "en" => Lang::En,
+                "uk" => Lang::Uk,
+                "" | "en" => Lang::En,
                 other => return Err(bad(format!("`lang` must be `uk` or `en`, not `{other}`"))),
             };
         }
