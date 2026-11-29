@@ -12,6 +12,8 @@ All notable changes to this project are documented here. The format follows
 - `evocaslab-atlas agent-help`: the commands, flags, exit codes and the JSON contract as plain text.
 - `schema_version` (now `1`) in every `--json` output.
 - CI, the gate (`just q-check`), synthetic sample models and golden files.
+- `repo-registry` in `atlas.yaml`: the folders and files where `check-tags` looks up a `repo` tag (default
+  `[repos, registry/shared]`, the earlier fixed layout).
 
 ### Changed
 

@@ -63,6 +63,17 @@
         }
       ]
     },
+    "repo-registry": {
+      "description": "Where `check-tags` looks up a `repo` tag that no manifest source names: paths relative to the repo root. A\nfolder matches when it holds a subfolder `<ref>`, or a file in it names the repo (a line ending in `/<ref>` or\ncontaining `/<ref>.git`); a file matches by the same line rule. Unset: `[repos, registry/shared]`; `[]` checks\nthe manifest sources only.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "default": null,
+      "items": {
+        "type": "string"
+      }
+    },
     "sources": {
       "description": "Repos and folders the model spans.",
       "type": "array",
