@@ -398,6 +398,40 @@ fn tags_that_point_nowhere_are_errors_with_the_element() {
 }
 
 #[test]
+fn repo_tags_resolve_through_the_configured_registry() {
+    let repo = tempfile::tempdir().unwrap();
+    write(
+        repo.path(),
+        &[
+            (
+                "catalogue/repos.txt",
+                "https://git.example.org/acme/shelf.git\n",
+            ),
+            ("checkouts/acme/stock/.keep", ""),
+            ("infra/services.yaml", "units: []\n"),
+            ("lists/one.yaml", "url: https://git.example.org/acme/till\n"),
+            // The old fixed layout: ignored once `repo-registry` is set.
+            ("repos/acme/legacy/.keep", ""),
+        ],
+    );
+    let element = "id: s.extra\nkind: container\nname: X\nparent: s\nsources:\n  - {kind: repo, ref: acme/shelf}\n  - {kind: repo, ref: acme/stock}\n  - {kind: repo, ref: acme/till}\n  - {kind: repo, ref: acme/legacy}\n";
+    let mut files = tag_workspace(element);
+    files.retain(|(p, _)| *p != "atlas.yaml");
+    files.push((
+        "atlas.yaml",
+        "format: atlas/0\nworkspace: t\nimports: [{package: o/ui@^1, as: ui}]\nrepo-registry: [catalogue/repos.txt, checkouts, lists]\n",
+    ));
+    let errs = errors(&run_tags(&files, repo.path()).findings);
+    assert_eq!(errs.len(), 1, "{errs:?}");
+    assert!(errs[0].contains("acme/legacy"), "{errs:?}");
+
+    // Unset, the default `[repos, registry/shared]` still applies.
+    let errs = errors(&run_tags(&tag_workspace(element), repo.path()).findings);
+    assert_eq!(errs.len(), 3, "{errs:?}");
+    assert!(!errs.iter().any(|e| e.contains("acme/legacy")), "{errs:?}");
+}
+
+#[test]
 fn missing_services_file_is_one_clear_error() {
     let repo = tempfile::tempdir().unwrap();
     let element = "id: s.extra\nkind: container\nname: X\nparent: s\nsources:\n  - {kind: systemd-unit, ref: a.service}\n";
