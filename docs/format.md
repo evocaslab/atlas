@@ -56,6 +56,7 @@ rule. Compose and `infra/services.yaml` files that `check-tags` reads keep the l
 | `evocaslab-atlas export mermaid [dir] [--view id]` | one flowchart per view (the repo's colour classes) |
 | `evocaslab-atlas export likec4 [dir] [--view id]` | one `.c4` file: specification, model, relations, views |
 | `evocaslab-atlas export diagram <view> [dir] [-o file]` | one view as a diagram model YAML (render it with `evocaslab-atlas-diagram render`) |
+| `evocaslab-atlas agent-help` | plain text for an agent: the commands, flags, exit codes and the `--json` contract |
 
 The default `dir` is `docs/atlas`. Exit codes: 0 clean, 1 errors (or warnings with `--strict`, or an unreadable
 workspace), 2 bad arguments. Export refuses to run while `validate` has errors. Every message names the file and the
@@ -68,6 +69,10 @@ to three levels deep). `table` and `symbol` are counted as not checkable yet.
 ## Agent queries and diff
 
 Short answers an agent reads before it changes code; they need a model that passes `validate`.
+
+JSON contract: a `--json` output is one object and a newline on stdout (messages go to stderr), and every object has
+`schema_version` (an integer, now `1`). An added key keeps the version; a removed or renamed key raises it.
+`evocaslab-atlas agent-help` prints this contract with the commands and exit codes.
 
 - `evocaslab-atlas query <depends-on|used-by|impact> <id> [dir] [--json]`: `depends-on` follows relations out of `<id>`, `used-by`
   follows them into it, `impact` is everything that reaches `<id>` or any of its children (the subtree itself left out).

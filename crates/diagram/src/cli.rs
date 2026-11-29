@@ -533,6 +533,7 @@ fn diff_cmd(a: &DiffArgs) -> Result<(), RenderError> {
 /// Best effort: the desktop's opener; the address is printed anyway.
 fn open_browser(url: &str) {
     for opener in ["xdg-open", "open"] {
+        // bulwark:ignore rust-command-dynamic opener is one of the two literal desktop openers above, never input
         if std::process::Command::new(opener)
             .arg(url)
             .stdout(std::process::Stdio::null())

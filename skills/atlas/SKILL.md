@@ -25,6 +25,15 @@ Status: early (format `atlas/0`). The CLI is `evocaslab-atlas`, built from this 
 4. Run `evocaslab-atlas check <dir>` when the CLI is available: it validates the files and the drift between model and code.
    A drift error names the element and the missing source; fix the model or the code, never delete the check.
 
+## Machine contract
+
+- `evocaslab-atlas agent-help` prints the commands, flags, exit codes and the JSON contract as plain text; read it
+  once instead of parsing `--help`.
+- `query ... --json` and `diff ... --json` print one JSON object on stdout; messages go to stderr.
+- Every JSON object carries `schema_version` (now `1`). An added key keeps the version; a removed or renamed key
+  raises it, so check `schema_version` before you rely on a key.
+- Exit codes: 0 clean, 1 findings (warnings too with `--strict`) or an unreadable workspace, 2 bad arguments.
+
 ## Rules
 
 - Only edit atlas YAML files; the skill runs no scripts and fetches nothing.

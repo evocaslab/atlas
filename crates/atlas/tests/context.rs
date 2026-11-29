@@ -365,6 +365,8 @@ fn the_cli_exits_1_on_strict_drift_and_0_once_declared() {
         String::from_utf8_lossy(&fixed.stdout)
     );
     assert!(String::from_utf8_lossy(&fixed.stdout).contains("\"declared\":1"));
+    let json: serde_json::Value = serde_json::from_slice(&fixed.stdout).unwrap();
+    assert_eq!(json["schema_version"], 1);
 }
 
 #[test]
