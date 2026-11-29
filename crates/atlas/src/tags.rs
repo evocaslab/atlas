@@ -174,20 +174,42 @@ fn repo_known(ws: &Workspace, reference: &str, opts: &TagOptions) -> bool {
     {
         return true;
     }
-    if opts.repo_root.join("repos").join(reference).is_dir() {
+    let default_registry = DEFAULT_REPO_REGISTRY.map(str::to_owned);
+    let registry = ws
+        .manifest
+        .value
+        .repo_registry
+        .as_deref()
+        .unwrap_or(&default_registry);
+    registry
+        .iter()
+        .any(|entry| registry_names(&opts.repo_root.join(entry), reference))
+}
+
+/// The `repo-registry` lookup when the manifest sets none.
+pub const DEFAULT_REPO_REGISTRY: [&str; 2] = ["repos", "registry/shared"];
+
+/// Whether one `repo-registry` entry (a folder or a file) names `reference`.
+fn registry_names(path: &Path, reference: &str) -> bool {
+    let names = |text: &str| {
+        text.lines().any(|l| {
+            l.trim_end().ends_with(&format!("/{reference}"))
+                || l.contains(&format!("/{reference}.git"))
+        })
+    };
+    if path.is_file() {
+        return fs::read_to_string(path).is_ok_and(|t| names(&t));
+    }
+    if path.join(reference).is_dir() {
         return true;
     }
-    let Ok(read) = fs::read_dir(opts.repo_root.join("registry/shared")) else {
+    let Ok(read) = fs::read_dir(path) else {
         return false;
     };
     read.filter_map(Result::ok)
+        .filter(|e| e.path().is_file())
         .filter_map(|e| fs::read_to_string(e.path()).ok())
-        .any(|text| {
-            text.lines().any(|l| {
-                l.trim_end().ends_with(&format!("/{reference}"))
-                    || l.contains(&format!("/{reference}.git"))
-            })
-        })
+        .any(|text| names(&text))
 }
 
 fn crate_dirs(root: &Path) -> BTreeSet<String> {

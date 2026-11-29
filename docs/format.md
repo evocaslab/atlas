@@ -62,9 +62,19 @@ The default `dir` is `docs/atlas`. Exit codes: 0 clean, 1 errors (or warnings wi
 workspace), 2 bad arguments. Export refuses to run while `validate` has errors. Every message names the file and the
 fix. Just recipe: `just atlas-validate [dir]`; the default is the library sample in `crates/atlas/tests/samples/library`.
 
-Tag checks: `repo` (manifest source, `repos/<ref>`, or registry/shared), `crate` (`crates/<name>`), `folder`, `file`
+Tag checks: `repo` (a manifest source, else the `repo-registry` lookup below), `crate` (`crates/<name>`), `folder`, `file`
 (`~/` expands to `$HOME`), `systemd-unit` (`units[].name` in `infra/services.yaml`), `compose-service` (compose files up
 to three levels deep). `table` and `symbol` are counted as not checkable yet.
+
+`repo-registry` in `atlas.yaml` says where a `repo` tag that no manifest `sources` entry names is looked up: a list of
+paths relative to the repo root. A folder matches when it holds a subfolder `<ref>` (a checkout such as
+`repos/owner/name`) or one of its files names the repo; a file matches when it names the repo. "Names" means a line
+ending in `/<ref>` or containing `/<ref>.git` (a clone URL). Unset, the list is `[repos, registry/shared]`; `[]` checks
+the manifest sources only.
+
+```yaml
+repo-registry: [checkouts, docs/repos.txt]
+```
 
 ## Agent queries and diff
 
