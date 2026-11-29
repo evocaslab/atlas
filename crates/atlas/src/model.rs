@@ -468,6 +468,12 @@ pub struct Manifest {
     /// Repos and folders the model spans.
     #[serde(default)]
     pub sources: Vec<ManifestSource>,
+    /// Where `check-tags` looks up a `repo` tag that no manifest source names: paths relative to the repo root. A
+    /// folder matches when it holds a subfolder `<ref>`, or a file in it names the repo (a line ending in `/<ref>` or
+    /// containing `/<ref>.git`); a file matches by the same line rule. Unset: `[repos, registry/shared]`; `[]` checks
+    /// the manifest sources only.
+    #[serde(default, rename = "repo-registry")]
+    pub repo_registry: Option<Vec<String>>,
     /// Imported packages.
     #[serde(default)]
     pub imports: Vec<Import>,
