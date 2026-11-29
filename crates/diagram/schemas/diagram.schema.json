@@ -1,0 +1,916 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Model",
+  "description": "The whole file.",
+  "type": "object",
+  "properties": {
+    "attachments": {
+      "description": "Files and links for the whole diagram (the source page, charts), listed in the page's panel.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Attachment"
+      }
+    },
+    "default_when": {
+      "description": "Whether a document or datum without a `when` shows the \"time not stated\" badge (information-model diagrams:\n`true`, the default). Atlas C4 views set `default_when: false`: their boxes have no \"when\".",
+      "type": "boolean"
+    },
+    "divisions": {
+      "description": "Sources, drawn on the left in this order. Read from the `nodes:` entries with `kind: source`; a\n`divisions:` section in the file is refused.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Division"
+      }
+    },
+    "edges": {
+      "description": "Flows from a node to a node in a later column.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Edge"
+      }
+    },
+    "glossary": {
+      "description": "Abbreviations and terms: shown in the page's model panel and under any box that uses them.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/GlossaryEntry"
+      }
+    },
+    "groups": {
+      "description": "Containers that frame related nodes of one column (`group:` on a node names one).",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Group"
+      }
+    },
+    "kinds": {
+      "description": "Per node kind drawing options (box shape, stereotype text). Without an entry a kind keeps its built-in look.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/KindStyle"
+      }
+    },
+    "lang": {
+      "description": "Language of the legend, column headings and captions the renderer writes (`uk` by default, or `en`).",
+      "$ref": "#/$defs/Lang",
+      "default": "uk"
+    },
+    "nodes": {
+      "description": "Data and programs, drawn in columns by role in this order.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Node"
+      }
+    },
+    "orientation": {
+      "description": "How the picture starts: `columns` (the default; roles side by side), `bands` or `layers` (long chains and\ngraphs). The page's orientation button and `render --orientation` override it.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Orientation"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "title": {
+      "description": "Diagram title.",
+      "type": "string"
+    },
+    "views": {
+      "description": "Named audience views besides the implicit `full`.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ViewDef"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "title",
+    "nodes"
+  ],
+  "$defs": {
+    "ArrowStyle": {
+      "description": "How the end of a line is drawn.",
+      "oneOf": [
+        {
+          "description": "No head: the line just ends at the box.",
+          "type": "string",
+          "const": "none"
+        },
+        {
+          "description": "An open head: two strokes (UML association).",
+          "type": "string",
+          "const": "open"
+        },
+        {
+          "description": "A filled triangle (the default).",
+          "type": "string",
+          "const": "filled"
+        },
+        {
+          "description": "A filled diamond (UML composition).",
+          "type": "string",
+          "const": "diamond"
+        }
+      ]
+    },
+    "Attachment": {
+      "description": "A file or a link kept with the model: embedded in the HTML page as a download, or linked by address.",
+      "type": "object",
+      "properties": {
+        "detail": {
+          "description": "What the attachment is.",
+          "type": "string",
+          "default": ""
+        },
+        "export": {
+          "description": "`false` keeps the embedded file out of an export made with `--documents marked`.",
+          "type": "boolean",
+          "default": true
+        },
+        "file": {
+          "description": "File relative to the model file; embedded as a `data:` link.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "name": {
+          "description": "Shown as the link text.",
+          "type": "string"
+        },
+        "text": {
+          "description": "A long text kept in the model; alone it is the whole attachment, beside an image or a file it is the\ndescription shown under it.",
+          "type": "string",
+          "default": ""
+        },
+        "url": {
+          "description": "An address to link to instead of embedding (`https://…`).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "BoxShape": {
+      "description": "A UML-like box shape a kind can be set to.",
+      "oneOf": [
+        {
+          "description": "A plain rectangle.",
+          "type": "string",
+          "const": "rect"
+        },
+        {
+          "description": "A rectangle with large rounded corners.",
+          "type": "string",
+          "const": "rounded"
+        },
+        {
+          "description": "A rectangle with the component icon (two bars on a box) at the top right.",
+          "type": "string",
+          "const": "component"
+        },
+        {
+          "description": "A rectangle with a page icon (artifact) at the top right.",
+          "type": "string",
+          "const": "artifact"
+        },
+        {
+          "description": "A cylinder (data store).",
+          "type": "string",
+          "const": "database"
+        },
+        {
+          "description": "A note: a rectangle with a folded corner and its fold lines.",
+          "type": "string",
+          "const": "note"
+        },
+        {
+          "description": "A rectangle with a stick figure at the top right.",
+          "type": "string",
+          "const": "actor"
+        }
+      ]
+    },
+    "Division": {
+      "description": "A source of data (a division, a team); it owns one coloured bus trunk.",
+      "type": "object",
+      "properties": {
+        "color": {
+          "description": "Line colour, `#RRGGBB`.",
+          "type": "string"
+        },
+        "detail": {
+          "description": "Text for the click panel.",
+          "type": "string",
+          "default": ""
+        },
+        "group": {
+          "description": "The container (`groups:` id) the source sits in.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "icon": {
+          "description": "An emoji or a short symbol shown in the box and the key.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "id": {
+          "description": "Referenced by `sources:`.",
+          "type": "string"
+        },
+        "label": {
+          "description": "Shown in the box and the key.",
+          "type": "string"
+        },
+        "pos": {
+          "description": "A manual offset from the automatic place (columns layout only).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pos"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tags": {
+          "description": "Free labels for `--hide` (for example `bot`); a tag hides everything that carries it.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "views": {
+          "description": "Views that show it; empty means all.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "color"
+      ]
+    },
+    "Edge": {
+      "description": "A flow from a node to a node in a later column.",
+      "type": "object",
+      "properties": {
+        "arrow": {
+          "description": "The end of the line; unset keeps the filled triangle.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArrowStyle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "covered": {
+          "description": "`false` draws it dotted: not covered today.",
+          "type": "boolean",
+          "default": true
+        },
+        "from": {
+          "description": "Start node id.",
+          "type": "string"
+        },
+        "from_card": {
+          "description": "Cardinality (or any short text) written at the start of the line, by the `from` box (`1`, `0..1`).",
+          "type": "string"
+        },
+        "label": {
+          "description": "Short label on the line.",
+          "type": "string",
+          "default": ""
+        },
+        "style": {
+          "description": "Line style; unset keeps the default (solid, dotted when the source is unknown).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LineStyle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to": {
+          "description": "End node id, in a later column.",
+          "type": "string"
+        },
+        "to_card": {
+          "description": "Cardinality written at the end of the line, by the `to` box (`0..*`).",
+          "type": "string"
+        },
+        "width": {
+          "description": "Line width in pixels (1 to 8); unset keeps 2.5.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "Format": {
+      "description": "The file format of a document part; it shows as a tag on the box.",
+      "oneOf": [
+        {
+          "description": "A Word file.",
+          "type": "string",
+          "const": "word"
+        },
+        {
+          "description": "An Excel file.",
+          "type": "string",
+          "const": "excel"
+        },
+        {
+          "description": "A Google Docs document.",
+          "type": "string",
+          "const": "google_doc"
+        },
+        {
+          "description": "A Google Sheets spreadsheet.",
+          "type": "string",
+          "const": "google_sheet"
+        },
+        {
+          "description": "A Google Slides presentation.",
+          "type": "string",
+          "const": "google_slides"
+        },
+        {
+          "description": "A `PowerPoint` presentation.",
+          "type": "string",
+          "const": "powerpoint"
+        },
+        {
+          "description": "A PDF.",
+          "type": "string",
+          "const": "pdf"
+        },
+        {
+          "description": "Plain text.",
+          "type": "string",
+          "const": "text"
+        },
+        {
+          "description": "Text with pictures.",
+          "type": "string",
+          "const": "text_images"
+        },
+        {
+          "description": "A picture only.",
+          "type": "string",
+          "const": "image"
+        },
+        {
+          "description": "Anything else.",
+          "type": "string",
+          "const": "other"
+        }
+      ]
+    },
+    "GlossaryEntry": {
+      "description": "A glossary entry: a short term (an abbreviation), what it stands for and an explanation.",
+      "type": "object",
+      "properties": {
+        "detail": {
+          "description": "An optional longer explanation.",
+          "type": "string",
+          "default": ""
+        },
+        "full": {
+          "description": "What it stands for (`Безпілотні системи`).",
+          "type": "string"
+        },
+        "term": {
+          "description": "The term as written in labels and descriptions (`БПС`).",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "term",
+        "full"
+      ]
+    },
+    "Group": {
+      "description": "A container: a labelled frame around nodes of one column that belong together; it may sit inside another.",
+      "type": "object",
+      "properties": {
+        "color": {
+          "description": "`#RRGGBB`: tints the frame and header, colours the borders of the boxes inside and the lines that leave\nboxes without a source.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "detail": {
+          "description": "Text for the click panel.",
+          "type": "string",
+          "default": ""
+        },
+        "icon": {
+          "description": "An emoji or a short symbol before the label.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "id": {
+          "description": "Referenced by `group:` on a node.",
+          "type": "string"
+        },
+        "label": {
+          "description": "Shown in the frame header.",
+          "type": "string"
+        },
+        "parent": {
+          "description": "The container (`groups:` id) this one sits in.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "tags": {
+          "description": "Free labels for `--hide` (for example `bot`); a tag hides everything that carries it.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label"
+      ]
+    },
+    "Kind": {
+      "description": "What a node is.",
+      "oneOf": [
+        {
+          "description": "A source of data (a division, a team): no column, one coloured bus trunk; needs `color`.",
+          "type": "string",
+          "const": "source"
+        },
+        {
+          "description": "A document (Word, Excel, a sheet); needs a source.",
+          "type": "string",
+          "const": "document"
+        },
+        {
+          "description": "Data that is not a file (a chat, a layer); needs a source.",
+          "type": "string",
+          "const": "datum"
+        },
+        {
+          "description": "A program that reads or makes data.",
+          "type": "string",
+          "const": "program"
+        },
+        {
+          "description": "An operation (a line of work) that uses the reports.",
+          "type": "string",
+          "const": "operation"
+        }
+      ]
+    },
+    "KindLegend": {
+      "description": "A model's own caption for a kind, in Ukrainian and English; one given serves both languages.",
+      "type": "object",
+      "properties": {
+        "en": {
+          "description": "The English caption.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "uk": {
+          "description": "The Ukrainian caption.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "KindStyle": {
+      "description": "How one node kind is drawn (`kinds:` in the file).",
+      "type": "object",
+      "properties": {
+        "legend": {
+          "description": "The kind's caption in the key and in a box's description, per language (`legend: {uk: \"Таблиця\", en:\n\"Table\"}`); without it the built-in caption (see [`Model::kind_legend`]).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KindLegend"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "line_style": {
+          "description": "Line style of the edges whose source box has this kind, unless the edge sets its own `style`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LineStyle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "line_width": {
+          "description": "Line width (1 to 8) of those edges, unless the edge sets its own `width`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "shape": {
+          "description": "The box shape; without it the kind's built-in shape.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BoxShape"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stereotype": {
+          "description": "Draw the kind name as «kind» above the title.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "Lang": {
+      "description": "The language of the texts the renderer writes itself (legend, column headings, captions).",
+      "oneOf": [
+        {
+          "description": "Ukrainian (the default).",
+          "type": "string",
+          "const": "uk"
+        },
+        {
+          "description": "English.",
+          "type": "string",
+          "const": "en"
+        }
+      ]
+    },
+    "LineStyle": {
+      "description": "How a line is drawn.",
+      "oneOf": [
+        {
+          "description": "An unbroken line.",
+          "type": "string",
+          "const": "solid"
+        },
+        {
+          "description": "Long dashes.",
+          "type": "string",
+          "const": "dashed"
+        },
+        {
+          "description": "Round dots.",
+          "type": "string",
+          "const": "dotted"
+        }
+      ]
+    },
+    "Node": {
+      "description": "A data or program node.",
+      "type": "object",
+      "properties": {
+        "attachments": {
+          "description": "Files and links that belong to the node as a whole.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Attachment"
+          }
+        },
+        "color": {
+          "description": "Line colour of a source, `#RRGGBB`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "detail": {
+          "description": "Text for the click panel.",
+          "type": "string",
+          "default": ""
+        },
+        "example": {
+          "description": "Example text for the click panel.",
+          "type": "string",
+          "default": ""
+        },
+        "example_file": {
+          "description": "File with the example text, relative to the model file.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "export": {
+          "description": "`false` keeps this node's example and parts out of an export made with `--documents marked`.",
+          "type": "boolean",
+          "default": true
+        },
+        "group": {
+          "description": "The container (`groups:` id) the box sits in.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "icon": {
+          "description": "An emoji or a short symbol shown in the box.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "id": {
+          "description": "Unique id.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "Kind.",
+          "$ref": "#/$defs/Kind"
+        },
+        "label": {
+          "description": "Shown in the box.",
+          "type": "string"
+        },
+        "members": {
+          "description": "Rows of a compartment under the title (attributes of a class or columns of a table, one text per row, for\nexample `id INTEGER PK`); a line below the title separates them.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "parts": {
+          "description": "The pieces the document is made of (a Word file, an Excel sheet, a PDF, text with pictures).",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Part"
+          }
+        },
+        "pos": {
+          "description": "A manual offset from the automatic place (columns layout only).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pos"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "role": {
+          "description": "Column (a source has none).",
+          "$ref": "#/$defs/Role",
+          "default": "collector"
+        },
+        "sources": {
+          "description": "Division ids it comes from.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "tags": {
+          "description": "Free labels for `--hide` (for example `bot`); a tag hides everything that carries it.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "unknown": {
+          "description": "The source is not known (draws the dotted purple line).",
+          "type": "boolean",
+          "default": false
+        },
+        "views": {
+          "description": "Views that show it; empty means all.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "when": {
+          "description": "When it arrives or is made (for example \"щодня\"); the \"when\" cue under the box.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "label"
+      ]
+    },
+    "Orientation": {
+      "description": "How the roles are arranged: side by side (a wide screen, print) or stacked (a phone held upright).",
+      "oneOf": [
+        {
+          "description": "Four columns left to right: sources, collectors, results, consumers.",
+          "type": "string",
+          "const": "columns"
+        },
+        {
+          "description": "The same roles as horizontal bands top to bottom, boxes left to right in rows within about 760 px.",
+          "type": "string",
+          "const": "bands"
+        },
+        {
+          "description": "Layers left to right by the longest path from the boxes nothing points to, for chains of many steps.",
+          "type": "string",
+          "const": "layers"
+        }
+      ]
+    },
+    "Part": {
+      "description": "One piece of a document: its name, format and an optional example (text and pictures).",
+      "type": "object",
+      "properties": {
+        "attachments": {
+          "description": "Files and links that belong to this piece.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Attachment"
+          }
+        },
+        "detail": {
+          "description": "What the piece holds.",
+          "type": "string",
+          "default": ""
+        },
+        "example": {
+          "description": "Example text.",
+          "type": "string",
+          "default": ""
+        },
+        "example_file": {
+          "description": "File with the example text, relative to the model file.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "export": {
+          "description": "`false` keeps this part's content out of an export made with `--documents marked`.",
+          "type": "boolean",
+          "default": true
+        },
+        "format": {
+          "description": "File format.",
+          "$ref": "#/$defs/Format"
+        },
+        "images": {
+          "description": "Picture files, relative to the model file (`png`, `jpg`, `gif`, `webp`, `svg`).",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "description": "Shown in the panel.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "format"
+      ]
+    },
+    "Pos": {
+      "description": "A manual offset of a box from its automatic place, in pixels: `pos: {dx: 48, dy: -24}`. Both are multiples of\n[`POS_GRID`] within ±[`POS_MAX`]; the columns layout applies it after the automatic placement, the bands layout\nignores it.",
+      "type": "object",
+      "properties": {
+        "dx": {
+          "description": "To the right (negative: to the left).",
+          "type": "integer",
+          "format": "int32",
+          "default": 0
+        },
+        "dy": {
+          "description": "Down (negative: up).",
+          "type": "integer",
+          "format": "int32",
+          "default": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "Role": {
+      "description": "Which column a node sits in.",
+      "oneOf": [
+        {
+          "description": "Receives the bus lines from the sources (middle column).",
+          "type": "string",
+          "const": "collector"
+        },
+        {
+          "description": "The third column: what is produced.",
+          "type": "string",
+          "const": "output"
+        },
+        {
+          "description": "The last column: who or what uses the results (operations, recipients).",
+          "type": "string",
+          "const": "consumer"
+        }
+      ]
+    },
+    "ViewDef": {
+      "description": "An audience view name.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Id used by `--view` and by `views:` lists.",
+          "type": "string"
+        },
+        "label": {
+          "description": "Human name.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label"
+      ]
+    }
+  }
+}

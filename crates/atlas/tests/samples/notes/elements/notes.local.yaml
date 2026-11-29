@@ -1,0 +1,7 @@
+id: notes.local
+kind: container
+name: "Local database"
+parent: notes
+tech: "IndexedDB, Dexie"
+sources:
+  - {kind: folder, ref: "web/src/db"}

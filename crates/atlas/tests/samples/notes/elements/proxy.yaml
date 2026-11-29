@@ -1,0 +1,3 @@
+id: proxy
+kind: external-system
+name: "TLS proxy"

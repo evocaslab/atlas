@@ -1,0 +1,3 @@
+id: payments
+kind: external-system
+name: "Payment provider"

@@ -8,9 +8,8 @@ description: Read and keep an architecture model (atlas/0 YAML files next to the
 atlas keeps a text model of a repo's elements (boxes) and relations (arrows) as YAML next to the code. Read it before
 you change code; update it in the same change when you add, move or remove a part.
 
-Status: seed. The CLI is `evocaslab-atlas`; until the code moves into this repo it is built from the evocaslab/hq
-repository, where its binary is still `atlas`; format
-reference: `docs/format.md`.
+Status: early (format `atlas/0`). The CLI is `evocaslab-atlas`, built from this repository
+(`cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas`); format reference: `docs/format.md`.
 
 ## When to use
 
@@ -25,6 +24,15 @@ reference: `docs/format.md`.
 3. After the change, add or edit the element and relation files; ids use only `a-z 0-9 . -` and the file name is the id.
 4. Run `evocaslab-atlas check <dir>` when the CLI is available: it validates the files and the drift between model and code.
    A drift error names the element and the missing source; fix the model or the code, never delete the check.
+
+## Machine contract
+
+- `evocaslab-atlas agent-help` prints the commands, flags, exit codes and the JSON contract as plain text; read it
+  once instead of parsing `--help`.
+- `query ... --json` and `diff ... --json` print one JSON object on stdout; messages go to stderr.
+- Every JSON object carries `schema_version` (now `1`). An added key keeps the version; a removed or renamed key
+  raises it, so check `schema_version` before you rely on a key.
+- Exit codes: 0 clean, 1 findings (warnings too with `--strict`) or an unreadable workspace, 2 bad arguments.
 
 ## Rules
 

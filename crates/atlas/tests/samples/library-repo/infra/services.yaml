@@ -1,0 +1,6 @@
+# Units manifest of the fake library repo.
+units:
+  - {name: library-jobs.service}
+  - {name: library-stats.service}
+  - {name: library-backup.service}
+  - {name: search.service}

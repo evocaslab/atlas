@@ -1,0 +1,6 @@
+id: f.03
+kind: component
+name: "Landing refused (\"network down\", API unreachable)"
+tags: [failure]
+at: "6 Land"
+description: "Check the host once; reachable: land again; still down: leave the branch pushed, queue the landing, say so in the report"

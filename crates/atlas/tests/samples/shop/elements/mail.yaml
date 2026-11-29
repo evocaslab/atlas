@@ -1,0 +1,3 @@
+id: mail
+kind: external-system
+name: "Email provider"

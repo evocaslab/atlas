@@ -1,0 +1,5 @@
+id: shop.web--proxies--shop.edge
+from: shop.web
+to: shop.edge
+label: "forwards requests"
+tech: "HTTP"

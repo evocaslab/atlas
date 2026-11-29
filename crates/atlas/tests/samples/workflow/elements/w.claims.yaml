@@ -1,0 +1,6 @@
+id: w.claims
+kind: component
+name: "Claims match git?"
+parent: w
+tags: [decision]
+lane: Supervisor

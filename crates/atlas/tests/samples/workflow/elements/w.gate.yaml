@@ -1,0 +1,6 @@
+id: w.gate
+kind: component
+name: "Gate on the merged tree"
+parent: w
+tags: [step]
+lane: Worker

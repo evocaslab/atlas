@@ -1,0 +1,115 @@
+//! Draw one view with `evocaslab-atlas-diagram` in one call: export it as an `evocaslab-atlas-diagram` model, check it, lay it out in the layers
+//! orientation (a C4 view is a containment graph, not a data flow) and write SVG or the interactive page.
+
+use evocaslab_atlas_diagram::html::{self, Documents};
+use evocaslab_atlas_diagram::layout::{self, Density, Orientation};
+use evocaslab_atlas_diagram::model::{FULL_VIEW, Model};
+
+use crate::export::{self, DiagramNotes};
+use crate::load::Workspace;
+
+/// What to write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    /// A static picture.
+    Svg,
+    /// The one-file interactive page (search, fold, trace, table view).
+    Html,
+}
+
+/// The view drawn as text, with the export notes (relations that could not be drawn).
+///
+/// # Errors
+///
+/// A message naming the view and the cause (export, model, layout error).
+pub fn render_view(
+    ws: &Workspace,
+    view: &str,
+    format: Format,
+) -> Result<(String, DiagramNotes), String> {
+    render_view_with(ws, view, format, &Options::default())
+}
+
+/// What else can be asked of a render.
+#[derive(Debug, Clone, Default)]
+pub struct Options {
+    /// Draw the texts in this language where the files give one (`labels: {uk: "..."}`); else the default text.
+    pub lang: Option<String>,
+    /// Draw the view title as a heading (flowcharts draw none by default).
+    pub title: bool,
+    /// Colours of a drawing: follow the reader's light or dark setting (default), or fix one.
+    pub theme: evocaslab_atlas_diagram::flow::Theme,
+    /// Flowcharts: embed the hover-highlight and step-through script and style in the SVG.
+    pub interactive: bool,
+}
+
+/// [`render_view`] with options. A flowchart view (see `export::is_flow`) is drawn by `evocaslab_atlas_diagram::flow`: shapes by
+/// tag, no icons, legend or subtitle, the view direction honoured; every other view as before.
+///
+/// # Errors
+///
+/// A message naming the view and the cause (export, model, layout error).
+pub fn render_view_with(
+    ws: &Workspace,
+    view: &str,
+    format: Format,
+    options: &Options,
+) -> Result<(String, DiagramNotes), String> {
+    let fail = |e: &dyn std::fmt::Display| format!("view {view}: {e}");
+    if export::is_flow(ws, view) {
+        let mut chart = export::flow_chart(ws, view, options.lang.as_deref(), options.title)
+            .map_err(|e| fail(&e))?;
+        chart.theme = options.theme;
+        chart.interactive = options.interactive;
+        let out = match format {
+            Format::Svg => evocaslab_atlas_diagram::flow::render(&chart),
+            // The page folds lanes and lights paths; the static SVG above stays as it was.
+            Format::Html => {
+                html::set_wasm(html::ENGINE_WASM);
+                evocaslab_atlas_diagram::flow_page::page(&chart, view)
+            }
+        };
+        return Ok((out, DiagramNotes::default()));
+    }
+    let (text, notes) =
+        export::diagram_model_in(ws, view, options.lang.as_deref()).map_err(|e| fail(&e))?;
+    let model = Model::parse(&text).map_err(|e| fail(&e))?;
+    let problems = evocaslab_atlas_diagram::validate::validate(&model);
+    if !problems.is_empty() {
+        return Err(format!("view {view}: {problems:?}"));
+    }
+    let placed = layout::layout_in(&model, FULL_VIEW, Density::Normal, Orientation::Layers)
+        .map_err(|e| fail(&e))?;
+    // The interactive page has light chrome of its own, so its picture stays light; a plain SVG follows the theme.
+    let svg = evocaslab_atlas_diagram::svg::render(&placed);
+    let is_context = ws
+        .views
+        .iter()
+        .any(|v| v.value.id == view && v.value.style == Some(crate::model::ViewStyle::Context));
+    let out = match format {
+        Format::Svg => {
+            let svg = evocaslab_atlas_diagram::svg::render_themed(&placed, options.theme);
+            // The same highlight script as a flow's, on the C4 markup; the picture is complete without it.
+            if options.interactive {
+                evocaslab_atlas_diagram::interactive::embed(&svg)
+            } else {
+                svg
+            }
+        }
+        Format::Html => {
+            html::set_wasm(html::ENGINE_WASM);
+            let page = html::page(&model, &placed, &svg, Documents::All);
+            if is_context {
+                // The glossaries sit beside the picture: appended to the page body.
+                let aside = crate::context::glossary_html(ws);
+                match page.rfind("</body>").and_then(|i| page.split_at_checked(i)) {
+                    Some((head, tail)) => format!("{head}{aside}{tail}"),
+                    None => format!("{page}{aside}"),
+                }
+            } else {
+                page
+            }
+        }
+    };
+    Ok((out, notes))
+}

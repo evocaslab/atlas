@@ -1,0 +1,5 @@
+id: lib.jobs--calls--lib.search
+from: lib.jobs
+to: lib.search
+label: "rebuilds the index at night"
+tech: "HTTP"

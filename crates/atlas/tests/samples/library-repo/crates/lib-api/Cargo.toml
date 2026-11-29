@@ -1,0 +1,4 @@
+# Stand-in crate manifest for the tag check; not a workspace member.
+[package]
+name = "lib-api"
+version = "0.0.0"

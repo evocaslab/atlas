@@ -1,0 +1,6 @@
+id: w.green
+kind: component
+name: "Gate green?"
+parent: w
+tags: [decision]
+lane: Worker

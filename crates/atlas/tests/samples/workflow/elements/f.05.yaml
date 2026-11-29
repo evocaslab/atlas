@@ -1,0 +1,6 @@
+id: f.05
+kind: component
+name: "Hand-back and git disagree (sha unknown, not pushed, not on `origin/main`)"
+tags: [failure]
+at: "5 Review, 6 Land"
+description: "The hand-back goes back to the worker; it is never logged as landed"

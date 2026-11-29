@@ -1,0 +1,6 @@
+id: f.02
+kind: component
+name: "Exit 143 or \"killed\""
+tags: [failure]
+at: "6 Land"
+description: "Not a test failure: wait for free memory, then rerun"

@@ -1,0 +1,6 @@
+id: w.verify
+kind: component
+name: "Check every claim with git"
+parent: w
+tags: [step]
+lane: Supervisor

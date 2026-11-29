@@ -1,0 +1,6 @@
+id: r.wait
+kind: component
+name: "Waiting on the maintainer?"
+parent: r
+tags: [decision]
+lane: Supervisor

@@ -1,0 +1,5 @@
+id: lib.stats--writes--lib.loans
+from: lib.stats
+to: lib.loans
+label: "daily rollups"
+tech: "SQL"

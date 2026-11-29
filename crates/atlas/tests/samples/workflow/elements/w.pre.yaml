@@ -1,0 +1,6 @@
+id: w.pre
+kind: component
+name: "Preflight: usage, capacity, model"
+parent: w
+tags: [step]
+lane: Supervisor

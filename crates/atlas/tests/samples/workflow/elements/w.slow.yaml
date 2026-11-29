@@ -1,0 +1,6 @@
+id: w.slow
+kind: component
+name: "Slow down or power saving?"
+parent: w
+tags: [decision]
+lane: Supervisor

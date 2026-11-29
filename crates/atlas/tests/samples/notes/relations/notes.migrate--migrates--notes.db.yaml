@@ -1,0 +1,5 @@
+id: notes.migrate--migrates--notes.db
+from: notes.migrate
+to: notes.db
+label: "applies migrations"
+tech: "SQL"

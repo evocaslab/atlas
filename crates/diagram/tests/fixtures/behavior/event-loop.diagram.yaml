@@ -1,0 +1,33 @@
+kind: flowchart
+title: "The return-machine loop"
+nodes:
+  - {id: start, label: "start: open_shift loads the hold queue", shape: terminal}
+  - {id: next, label: "next_item: machine open and a book in the slot?", shape: decision}
+  - {id: done, label: "return the shift log and the counts", shape: terminal}
+  - {id: scan, label: "scan: read the barcode; log a late row if overdue or was on hold"}
+  - {id: isref, label: "book is a reference copy?", shape: decision}
+  - {id: todesk, label: "send_to_desk: staff shelve it by hand"}
+  - {id: findhold, label: "find_hold"}
+  - {id: nohold, label: "no reader waiting?", shape: decision}
+  - {id: lognohold, label: "log row without a hold"}
+  - {id: check, label: "check_damage: weight test, stricter for a rare copy"}
+  - {id: log, label: "log row"}
+  - {id: damaged, label: "damage found?", shape: decision}
+  - {id: mark, label: "mark_damaged"}
+edges:
+  - {from: start, to: next}
+  - {from: next, to: done, label: "no"}
+  - {from: next, to: scan, label: "yes"}
+  - {from: scan, to: isref}
+  - {from: isref, to: todesk, label: "yes"}
+  - {from: todesk, to: next}
+  - {from: isref, to: findhold, label: "no"}
+  - {from: findhold, to: nohold}
+  - {from: nohold, to: lognohold, label: "yes"}
+  - {from: lognohold, to: next}
+  - {from: nohold, to: check, label: "no"}
+  - {from: check, to: log}
+  - {from: log, to: damaged}
+  - {from: damaged, to: next, label: "no"}
+  - {from: damaged, to: mark, label: "yes"}
+  - {from: mark, to: next}

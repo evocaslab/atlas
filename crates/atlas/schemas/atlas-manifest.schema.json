@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Manifest",
+  "description": "`atlas.yaml`.",
+  "type": "object",
+  "properties": {
+    "corner_radius": {
+      "description": "Default `corner_radius` of the flow views.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int32",
+      "default": null
+    },
+    "default-language": {
+      "description": "The language of the plain `name`, `label`, `title` fields (the others are in `labels`); `en` when unset.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "draft": {
+      "description": "A first model drafted by `atlas init`; a human confirms it and removes the flag. Ignored by render.",
+      "type": "boolean",
+      "default": false
+    },
+    "exports": {
+      "description": "Exported packages.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Export"
+      }
+    },
+    "format": {
+      "description": "Must be [`FORMAT`].",
+      "type": "string"
+    },
+    "imports": {
+      "description": "Imported packages.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Import"
+      }
+    },
+    "languages": {
+      "description": "The languages the texts are meant to exist in (`[uk, en]`); `atlas validate --strict` warns where one is missing\non a drawn text. Empty: one language, nothing is checked.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "line_style": {
+      "description": "Default `line_style` of the flow views.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LineStyle"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sources": {
+      "description": "Repos and folders the model spans.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ManifestSource"
+      }
+    },
+    "title": {
+      "description": "Display title.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "workspace": {
+      "description": "Workspace name.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "workspace"
+  ],
+  "$defs": {
+    "Export": {
+      "description": "One exported package.",
+      "type": "object",
+      "properties": {
+        "elements": {
+          "description": "Element ids in the package.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "package": {
+          "description": "Package name.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Version.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "package",
+        "version",
+        "elements"
+      ]
+    },
+    "Import": {
+      "description": "One import of a package from another repo.",
+      "type": "object",
+      "properties": {
+        "as": {
+          "description": "The prefix its elements are referenced with (`alias:id`).",
+          "type": "string"
+        },
+        "package": {
+          "description": "`owner/repo@range`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "package",
+        "as"
+      ]
+    },
+    "LineStyle": {
+      "description": "How the bends of the lines in a flow view are drawn.",
+      "oneOf": [
+        {
+          "description": "Right angles.",
+          "type": "string",
+          "const": "sharp"
+        },
+        {
+          "description": "Small arcs (the default).",
+          "type": "string",
+          "const": "rounded"
+        }
+      ]
+    },
+    "ManifestSource": {
+      "description": "One entry of `sources` in the manifest.",
+      "type": "object",
+      "properties": {
+        "model": {
+          "description": "Folder of the model inside the repo.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Path of the repo root, relative to where the checkout is.",
+          "type": "string"
+        },
+        "repo": {
+          "description": "`owner/name`.",
+          "type": "string"
+        },
+        "role": {
+          "description": "Optional role such as `deploy`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "repo",
+        "path",
+        "model"
+      ]
+    }
+  }
+}

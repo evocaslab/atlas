@@ -1,0 +1,6 @@
+id: w.retro
+kind: component
+name: "Retro: lessons to practices"
+parent: w
+tags: [step]
+lane: Supervisor

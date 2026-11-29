@@ -1,0 +1,3 @@
+id: r.check--then--r.ok
+from: r.check
+to: r.ok

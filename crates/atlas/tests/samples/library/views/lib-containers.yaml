@@ -1,0 +1,12 @@
+id: lib-containers
+title: "Library containers"
+# A view is a query over the model, never a copy. Externals come in through their relations.
+include:
+  - "parent = lib"
+  - "neighbours(parent = lib)"
+exclude: []
+direction: LR
+# Code this view claims to show: `atlas check-tags` warns for each match that no element carries a source tag for.
+covers:
+  - {kind: systemd-unit, match: "library-*.service"}
+  - {kind: systemd-unit, match: "search.service"}

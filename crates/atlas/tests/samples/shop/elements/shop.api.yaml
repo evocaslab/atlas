@@ -1,0 +1,7 @@
+id: shop.api
+kind: container
+name: "api"
+parent: shop
+tech: "FastAPI, scheduler, notifier"
+sources:
+  - {kind: compose-service, ref: "api"}

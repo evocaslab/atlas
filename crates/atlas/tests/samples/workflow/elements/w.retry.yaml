@@ -1,0 +1,6 @@
+id: w.retry
+kind: component
+name: "Check the network, retry once, else queue"
+parent: w
+tags: [step]
+lane: Supervisor

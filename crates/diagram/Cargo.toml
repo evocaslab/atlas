@@ -1,0 +1,38 @@
+[package]
+name = "evocaslab-atlas-diagram"
+description = "Thin diagram renderer of atlas: a YAML information model to SVG, one-file HTML and PlantUML, with data-bus lines and audience views."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "evocaslab-atlas-diagram"
+path = "src/main.rs"
+required-features = ["cli"]
+
+[features]
+default = ["schema", "cli"]
+# The command-line interface (`cli::main`, the binary); the wasm build and library users can leave it out.
+cli = ["schema", "dep:clap"]
+# The JSON Schema export (`evocaslab-atlas-diagram schema`); the wasm build leaves it out.
+schema = ["dep:schemars"]
+
+[dependencies]
+schemars = { workspace = true, optional = true }
+clap = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+serde-saphyr.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

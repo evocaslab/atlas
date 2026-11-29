@@ -1,0 +1,6 @@
+id: o.sum
+kind: component
+name: "Sort by own + repo term, then score"
+parent: o
+tags: [step]
+lane: Scorer

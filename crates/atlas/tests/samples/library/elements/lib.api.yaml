@@ -1,0 +1,7 @@
+id: lib.api
+kind: container
+name: "Library API"
+parent: lib
+tech: "Rust, HTTP"
+sources:
+  - {kind: crate, ref: "crates/lib-api"}

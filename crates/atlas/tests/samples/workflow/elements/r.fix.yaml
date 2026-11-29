@@ -1,0 +1,6 @@
+id: r.fix
+kind: component
+name: "Do the missing step"
+parent: r
+tags: [step]
+lane: Supervisor

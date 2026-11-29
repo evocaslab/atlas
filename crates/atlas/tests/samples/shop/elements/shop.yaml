@@ -1,0 +1,5 @@
+id: shop
+kind: system
+name: "Shop"
+sources:
+  - {kind: repo, ref: "example/shop"}

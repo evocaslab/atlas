@@ -1,0 +1,3 @@
+id: r.start--then--r.wait
+from: r.start
+to: r.wait

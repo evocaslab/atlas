@@ -1,0 +1,6 @@
+id: o.urgent
+kind: component
+name: "Own priority 30 or more?"
+parent: o
+tags: [decision]
+lane: Scorer

@@ -1,0 +1,5 @@
+id: notes.pwa--syncs--notes.sync
+from: notes.pwa
+to: notes.sync
+label: "pushes and pulls ops"
+tech: "HTTP, JSON"

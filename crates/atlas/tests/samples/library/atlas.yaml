@@ -1,0 +1,9 @@
+# Workspace manifest (format draft v0). Lives in the repo that owns the workspace.
+format: atlas/0
+workspace: library
+title: "Library"
+sources:
+  - {repo: example/library, path: ., model: docs/atlas/}   # this sample folder stands in for docs/atlas/
+imports: []          # packages from other repos: [{package: example/ui@^1, as: ui}]
+exports:             # what other workspaces may import (a versioned model fragment)
+  - {package: library-core, version: 0.1.0, elements: [lib.api, lib.web]}

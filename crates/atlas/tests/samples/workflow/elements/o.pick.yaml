@@ -1,0 +1,6 @@
+id: o.pick
+kind: component
+name: "next item, list, board, stop hook, parallel plan"
+parent: o
+tags: [final]
+lane: Scorer

@@ -1,0 +1,6 @@
+id: r.check
+kind: component
+name: "Four checks: landed, retro, archived, recorded"
+parent: r
+tags: [step]
+lane: Supervisor

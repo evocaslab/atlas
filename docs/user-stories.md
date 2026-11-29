@@ -1,9 +1,8 @@
 # User stories
 
 One entry per goal a person or agent reaches with atlas, with the Given/When/Then lines that confirm it. Status:
-`built` (every line names a test in this repo), `partial`, `planned`, `gap`. The code and its tests still live outside
-this repo until the move ([extraction plan](extraction.md)), so every entry here is `planned`; an entry becomes
-`built` when its tests move here.
+`built` (every line names a test in this repo), `partial`, `planned`, `gap`. The code and its tests moved here on 2026-11-29
+([extraction plan](extraction.md)); an entry stays `planned` until its lines name a test in `crates/`.
 
 Not stories (yet): editing the model in a GUI; hosted storage; real-time collaboration.
 

@@ -1,0 +1,305 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Behavior",
+  "description": "The whole file.",
+  "type": "object",
+  "properties": {
+    "description": {
+      "description": "The text alternative (what the picture says). Generated from the structure when empty.",
+      "$ref": "#/$defs/Text",
+      "default": ""
+    },
+    "direction": {
+      "description": "Flowchart and state: the direction the ranks run in.",
+      "$ref": "#/$defs/Direction",
+      "default": "TB"
+    },
+    "edges": {
+      "description": "Flowchart and state: the arrows.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Edge"
+      }
+    },
+    "kind": {
+      "description": "`flowchart`, `state` or `sequence`.",
+      "$ref": "#/$defs/BehaviorKind"
+    },
+    "lang": {
+      "description": "The default language of the content (`uk`, `en`, `en-GB`): plain strings are written in it, it is the\nfallback when a translation is missing, and every translation map must contain it.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "nodes": {
+      "description": "Flowchart and state: the nodes in reading order (it decides ties in the layout).",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Node"
+      }
+    },
+    "participants": {
+      "description": "Sequence: the columns, left to right.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Participant"
+      }
+    },
+    "steps": {
+      "description": "Sequence: messages and notes, top to bottom.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Step"
+      }
+    },
+    "title": {
+      "description": "Heading drawn on the picture and the accessible name.",
+      "$ref": "#/$defs/Text"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "title"
+  ],
+  "$defs": {
+    "BehaviorKind": {
+      "description": "Which behaviour picture a file is.",
+      "oneOf": [
+        {
+          "description": "Steps and decisions: boxes, diamonds and rounded terminals joined by labelled arrows.",
+          "type": "string",
+          "const": "flowchart"
+        },
+        {
+          "description": "States and transitions: rounded boxes, an initial dot and a final ring.",
+          "type": "string",
+          "const": "state"
+        },
+        {
+          "description": "Participants with lifelines and messages in time order.",
+          "type": "string",
+          "const": "sequence"
+        }
+      ]
+    },
+    "Direction": {
+      "description": "Which way the ranks run in a flowchart or a state diagram.",
+      "oneOf": [
+        {
+          "description": "Top to bottom (the default).",
+          "type": "string",
+          "const": "TB"
+        },
+        {
+          "description": "Left to right.",
+          "type": "string",
+          "const": "LR"
+        }
+      ]
+    },
+    "Edge": {
+      "description": "An arrow between two nodes.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Source node id.",
+          "type": "string"
+        },
+        "label": {
+          "description": "Text on the arrow (`yes`, an event, a guard).",
+          "$ref": "#/$defs/Text",
+          "default": ""
+        },
+        "to": {
+          "description": "Target node id (may equal `from`: a self-transition).",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "MessageStyle": {
+      "description": "How a message arrow looks.",
+      "oneOf": [
+        {
+          "description": "A solid line with a filled head: a call (default).",
+          "type": "string",
+          "const": "call"
+        },
+        {
+          "description": "A dashed line with an open head: the answer.",
+          "type": "string",
+          "const": "reply"
+        },
+        {
+          "description": "A solid line with an open head: no answer is waited for.",
+          "type": "string",
+          "const": "async"
+        }
+      ]
+    },
+    "Node": {
+      "description": "A step, decision, terminal or state.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Referenced by `edges:`; letters, digits, `_` and `-`.",
+          "type": "string"
+        },
+        "label": {
+          "description": "The text in the shape; `\\n` breaks a line, long lines wrap by themselves. Empty for `start` and `end`.",
+          "$ref": "#/$defs/Text",
+          "default": ""
+        },
+        "shape": {
+          "description": "Default `process` (flowchart) or `state` (state diagram).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Shape"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ]
+    },
+    "Participant": {
+      "description": "A column of a sequence diagram: who sends and receives.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Referenced by `steps:`; letters, digits, `_` and `-`.",
+          "type": "string"
+        },
+        "label": {
+          "description": "Shown in the box at the top and the bottom of the lifeline (`\\n` breaks a line).",
+          "$ref": "#/$defs/Text"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label"
+      ]
+    },
+    "Shape": {
+      "description": "The look of a node.",
+      "oneOf": [
+        {
+          "description": "A rectangle: one step (flowchart default).",
+          "type": "string",
+          "const": "process"
+        },
+        {
+          "description": "A diamond: a question; every arrow leaving it carries a label (flowchart).",
+          "type": "string",
+          "const": "decision"
+        },
+        {
+          "description": "A stadium: where the algorithm starts or ends (flowchart).",
+          "type": "string",
+          "const": "terminal"
+        },
+        {
+          "description": "A rounded box: one state (state default).",
+          "type": "string",
+          "const": "state"
+        },
+        {
+          "description": "A filled dot: the initial state (state).",
+          "type": "string",
+          "const": "start"
+        },
+        {
+          "description": "A ring with a dot: the final state (state).",
+          "type": "string",
+          "const": "end"
+        }
+      ]
+    },
+    "Step": {
+      "description": "One row of a sequence diagram: a message (`from`, `to`, `label`) or a note (`note`, `over`).",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Sender (a message).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "label": {
+          "description": "Text above the arrow.",
+          "$ref": "#/$defs/Text",
+          "default": ""
+        },
+        "note": {
+          "description": "The text of a note.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "over": {
+          "description": "The participant ids a note is drawn over (one, or two to span them).",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "style": {
+          "description": "Arrow look, `call` by default.",
+          "$ref": "#/$defs/MessageStyle",
+          "default": "call"
+        },
+        "to": {
+          "description": "Receiver; equal to `from` draws a call to itself.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "Text": {
+      "description": "A string in the document's default language, or a map from language code (`uk`, `en`, `en-GB`) to string. A map must contain the default language (`lang`).",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "minProperties": 1
+        }
+      ]
+    }
+  }
+}

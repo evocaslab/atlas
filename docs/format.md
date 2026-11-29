@@ -1,6 +1,6 @@
 # Atlas format `atlas/0` and the `evocaslab-atlas` CLI
 
-Status: implemented in `crates/atlas` (in [evocaslab/hq](https://github.com/evocaslab/hq) until the move). Design and
+Status: implemented in `crates/atlas`. Design and
 reasoning: [architecture-workbench.md](https://github.com/evocaslab/hq/blob/main/docs/design/architecture-workbench.md); prior art and the first format draft:
 [architecture-workbench-prior-art.md](https://github.com/evocaslab/hq/blob/main/docs/research/architecture-workbench-prior-art.md). The format is `0`: it may
 still change.
@@ -55,12 +55,12 @@ rule. Compose and `infra/services.yaml` files that `check-tags` reads keep the l
 | `evocaslab-atlas check-tags [dir] [--strict] [--repo-root p] [--services f]` | resolves source tags against the real repo; warns for code a view `covers` that has no element |
 | `evocaslab-atlas export mermaid [dir] [--view id]` | one flowchart per view (the repo's colour classes) |
 | `evocaslab-atlas export likec4 [dir] [--view id]` | one `.c4` file: specification, model, relations, views |
-| `evocaslab-atlas export hq-diagram <view> [dir] [-o file]` | one view as an `hq-diagram` model YAML (render it with `hq-diagram render`) |
+| `evocaslab-atlas export diagram <view> [dir] [-o file]` | one view as a diagram model YAML (render it with `evocaslab-atlas-diagram render`) |
+| `evocaslab-atlas agent-help` | plain text for an agent: the commands, flags, exit codes and the `--json` contract |
 
 The default `dir` is `docs/atlas`. Exit codes: 0 clean, 1 errors (or warnings with `--strict`, or an unreadable
 workspace), 2 bad arguments. Export refuses to run while `validate` has errors. Every message names the file and the
-fix. Just recipes: `just docs-atlas-validate|docs-atlas-check-tags [dir] [flags]`, `just docs-atlas-export
-mermaid|likec4 [dir] [--view id]`; the default is the HQ sample.
+fix. Just recipe: `just atlas-validate [dir]`; the default is the library sample in `crates/atlas/tests/samples/library`.
 
 Tag checks: `repo` (manifest source, `repos/<ref>`, or registry/shared), `crate` (`crates/<name>`), `folder`, `file`
 (`~/` expands to `$HOME`), `systemd-unit` (`units[].name` in `infra/services.yaml`), `compose-service` (compose files up
@@ -69,6 +69,10 @@ to three levels deep). `table` and `symbol` are counted as not checkable yet.
 ## Agent queries and diff
 
 Short answers an agent reads before it changes code; they need a model that passes `validate`.
+
+JSON contract: a `--json` output is one object and a newline on stdout (messages go to stderr), and every object has
+`schema_version` (an integer, now `1`). An added key keeps the version; a removed or renamed key raises it.
+`evocaslab-atlas agent-help` prints this contract with the commands and exit codes.
 
 - `evocaslab-atlas query <depends-on|used-by|impact> <id> [dir] [--json]`: `depends-on` follows relations out of `<id>`, `used-by`
   follows them into it, `impact` is everything that reaches `<id>` or any of its children (the subtree itself left out).
@@ -100,9 +104,8 @@ repos:
         pass_filenames: false
 ```
 
-CI: `cargo install --locked --git <HQ repo URL> --package evocaslab-atlas`, then `evocaslab-atlas check docs/atlas --strict`.
-Until the code moves here, it lives in HQ, where the package and the binary are still `atlas`
-(`--package atlas`, then `atlas check ...`).
+CI: `cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas`, then
+`evocaslab-atlas check docs/atlas --strict`.
 
 ## Draft a first model (`evocaslab-atlas init`)
 
@@ -129,25 +132,24 @@ machine path, so two runs write the same files. It refuses to write when the fol
 it finds no member, service or table. It is a heuristic (it reads text, not types): other frameworks' routes, other ORMs
 and dependencies through workspace inheritance are not read.
 
-## hq-diagram export
+## Diagram export
 
-`evocaslab-atlas export hq-diagram <view>` writes a model that `hq-diagram validate` accepts (a test loads every sample view with
+`evocaslab-atlas export diagram <view>` writes a model that `evocaslab-atlas-diagram validate` accepts (a test loads every sample view with
 its loader and renders it). Mapping:
 
 - A member that has members inside it becomes a `groups:` frame (nested by `parent`); relations that end at it are not
-  drawn (listed in a header comment and on stderr), because `hq-diagram` edges join boxes.
+  drawn (listed in a header comment and on stderr), because diagram edges join boxes.
 - Boxes: `store` is a `datum` (`kinds:` shape database), a `person` or `external-system` that only receives is an
   `operation` consumer (shape actor), everything else a `program` (shape component); people and externals carry an
   icon, every box carries its atlas kind and tags as `tags:`, and tech and source tags go to `detail:`.
 - Column role from the relations: no incoming relation is a collector, a sink person or external system a consumer,
-  the rest outputs. A collector store says `unknown: true` (the source rule); `hq-diagram`'s `kind: source` is not used
+  the rest outputs. A collector store says `unknown: true` (the source rule); the diagram's `kind: source` is not used
   because its sources cannot be the end of an edge.
 - Relation: an edge with `label [tech]`; `async: true` is `style: dotted`.
 - The layout sidecar is not mapped: atlas `x`/`y` are absolute, `pos: {dx, dy}` is a grid offset from the automatic
   place (24 px steps, at most 480).
 
-Known fit problems (the Columns layout is built for data flow, not containment) are in the
-[bridge item](https://github.com/evocaslab/hq/blob/main/docs/backlog/B-261107-atlas-hq-diagram-bridge.md) in HQ.
+Known fit problem: the Columns layout is built for data flow, not containment.
 
 ## Not done
 

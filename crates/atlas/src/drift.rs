@@ -1,0 +1,444 @@
+//! Drift between a context model and the code: `atlas query drift` lists cross-context references found in the code
+//! that no relation declares.
+//!
+//! A context owns the files and folders in its `paths:` (and the `crate` sources it carries). Two kinds of reference
+//! are read:
+//!
+//! - a Cargo dependency from a crate of one context on a crate of another (`[dependencies]` of its `Cargo.toml`);
+//! - a file of one context that names a code file (`.py`, `.rs`, `.sh`) of another by its unique base name behind a
+//!   `/` or a quote (a path join, `include_str!`, `spec_from_file_location`), or that `import`s/`from`-imports a Python
+//!   module of another by its stem.
+//!
+//! A coupling `A -> B` is declared when a relation `A --> B` exists (the other way too for the symmetric patterns).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde_json::{Value, json};
+
+use crate::context;
+use crate::load::{Finding, Workspace};
+use crate::model::SourceKind;
+use crate::tags::glob_match;
+
+/// Directories the walk never enters.
+const SKIP_DIRS: [&str; 8] = [
+    ".git",
+    "target",
+    "node_modules",
+    "repos",
+    "worktrees",
+    ".claude",
+    ".venv",
+    "vendor",
+];
+
+/// Base names too generic to say anything.
+const GENERIC: [&str; 8] = [
+    "main.rs",
+    "lib.rs",
+    "mod.rs",
+    "__init__.py",
+    "conftest.py",
+    "build.rs",
+    "tests.rs",
+    "__main__.py",
+];
+
+/// One cross-context coupling found in the code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Coupling {
+    /// The context that refers (downstream).
+    pub from: String,
+    /// The context referred to (upstream).
+    pub to: String,
+    /// `file:line` places, sorted, first ones only.
+    pub evidence: Vec<String>,
+    /// How many places in all.
+    pub total: usize,
+    /// Whether a relation declares it.
+    pub declared: bool,
+}
+
+/// All couplings found, declared or not, sorted by `(from, to)`.
+#[must_use]
+pub fn scan(ws: &Workspace, root: &Path) -> Vec<Coupling> {
+    let ctxs = context::contexts(ws);
+    let ids: Vec<&str> = ctxs.iter().map(|c| c.value.id.as_str()).collect();
+    // Owned files: relative path -> context index (first claim wins).
+    let mut owner: BTreeMap<String, usize> = BTreeMap::new();
+    for (i, c) in ctxs.iter().enumerate() {
+        for p in &c.value.paths {
+            for f in expand(root, p) {
+                owner.entry(f).or_insert(i);
+            }
+        }
+    }
+    let mut found: BTreeMap<(usize, usize), Vec<String>> = BTreeMap::new();
+    crate_edges(ws, root, &mut found);
+    file_refs(root, &owner, &mut found);
+    let mut out: Vec<Coupling> = found
+        .into_iter()
+        .filter(|((a, b), _)| a != b)
+        .map(|((a, b), mut ev)| {
+            ev.sort();
+            ev.dedup();
+            let total = ev.len();
+            ev.truncate(4);
+            let (from, to) = (ids[a], ids[b]);
+            Coupling {
+                from: from.to_owned(),
+                to: to.to_owned(),
+                evidence: ev,
+                total,
+                declared: declared(ws, from, to),
+            }
+        })
+        .collect();
+    out.sort_by(|a, b| (&a.from, &a.to).cmp(&(&b.from, &b.to)));
+    out
+}
+
+fn declared(ws: &Workspace, from: &str, to: &str) -> bool {
+    ws.relations.iter().any(|r| {
+        let v = &r.value;
+        (v.from == from && v.to == to)
+            || (v.from == to
+                && v.to == from
+                && v.pattern.is_some_and(crate::model::Pattern::is_symmetric))
+    })
+}
+
+fn parent_dir(path: &str) -> &str {
+    path.rfind('/').and_then(|i| path.get(..i)).unwrap_or("")
+}
+
+/// The folder a `paths:` entry starts in: the entry itself, or the folder before its first `*`.
+#[must_use]
+pub fn base_dir(pat: &str) -> &str {
+    match pat.find('*') {
+        Some(star) => parent_dir(pat.get(..star).unwrap_or("")),
+        None => pat,
+    }
+}
+
+/// Files under a `paths:` entry, relative to the root with `/` separators.
+fn expand(root: &Path, pattern: &str) -> Vec<String> {
+    let pat = pattern.trim_end_matches('/');
+    let base = if pat.contains('*') || root.join(pat).is_dir() {
+        base_dir(pat)
+    } else {
+        parent_dir(pat)
+    };
+    let mut files = Vec::new();
+    walk(root, &root.join(base), &mut files);
+    let deep = format!("{pat}/*");
+    files.retain(|f| f == pat || glob_match(pat, f) || glob_match(&deep, f));
+    files
+}
+
+fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) {
+    let Ok(read) = fs::read_dir(dir) else {
+        if dir.is_file() {
+            push_rel(root, dir, out);
+        }
+        return;
+    };
+    let mut paths: Vec<PathBuf> = read.filter_map(|e| e.ok().map(|e| e.path())).collect();
+    paths.sort();
+    for p in paths {
+        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+        if p.is_dir() {
+            if !SKIP_DIRS.contains(&name) {
+                walk(root, &p, out);
+            }
+        } else {
+            push_rel(root, &p, out);
+        }
+    }
+}
+
+fn push_rel(root: &Path, file: &Path, out: &mut Vec<String>) {
+    if let Ok(rel) = file.strip_prefix(root) {
+        out.push(rel.to_string_lossy().replace('\\', "/"));
+    }
+}
+
+/// `(package name, [(dependency name, line)])` of a `Cargo.toml`.
+pub(crate) fn cargo_deps(text: &str) -> (Option<String>, Vec<(String, usize)>) {
+    let mut section = "";
+    let mut name = None;
+    let mut deps = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        let t = line.trim();
+        if t.starts_with('[') {
+            section = t;
+            if let Some(dep) = t
+                .strip_prefix("[dependencies.")
+                .and_then(|d| d.strip_suffix(']'))
+            {
+                deps.push((dep.to_owned(), i + 1));
+            }
+            continue;
+        }
+        let Some((key, value)) = t.split_once('=') else {
+            continue;
+        };
+        let key = key.trim();
+        match section {
+            "[package]" if key == "name" => {
+                name = Some(value.trim().trim_matches('"').to_owned());
+            }
+            "[dependencies]" => {
+                let dep = key.split('.').next().unwrap_or(key);
+                deps.push((dep.to_owned(), i + 1));
+            }
+            _ => {}
+        }
+    }
+    (name, deps)
+}
+
+/// `root` joined with the model-given relative path `rel`, or `None` when `rel` could leave `root`: an absolute path,
+/// a drive or root prefix, or a `..` component. The model is input, so its paths are not trusted.
+fn inside(root: &Path, rel: &str) -> Option<PathBuf> {
+    let rel = Path::new(rel);
+    rel.components()
+        .all(|c| {
+            matches!(
+                c,
+                std::path::Component::Normal(_) | std::path::Component::CurDir
+            )
+        })
+        .then(|| root.join(rel))
+}
+
+fn crate_edges(ws: &Workspace, root: &Path, found: &mut BTreeMap<(usize, usize), Vec<String>>) {
+    let ctxs = context::contexts(ws);
+    let mut by_package: BTreeMap<String, usize> = BTreeMap::new();
+    let mut manifests: Vec<(usize, String, String)> = Vec::new();
+    for (i, c) in ctxs.iter().enumerate() {
+        for s in c
+            .value
+            .sources
+            .iter()
+            .filter(|s| s.kind == SourceKind::Crate)
+        {
+            let dir = if s.reference.contains('/') {
+                s.reference.clone()
+            } else {
+                format!("crates/{}", s.reference)
+            };
+            let rel = format!("{dir}/Cargo.toml");
+            let Some(path) = inside(root, &rel) else {
+                continue;
+            };
+            if let Ok(text) = fs::read_to_string(path) {
+                if let (Some(name), _) = cargo_deps(&text) {
+                    by_package.insert(name, i);
+                }
+                manifests.push((i, rel, text));
+            }
+        }
+    }
+    for (i, rel, text) in manifests {
+        for (dep, line) in cargo_deps(&text).1 {
+            if let Some(&j) = by_package.get(&dep) {
+                found
+                    .entry((i, j))
+                    .or_default()
+                    .push(format!("{rel}:{line}"));
+            }
+        }
+    }
+}
+
+fn is_ident(s: &str) -> bool {
+    !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+fn file_refs(
+    root: &Path,
+    owner: &BTreeMap<String, usize>,
+    found: &mut BTreeMap<(usize, usize), Vec<String>>,
+) {
+    let code = |f: &str| {
+        Path::new(f)
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| matches!(e, "py" | "rs" | "sh"))
+    };
+    let base = |f: &str| f.rsplit('/').next().unwrap_or(f).to_owned();
+    // Unique base names among the owned code files; two owners of one name would be a guess.
+    let mut names: BTreeMap<String, Option<usize>> = BTreeMap::new();
+    for (f, &o) in owner.iter().filter(|(f, _)| code(f)) {
+        let b = base(f);
+        if GENERIC.contains(&b.as_str()) || b.starts_with("test_") || b.len() < 8 {
+            continue;
+        }
+        names.entry(b).and_modify(|v| *v = None).or_insert(Some(o));
+    }
+    let names: BTreeMap<String, usize> = names
+        .into_iter()
+        .filter_map(|(k, v)| v.map(|o| (k, o)))
+        .collect();
+    let stems: BTreeMap<&str, usize> = names
+        .iter()
+        .filter_map(|(k, &o)| {
+            k.strip_suffix(".py")
+                .filter(|s| is_ident(s))
+                .map(|s| (s, o))
+        })
+        .collect();
+    for (file, &mine) in owner.iter().filter(|(f, _)| code(f)) {
+        let Some(path) = inside(root, file) else {
+            continue;
+        };
+        let Ok(text) = fs::read_to_string(path) else {
+            continue;
+        };
+        for (n, line) in text.lines().enumerate() {
+            let mut hits: BTreeSet<usize> = BTreeSet::new();
+            for (start, token) in tokens(line) {
+                let prev = line.get(..start).and_then(|h| h.chars().next_back());
+                if matches!(prev, Some('/' | '"' | '\''))
+                    && let Some(&o) = names.get(token)
+                {
+                    hits.insert(o);
+                }
+            }
+            let t = line.trim_start();
+            let module = t
+                .strip_prefix("import ")
+                .or_else(|| t.strip_prefix("from "))
+                .and_then(|r| {
+                    r.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                        .next()
+                });
+            if let Some(&o) = module.and_then(|m| stems.get(m)) {
+                hits.insert(o);
+            }
+            for o in hits.into_iter().filter(|&o| o != mine) {
+                found
+                    .entry((mine, o))
+                    .or_default()
+                    .push(format!("{file}:{}", n + 1));
+            }
+        }
+    }
+}
+
+/// Runs of `[A-Za-z0-9_.-]` in a line with their byte offsets.
+fn tokens(line: &str) -> Vec<(usize, &str)> {
+    let mut out = Vec::new();
+    let mut start: Option<usize> = None;
+    for (i, c) in line.char_indices() {
+        let word = c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-');
+        match (word, start) {
+            (true, None) => start = Some(i),
+            (false, Some(s)) => {
+                out.push((s, line.get(s..i).unwrap_or("")));
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(s) = start {
+        out.push((s, line.get(s..).unwrap_or("")));
+    }
+    out
+}
+
+/// The undeclared couplings of one context (`from`), or of all contexts when `only` is `all`.
+#[must_use]
+pub fn undeclared<'a>(found: &'a [Coupling], only: &str) -> Vec<&'a Coupling> {
+    found
+        .iter()
+        .filter(|c| !c.declared && (only == "all" || c.from == only))
+        .collect()
+}
+
+/// The undeclared couplings of all contexts as errors, one per coupling, for `atlas check`.
+#[must_use]
+pub fn findings(found: &[Coupling]) -> Vec<Finding> {
+    undeclared(found, "all")
+        .into_iter()
+        .map(|c| {
+            Finding::error(
+                "drift",
+                format!(
+                    "{} -> {} ({} place(s)): {}; declare a relation {}--<verb>--{} with a pattern, or remove the reference",
+                    c.from,
+                    c.to,
+                    c.total,
+                    c.evidence.join(", "),
+                    c.from,
+                    c.to
+                ),
+            )
+        })
+        .collect()
+}
+
+/// Text answer: a header with the counts, then one line per undeclared coupling.
+#[must_use]
+pub fn to_text(found: &[Coupling], only: &str) -> String {
+    let bad = undeclared(found, only);
+    let declared = found.iter().filter(|c| c.declared).count();
+    let mut out = format!(
+        "drift {only}: {} undeclared cross-context coupling(s); {declared} declared one(s) found in the code\n",
+        bad.len()
+    );
+    for c in bad {
+        writeln!(
+            out,
+            "  {} -> {} ({} place(s)): {}\n    declare a relation {}--<verb>--{} with a pattern, or remove the reference",
+            c.from,
+            c.to,
+            c.total,
+            c.evidence.join(", "),
+            c.from,
+            c.to
+        )
+        .unwrap_or_default();
+    }
+    out
+}
+
+/// JSON answer: `{"context", "undeclared": [{"from","to","total","evidence"}], "declared": n}`.
+#[must_use]
+pub fn to_json(found: &[Coupling], only: &str) -> Value {
+    let bad: Vec<Value> = undeclared(found, only)
+        .into_iter()
+        .map(|c| json!({"from": c.from, "to": c.to, "total": c.total, "evidence": c.evidence}))
+        .collect();
+    json!({"context": only, "undeclared": bad, "declared": found.iter().filter(|c| c.declared).count()})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inside_keeps_relative_paths_under_root() {
+        let root = Path::new("/repo");
+        assert_eq!(
+            inside(root, "crates/a/Cargo.toml"),
+            Some(PathBuf::from("/repo/crates/a/Cargo.toml"))
+        );
+        assert_eq!(
+            inside(root, "./src/x.rs"),
+            Some(PathBuf::from("/repo/./src/x.rs"))
+        );
+    }
+
+    #[test]
+    fn inside_rejects_paths_that_leave_root() {
+        let root = Path::new("/repo");
+        assert_eq!(inside(root, "../other/Cargo.toml"), None);
+        assert_eq!(inside(root, "crates/../../etc/passwd"), None);
+        assert_eq!(inside(root, "/etc/passwd"), None);
+    }
+}
