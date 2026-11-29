@@ -100,7 +100,7 @@ edges:
 #[test]
 fn many_unknown_boxes_get_a_border_not_a_fan() {
     let mut text = String::from(
-        "title: \"T\"\nnodes:\n  - {id: a, kind: source, label: \"A\", color: \"#E69F00\"}\n",
+        "title: \"T\"\nlang: uk\nnodes:\n  - {id: a, kind: source, label: \"A\", color: \"#E69F00\"}\n",
     );
     text.extend((0..6).map(|i| {
         format!("  - {{id: d{i}, kind: datum, role: collector, label: \"D{i}\", unknown: true}}\n")
@@ -711,6 +711,7 @@ fn page_has_collapse_filter_and_flow_controls() {
 fn lines_take_the_source_colour_and_buses_share_a_lane() {
     let text = r##"
 title: "T"
+lang: uk
 nodes:
   - {id: a, kind: source, label: "A", color: "#E69F00"}
   - {id: b, kind: source, label: "B", color: "#0072B2"}
@@ -1106,9 +1107,9 @@ fn a_bad_arrow_or_line_width_is_refused() {
 
 #[test]
 fn the_legend_follows_the_model_language() {
-    let uk = svg_of(SMALL);
+    let uk = svg_of(&format!("lang: uk\n{SMALL}"));
     assert!(uk.contains("Програма") && uk.contains("Потік даних від джерела"));
-    let en = svg_of(&format!("lang: en\n{SMALL}"));
+    let en = svg_of(SMALL);
     for word in ["Sources", "Program", "Data flow from a source", "Results"] {
         assert!(en.contains(word), "missing {word}");
     }
@@ -1129,7 +1130,7 @@ edges:
 
 #[test]
 fn the_key_draws_only_the_rows_the_model_uses() {
-    let bare = svg_of(NO_SOURCES);
+    let bare = svg_of(&format!("lang: uk\n{NO_SOURCES}"));
     for gone in [
         "Потік даних від джерела",
         "Джерело невідоме",
@@ -1145,7 +1146,7 @@ fn the_key_draws_only_the_rows_the_model_uses() {
     {
         assert!(bare.contains(kept), "{kept} missing");
     }
-    let full = svg_of(SMALL);
+    let full = svg_of(&format!("lang: uk\n{SMALL}"));
     for kept in [
         ">Джерело<",
         "Потік даних від джерела",
@@ -1155,7 +1156,10 @@ fn the_key_draws_only_the_rows_the_model_uses() {
     }
     // A collector without `when:` still wears the "no time given" chip, so the date row explains it.
     assert!(full.contains("Коли приходить") && !full.contains("Формат частини"));
-    let uncovered = svg_of(&NO_SOURCES.replace("label: \"x\"", "label: \"x\", covered: false"));
+    let uncovered = svg_of(&format!(
+        "lang: uk\n{}",
+        NO_SOURCES.replace("label: \"x\"", "label: \"x\", covered: false")
+    ));
     assert!(uncovered.contains("Не покрито"));
 }
 
@@ -1163,6 +1167,7 @@ fn the_key_draws_only_the_rows_the_model_uses() {
 fn default_when_false_hides_the_time_not_stated_badge() {
     let text = r##"
 title: "T"
+lang: uk
 default_when: false
 nodes:
   - {id: s, kind: source, label: "S", color: "#E69F00"}
