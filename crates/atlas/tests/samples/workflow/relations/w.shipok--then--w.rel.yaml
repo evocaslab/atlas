@@ -1,0 +1,4 @@
+id: w.shipok--then--w.rel
+from: w.shipok
+to: w.rel
+guard: "landed"

@@ -1,0 +1,7 @@
+id: shop.init
+kind: container
+name: "api-init"
+parent: shop
+tech: "Python, one-off"
+sources:
+  - {kind: compose-service, ref: "api-init"}

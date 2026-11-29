@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 790 1351" width="790" height="1351" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" role="img" aria-labelledby="svg-title svg-desc">
+<title id="svg-title">The return-machine loop</title>
+<desc id="svg-desc">Flowchart with 13 nodes. start: open_shift loads the hold queue to next_item: machine open and a book in the slot?. next_item: machine open and a book in the slot? to return the shift log and the counts (no). next_item: machine open and a book in the slot? to scan: read the barcode; log a late row if overdue or was on hold (yes). scan: read the barcode; log a late row if overdue or was on hold to book is a reference copy?. book is a reference copy? to send_to_desk: staff shelve it by hand (yes). send_to_desk: staff shelve it by hand to next_item: machine open and a book in the slot?. book is a reference copy? to find_hold (no). find_hold to no reader waiting?. no reader waiting? to log row without a hold (yes). log row without a hold to next_item: machine open and a book in the slot?. no reader waiting? to check_damage: weight test, stricter for a rare copy (no). check_damage: weight test, stricter for a rare copy to log row. log row to damage found?. damage found? to next_item: machine open and a book in the slot? (no). damage found? to mark_damaged (yes). mark_damaged to next_item: machine open and a book in the slot?.</desc>
+<defs>
+<marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#444444"/></marker>
+<marker id="head-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#444444" stroke-width="1.5"/></marker>
+</defs>
+<rect width="790" height="1351" fill="#FFFFFF"/>
+<text x="24" y="32" font-size="16" font-weight="bold" fill="#1B1F24">The return-machine loop</text>
+<g class="flowchart" transform="translate(-320 64)">
+<path d="M860,54 L860,118" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M730,195 L712,195 L712,295 L453,295 L453,345" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M860,272 L860,295 L731,295 L731,336" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M731,408 L731,472" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M848,525 L866,525 L866,608 L839,608 L839,643" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M855,643 L855,614 L874,614 L874,525 L874,372 L874,295 L1008,295 L1008,195 L990,195" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M731,578 L731,608 L669,608 L669,652" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M669,688 L669,729 L754,729 L754,761" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M869,791 L887,791 L887,850 L871,850 L871,894" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M887,894 L887,856 L895,856 L895,791 L895,729 L979,729 L979,670 L979,525 L979,372 L979,301 L860,301 L860,272" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M639,791 L621,791 L621,850 L664,850 L664,885" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M664,939 L664,968 L795,968 L795,1003" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M795,1039 L795,1071 L716,1071 L716,1133 L734,1133" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M827,1103 L827,1071 L858,1071 L858,1021 L858,968 L989,968 L989,912 L989,791 L989,729 L1041,729 L1041,670 L1041,525 L1041,372 L1041,307 L860,307 L860,272" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M827,1163 L827,1195 L879,1195 L879,1227" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M895,1227 L895,1195 L946,1195 L946,1133 L946,1021 L946,974 L1048,974 L1048,912 L1048,791 L1048,729 L1086,729 L1086,670 L1086,525 L1086,372 L1086,313 L860,313 L860,272" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<g id="n-start">
+<rect x="753" y="0" width="215" height="54" rx="27" fill="#E6F4EA" stroke="#2E7D32" stroke-width="1.5"/><text x="860" y="23" text-anchor="middle" font-size="13" fill="#1B1F24">start: open_shift loads the</text>
+<text x="860" y="41" text-anchor="middle" font-size="13" fill="#1B1F24">hold queue</text>
+</g>
+<g id="n-next">
+<polygon points="860,118 990,195 860,272 730,195" fill="#FFF4D6" stroke="#A06A00" stroke-width="1.5"/><text x="860" y="182" text-anchor="middle" font-size="13" fill="#1B1F24">next_item: machine</text>
+<text x="860" y="200" text-anchor="middle" font-size="13" fill="#1B1F24">open and a book in the</text>
+<text x="860" y="218" text-anchor="middle" font-size="13" fill="#1B1F24">slot?</text>
+</g>
+<g id="n-done">
+<rect x="344" y="345" width="219" height="54" rx="27" fill="#E6F4EA" stroke="#2E7D32" stroke-width="1.5"/><text x="453" y="368" text-anchor="middle" font-size="13" fill="#1B1F24">return the shift log and the</text>
+<text x="453" y="386" text-anchor="middle" font-size="13" fill="#1B1F24">counts</text>
+</g>
+<g id="n-scan">
+<rect x="624" y="336" width="215" height="72" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="731" y="359" text-anchor="middle" font-size="13" fill="#1B1F24">scan: read the barcode; log a</text>
+<text x="731" y="377" text-anchor="middle" font-size="13" fill="#1B1F24">late row if overdue or was on</text>
+<text x="731" y="395" text-anchor="middle" font-size="13" fill="#1B1F24">hold</text>
+</g>
+<g id="n-isref">
+<polygon points="731,472 848,525 731,578 614,525" fill="#FFF4D6" stroke="#A06A00" stroke-width="1.5"/><text x="731" y="521" text-anchor="middle" font-size="13" fill="#1B1F24">book is a reference</text>
+<text x="731" y="539" text-anchor="middle" font-size="13" fill="#1B1F24">copy?</text>
+</g>
+<g id="n-todesk">
+<rect x="741" y="643" width="213" height="54" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="847" y="666" text-anchor="middle" font-size="13" fill="#1B1F24">send_to_desk: staff shelve it</text>
+<text x="847" y="684" text-anchor="middle" font-size="13" fill="#1B1F24">by hand</text>
+</g>
+<g id="n-findhold">
+<rect x="627" y="652" width="85" height="36" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="669" y="675" text-anchor="middle" font-size="13" fill="#1B1F24">find_hold</text>
+</g>
+<g id="n-nohold">
+<polygon points="754,761 869,791 754,821 639,791" fill="#FFF4D6" stroke="#A06A00" stroke-width="1.5"/><text x="754" y="796" text-anchor="middle" font-size="13" fill="#1B1F24">no reader waiting?</text>
+</g>
+<g id="n-lognohold">
+<rect x="795" y="894" width="169" height="36" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="879" y="917" text-anchor="middle" font-size="13" fill="#1B1F24">log row without a hold</text>
+</g>
+<g id="n-check">
+<rect x="563" y="885" width="203" height="54" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="664" y="908" text-anchor="middle" font-size="13" fill="#1B1F24">check_damage: weight test,</text>
+<text x="664" y="926" text-anchor="middle" font-size="13" fill="#1B1F24">stricter for a rare copy</text>
+</g>
+<g id="n-log">
+<rect x="758" y="1003" width="75" height="36" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="795" y="1026" text-anchor="middle" font-size="13" fill="#1B1F24">log row</text>
+</g>
+<g id="n-damaged">
+<polygon points="827,1103 920,1133 827,1163 734,1133" fill="#FFF4D6" stroke="#A06A00" stroke-width="1.5"/><text x="827" y="1138" text-anchor="middle" font-size="13" fill="#1B1F24">damage found?</text>
+</g>
+<g id="n-mark">
+<rect x="827" y="1227" width="120" height="36" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="887" y="1250" text-anchor="middle" font-size="13" fill="#1B1F24">mark_damaged</text>
+</g>
+<rect x="700" y="234" width="24" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="712" y="250" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">no</text>
+<rect x="781" y="284" width="31" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="796" y="300" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">yes</text>
+<rect x="851" y="555" width="31" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="866" y="571" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">yes</text>
+<rect x="719" y="582" width="24" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="731" y="598" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">no</text>
+<rect x="872" y="809" width="31" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="887" y="825" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">yes</text>
+<rect x="609" y="809" width="24" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="621" y="825" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">no</text>
+<rect x="815" y="1076" width="24" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="827" y="1092" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">no</text>
+<rect x="812" y="1168" width="31" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="827" y="1184" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">yes</text>
+</g>
+</svg>

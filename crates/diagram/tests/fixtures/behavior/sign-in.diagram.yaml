@@ -1,0 +1,19 @@
+kind: sequence
+title: "Sign-in with a second factor"
+participants:
+  - {id: user, label: "User"}
+  - {id: web, label: "Web app"}
+  - {id: auth, label: "auth-service"}
+  - {id: mail, label: "Notifier"}
+steps:
+  - {from: user, to: web, label: "POST /login (name, password)"}
+  - {from: web, to: auth, label: "check password"}
+  - {from: auth, to: auth, label: "verify the hash,\ncount the attempt"}
+  - {from: auth, to: web, label: "first factor ok", style: reply}
+  - {note: "policy required: second factor is demanded", over: [web, auth]}
+  - {from: web, to: user, label: "ask for the code or key", style: reply}
+  - {from: user, to: web, label: "TOTP code or FIDO2 assertion"}
+  - {from: web, to: auth, label: "verify second factor"}
+  - {from: auth, to: web, label: "session", style: reply}
+  - {from: web, to: mail, label: "alert mail: new sign-in", style: async}
+  - {from: web, to: user, label: "signed in", style: reply}

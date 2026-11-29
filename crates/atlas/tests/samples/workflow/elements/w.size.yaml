@@ -1,0 +1,6 @@
+id: w.size
+kind: component
+name: "Size l or unclear?"
+parent: w
+tags: [decision]
+lane: Supervisor

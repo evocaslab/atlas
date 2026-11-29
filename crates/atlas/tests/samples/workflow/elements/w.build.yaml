@@ -1,0 +1,6 @@
+id: w.build
+kind: component
+name: "Build on a branch, small commits"
+parent: w
+tags: [step]
+lane: Worker

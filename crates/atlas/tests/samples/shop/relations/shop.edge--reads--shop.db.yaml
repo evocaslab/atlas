@@ -1,0 +1,5 @@
+id: shop.edge--reads--shop.db
+from: shop.edge
+to: shop.db
+label: "reads, writes"
+tech: "SQL"

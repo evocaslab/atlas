@@ -1,0 +1,5 @@
+id: proxy--forwards--notes.sync
+from: proxy
+to: notes.sync
+label: "port 8443"
+tech: "HTTP"

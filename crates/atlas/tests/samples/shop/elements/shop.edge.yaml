@@ -1,0 +1,7 @@
+id: shop.edge
+kind: container
+name: "edge"
+parent: shop
+tech: "Rust"
+sources:
+  - {kind: compose-service, ref: "edge"}

@@ -2,9 +2,9 @@
 
 Two contexts share this tool, and a few words mean different things in each. Name code and docs by the context's meaning
 ([HQ service boundaries](https://github.com/evocaslab/hq/blob/main/practices/service-boundaries.md)). Nothing is split: both
-live in one workspace and meet at one published language, the `hq-diagram` model YAML (`evocaslab-atlas export hq-diagram`).
+live in one workspace and meet at one published language, the diagram model YAML (`evocaslab-atlas export diagram`).
 
-| Word | In the model (`atlas`, format `atlas/0`) | In the renderer (`hq-diagram`) |
+| Word | In the model (`atlas`, format `atlas/0`) | In the renderer (`evocaslab-atlas-diagram`) |
 | --- | --- | --- |
 | element | a box of the architecture: `system`, `container`, `component`, `person`, `external-system`, `store` | not used; the drawn thing is a **node** |
 | node | not used | a box in a diagram: `source`, `document`, `datum`, `program`, `operation` |
@@ -19,7 +19,7 @@ Rules that follow:
 
 - The model owns meaning (ids, kinds, parents, relations, source tags); the renderer owns pictures (placement, shapes,
   colours). A rendering word never enters `atlas/0`, and a model word is translated once, in the exporter.
-- The shared shape (the `hq-diagram` model YAML) has one owner, the renderer's schema; the model side calls it, it does not
+- The shared shape (the diagram model YAML) has one owner, the renderer's schema; the model side calls it, it does not
   copy it.
 - A new word that means two things gets a row here in the commit that introduces it.
 

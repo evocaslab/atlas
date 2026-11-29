@@ -1,0 +1,6 @@
+id: w.item
+kind: component
+name: "Backlog item with a request id"
+parent: w
+tags: [step]
+lane: Supervisor

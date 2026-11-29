@@ -1,0 +1,6 @@
+id: w.find
+kind: component
+name: "Findings?"
+parent: w
+tags: [decision]
+lane: Reviewer

@@ -1,0 +1,206 @@
+//! `atlas walk` and the flow lint rules of `atlas validate`: a failing and a passing fixture for each.
+
+#![expect(clippy::unwrap_used, reason = "integration tests may panic")]
+
+use evocaslab_atlas::load::{self, Severity, Workspace};
+use evocaslab_atlas::{validate, walk};
+
+fn element(id: &str, name: &str, tag: &str) -> (String, String) {
+    (
+        format!("elements/{id}.yaml"),
+        format!("id: {id}\nkind: component\nname: \"{name}\"\ntags: [{tag}]\n"),
+    )
+}
+
+fn relation(from: &str, to: &str, guard: Option<&str>) -> (String, String) {
+    let g = guard.map_or_else(String::new, |g| format!("guard: \"{g}\"\n"));
+    (
+        format!("relations/{from}--then--{to}.yaml"),
+        format!("id: {from}--then--{to}\nfrom: {from}\nto: {to}\n{g}"),
+    )
+}
+
+fn ws(extra: Vec<(String, String)>) -> Workspace {
+    let mut files: Vec<(String, String)> = vec![
+        (
+            "atlas.yaml".into(),
+            "format: atlas/0\nworkspace: t\n".into(),
+        ),
+        (
+            "elements/f.yaml".into(),
+            "id: f\nkind: component\nname: F\n".into(),
+        ),
+        (
+            "views/flow.yaml".into(),
+            "id: flow\ntitle: F\ninclude: [\"parent = f\"]\nstyle: flow\n".into(),
+        ),
+    ];
+    files.extend(extra);
+    load::load_texts(&files).unwrap().0
+}
+
+fn with_parent(files: Vec<(String, String)>) -> Vec<(String, String)> {
+    files
+        .into_iter()
+        .map(|(p, t)| {
+            if p.starts_with("elements/") {
+                (p, format!("{t}parent: f\n"))
+            } else {
+                (p, t)
+            }
+        })
+        .collect()
+}
+
+/// start -> build -> gate? -(no)-> fix -> gate; gate -(yes)-> done
+fn good() -> Workspace {
+    ws(with_parent(vec![
+        element("f.start", "Request", "initial"),
+        element("f.build", "Build", "step"),
+        element("f.gate", "Gate green?", "decision"),
+        element("f.fix", "Fix", "step"),
+        element("f.done", "Done", "final"),
+        relation("f.start", "f.build", None),
+        relation("f.build", "f.gate", None),
+        relation("f.gate", "f.fix", Some("no")),
+        relation("f.fix", "f.build", None),
+        relation("f.gate", "f.done", Some("yes")),
+    ]))
+}
+
+fn messages(ws: &Workspace) -> Vec<String> {
+    validate::validate(ws)
+        .into_iter()
+        .inspect(|f| assert_eq!(f.severity, Severity::Error, "flow lint findings are errors"))
+        .map(|f| f.message)
+        .collect()
+}
+
+#[test]
+fn a_sound_flow_has_no_findings() {
+    assert_eq!(messages(&good()), Vec::<String>::new());
+}
+
+#[test]
+fn a_step_that_is_not_final_and_leads_nowhere_is_found() {
+    let w = ws(with_parent(vec![
+        element("f.start", "Request", "initial"),
+        element("f.stuck", "Stuck here", "step"),
+        relation("f.start", "f.stuck", None),
+    ]));
+    let found = messages(&w);
+    assert!(
+        found
+            .iter()
+            .any(|m| m.contains("Stuck here") && m.contains("no outgoing")),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_decision_with_one_outcome_drawn_is_found() {
+    let w = ws(with_parent(vec![
+        element("f.start", "Request", "initial"),
+        element("f.ask", "Ready?", "decision"),
+        element("f.done", "Done", "final"),
+        relation("f.start", "f.ask", None),
+        relation("f.ask", "f.done", Some("yes")),
+    ]));
+    let found = messages(&w);
+    assert!(
+        found
+            .iter()
+            .any(|m| m.contains("Ready?") && m.contains("outcome")),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_cycle_with_no_way_out_is_found() {
+    let w = ws(with_parent(vec![
+        element("f.start", "Request", "initial"),
+        element("f.a", "Spin", "step"),
+        element("f.b", "Spin more", "step"),
+        relation("f.start", "f.a", None),
+        relation("f.a", "f.b", None),
+        relation("f.b", "f.a", None),
+    ]));
+    let found = messages(&w);
+    assert!(found.iter().any(|m| m.contains("cycle")), "{found:?}");
+}
+
+#[test]
+fn the_walk_prints_the_path_with_the_given_answers() {
+    let answers = walk::parse_answers(&["gate=no,no,yes".to_owned()]).unwrap();
+    let out = walk::walk(&good(), "flow", &answers).unwrap();
+    assert_eq!(out.end, walk::End::Final("Done".into()));
+    let text = out.lines.join("\n");
+    assert_eq!(text.matches("Fix").count(), 2, "{text}");
+    assert_eq!(text.matches("Gate green? -> no").count(), 2, "{text}");
+    assert!(text.ends_with("Done"), "{text}");
+}
+
+#[test]
+fn the_walk_stops_where_an_answer_is_missing() {
+    let answers = walk::parse_answers(&["gate=no".to_owned()]).unwrap();
+    let out = walk::walk(&good(), "flow", &answers).unwrap();
+    assert_eq!(out.end, walk::End::NeedsAnswer("f.gate".into()));
+}
+
+#[test]
+fn an_answer_that_matches_no_arrow_is_an_error() {
+    let answers = walk::parse_answers(&["gate=maybe".to_owned()]).unwrap();
+    let err = walk::walk(&good(), "flow", &answers).unwrap_err();
+    assert!(err.contains("maybe") && err.contains("yes"), "{err}");
+}
+
+#[test]
+fn the_workflow_view_walks_gate_red_twice_then_green() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/samples/workflow");
+    let (ws, _) = load::load(&dir).unwrap();
+    let args: Vec<String> = [
+        "size=no",
+        "slow=no",
+        "green=no,no,yes",
+        "claims=yes",
+        "risky=no",
+        "shipok=landed",
+        "rel=no",
+    ]
+    .iter()
+    .map(|s| (*s).to_owned())
+    .collect();
+    let out = walk::walk(&ws, "workflow", &walk::parse_answers(&args).unwrap()).unwrap();
+    assert_eq!(out.end, walk::End::Final("Done".into()));
+    let reds = out
+        .lines
+        .iter()
+        .filter(|l| l.starts_with("Gate green? -> no"))
+        .count();
+    assert_eq!(reds, 2);
+}
+
+#[test]
+fn the_walk_follows_every_branch_of_a_fork_and_lists_it() {
+    let w = ws(with_parent(vec![
+        element("f.start", "Request", "initial"),
+        element("f.left", "Left job", "step"),
+        element("f.right", "Right job", "step"),
+        element("f.join", "Join", "step"),
+        element("f.done", "Done", "final"),
+        relation("f.start", "f.left", None),
+        relation("f.start", "f.right", None),
+        relation("f.left", "f.join", None),
+        relation("f.right", "f.join", None),
+        relation("f.join", "f.done", None),
+    ]));
+    let out = walk::walk(&w, "flow", &walk::Answers::new()).unwrap();
+    assert_eq!(out.end, walk::End::Final("Done".into()), "{:?}", out.lines);
+    assert_eq!(out.forks, ["Request: Left job, Right job"]);
+    let text = out.lines.join("\n");
+    assert!(
+        text.contains("Left job") && text.contains("Right job"),
+        "{text}"
+    );
+    assert!(text.contains("Join (joins an earlier branch)"), "{text}");
+}

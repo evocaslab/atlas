@@ -1,0 +1,5 @@
+id: w.memo
+kind: component
+name: "Hand-backs and notes are claims until git agrees"
+parent: w
+tags: [note]

@@ -1,0 +1,8 @@
+# Sidecar: only coordinates. Dragging a box changes this file and nothing else.
+# Ids without an entry are placed by the engine (ELK); an id that no longer exists is reported by validate.
+view: lib-containers
+engine: elk
+nodes:
+  lib.web: {x: 300, y: 80}
+  lib.api: {x: 300, y: 220}
+  lib.loans: {x: 560, y: 80}

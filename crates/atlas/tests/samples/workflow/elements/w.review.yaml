@@ -1,0 +1,6 @@
+id: w.review
+kind: component
+name: "Review by lens, stronger model"
+parent: w
+tags: [step]
+lane: Reviewer

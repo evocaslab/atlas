@@ -1,0 +1,6 @@
+id: o.par
+kind: component
+name: "Tie-break: parallel term, then id"
+parent: o
+tags: [step]
+lane: Scorer

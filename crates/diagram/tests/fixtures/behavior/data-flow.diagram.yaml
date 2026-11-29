@@ -1,0 +1,24 @@
+kind: flowchart
+title: "Data flow of a nightly report"
+direction: LR
+nodes:
+  - {id: cfg, label: "config.yml\nbranches, dates, seed"}
+  - {id: loans, label: "loans/*.tsv\ntitles, readers"}
+  - {id: io, label: "library-io\nload, validate"}
+  - {id: batch, label: "batch.rs\nbranch x days"}
+  - {id: tally, label: "tally.rs\ncount_loans"}
+  - {id: history, label: "history.rs\nday, week, month"}
+  - {id: stats, label: "summarise\nmean, sd per branch"}
+  - {id: tsv, label: "loans_by_branch.tsv"}
+  - {id: ranking, label: "ranking.rs\ntop_titles.tsv"}
+  - {id: charts, label: "library-gui\ncharts"}
+edges:
+  - {from: cfg, to: io}
+  - {from: loans, to: io}
+  - {from: io, to: batch}
+  - {from: batch, to: tally, label: "one tally per branch and day"}
+  - {from: tally, to: history}
+  - {from: history, to: stats}
+  - {from: stats, to: tsv}
+  - {from: stats, to: ranking}
+  - {from: stats, to: charts}

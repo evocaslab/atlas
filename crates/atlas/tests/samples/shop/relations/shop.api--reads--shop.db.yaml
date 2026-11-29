@@ -1,0 +1,5 @@
+id: shop.api--reads--shop.db
+from: shop.api
+to: shop.db
+label: "reads, writes"
+tech: "SQL"

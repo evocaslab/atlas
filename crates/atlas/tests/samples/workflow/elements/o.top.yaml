@@ -1,0 +1,6 @@
+id: o.top
+kind: component
+name: "Urgent items first, by own priority"
+parent: o
+tags: [step]
+lane: Scorer

@@ -1,0 +1,6 @@
+id: f.08
+kind: component
+name: "A retire check fails"
+tags: [failure]
+at: "8 Retire"
+description: "Name it in the ledger, do the missing step (land, retro, record), check again next round"

@@ -1,0 +1,274 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Element",
+  "description": "One element: a box in the diagrams.",
+  "type": "object",
+  "properties": {
+    "at": {
+      "description": "Failure tables (elements tagged `failure`): the stage the failure happens in; `description` is the loop back.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "calls": {
+      "description": "Flow and state views: the id of another view this step stands for (drawn with the UML call rake).",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "description": {
+      "description": "Free text.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "description-labels": {
+      "description": "`description` in other languages.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {}
+    },
+    "glossary": {
+      "description": "Context views (an element tagged `context` is a bounded context): the words this context owns.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Term"
+      }
+    },
+    "id": {
+      "description": "Stable id; the file name is `<id>.yaml`.",
+      "type": "string"
+    },
+    "kind": {
+      "description": "The C4 kind.",
+      "$ref": "#/$defs/Kind"
+    },
+    "labels": {
+      "description": "`name` in other languages (`uk: \"...\"`); `atlas render --lang uk` picks one, else `name` is shown.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {}
+    },
+    "lane": {
+      "description": "Flow views: the partition (swimlane) it sits in, a free name or the id of an element in the view; an element\nin a frame tagged `lane` (or `partition`) of a `flow` view gets the frame as its lane.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "links": {
+      "description": "Links to backlog items, practices, runbooks.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Link"
+      }
+    },
+    "name": {
+      "description": "Display name.",
+      "type": "string"
+    },
+    "parent": {
+      "description": "The element that contains this one.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "paths": {
+      "description": "Context views: the files and folders (relative to the repo root, `*` matches any run) the context owns; the\ndrift check (`atlas query drift`) reads them, and so can an affected-gate map.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "sources": {
+      "description": "Where the element lives in the code.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Source"
+      }
+    },
+    "stores": {
+      "description": "Context views: the stores (files, tables) the context is the one writer of.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "tags": {
+      "description": "Free tags for view predicates.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "tech": {
+      "description": "Technology in a few words.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "kind",
+    "name"
+  ],
+  "$defs": {
+    "Kind": {
+      "description": "What an element is, in C4 words.",
+      "oneOf": [
+        {
+          "description": "A software system.",
+          "type": "string",
+          "const": "system"
+        },
+        {
+          "description": "A deployable or runnable part of a system.",
+          "type": "string",
+          "const": "container"
+        },
+        {
+          "description": "A part inside a container.",
+          "type": "string",
+          "const": "component"
+        },
+        {
+          "description": "A human.",
+          "type": "string",
+          "const": "person"
+        },
+        {
+          "description": "A system outside the workspace.",
+          "type": "string",
+          "const": "external-system"
+        },
+        {
+          "description": "A database, file store or queue.",
+          "type": "string",
+          "const": "store"
+        }
+      ]
+    },
+    "Link": {
+      "description": "A link from an element to a backlog item, practice or runbook.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Free word such as `backlog`, `practice`, `runbook`.",
+          "type": "string"
+        },
+        "ref": {
+          "description": "The target (a path or an id).",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "ref"
+      ]
+    },
+    "Source": {
+      "description": "One source tag of an element.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "What the tag points at.",
+          "$ref": "#/$defs/SourceKind"
+        },
+        "ref": {
+          "description": "The reference, interpreted by `kind`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "ref"
+      ]
+    },
+    "SourceKind": {
+      "description": "What a source tag points at in the code.",
+      "oneOf": [
+        {
+          "description": "A repository as `owner/name`.",
+          "type": "string",
+          "const": "repo"
+        },
+        {
+          "description": "A Cargo crate directory such as `crates/web-api`.",
+          "type": "string",
+          "const": "crate"
+        },
+        {
+          "description": "A service key in a compose file.",
+          "type": "string",
+          "const": "compose-service"
+        },
+        {
+          "description": "A unit name listed in `infra/services.yaml`.",
+          "type": "string",
+          "const": "systemd-unit"
+        },
+        {
+          "description": "A directory, relative to the repo root.",
+          "type": "string",
+          "const": "folder"
+        },
+        {
+          "description": "A file, relative to the repo root (`~/` allowed).",
+          "type": "string",
+          "const": "file"
+        },
+        {
+          "description": "A database table (not checked yet).",
+          "type": "string",
+          "const": "table"
+        },
+        {
+          "description": "A code symbol (not checked yet).",
+          "type": "string",
+          "const": "symbol"
+        }
+      ]
+    },
+    "Term": {
+      "description": "One word of a context's language: what it means inside that context.",
+      "type": "object",
+      "properties": {
+        "meaning": {
+          "description": "What it means here (the same word may mean something else in another context).",
+          "type": "string"
+        },
+        "term": {
+          "description": "The word as the code and the people use it.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "term",
+        "meaning"
+      ]
+    }
+  }
+}

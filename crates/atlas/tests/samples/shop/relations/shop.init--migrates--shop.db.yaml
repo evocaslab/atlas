@@ -1,0 +1,5 @@
+id: shop.init--migrates--shop.db
+from: shop.init
+to: shop.db
+label: "applies migrations"
+tech: "SQL"

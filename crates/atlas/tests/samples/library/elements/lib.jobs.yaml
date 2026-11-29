@@ -1,0 +1,7 @@
+id: lib.jobs
+kind: container
+name: "Job queue"
+parent: lib
+tech: "Python, systemd"
+sources:
+  - {kind: systemd-unit, ref: "library-jobs.service"}

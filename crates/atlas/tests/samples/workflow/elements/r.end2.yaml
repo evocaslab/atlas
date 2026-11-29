@@ -1,0 +1,6 @@
+id: r.end2
+kind: component
+name: "Left running"
+parent: r
+tags: [final]
+lane: Supervisor

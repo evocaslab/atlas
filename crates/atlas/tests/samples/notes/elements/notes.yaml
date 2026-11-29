@@ -1,0 +1,5 @@
+id: notes
+kind: system
+name: "Notes"
+sources:
+  - {kind: repo, ref: "example/notes"}

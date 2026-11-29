@@ -1,0 +1,6 @@
+id: r.start
+kind: component
+name: "Session idle, work done"
+parent: r
+tags: [initial]
+lane: Supervisor

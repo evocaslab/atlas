@@ -1,0 +1,5 @@
+id: notes.sync--reads--notes.db
+from: notes.sync
+to: notes.db
+label: "accounts and ops"
+tech: "SQL"

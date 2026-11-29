@@ -1,0 +1,178 @@
+//! Fold containers into one box each: `--fold <group id>`.
+//!
+//! Unlike the page's old in-place fold (which only hid the boxes), this is a model-to-model transform: the layout runs
+//! on the folded model, so the boxes below move up and the lines are redrawn. The same transform runs in the browser
+//! (wasm) and in the CLI, so a folded render is byte-identical either way.
+
+use std::collections::BTreeSet;
+
+use crate::RenderError;
+use crate::model::{Division, Edge, Model, Node};
+
+/// Ids of a group and every container inside it.
+fn tree(model: &Model, root: &str) -> BTreeSet<String> {
+    let mut set = BTreeSet::from([root.to_owned()]);
+    loop {
+        let before = set.len();
+        for g in &model.groups {
+            if g.parent.as_ref().is_some_and(|p| set.contains(p)) {
+                set.insert(g.id.clone());
+            }
+        }
+        if set.len() == before {
+            return set;
+        }
+    }
+}
+
+/// The id of the box that stands for a folded container.
+#[must_use]
+pub fn folded_id(group: &str) -> String {
+    format!("fold-{group}")
+}
+
+fn title(icon: Option<&String>, label: &str, count: usize) -> String {
+    let head = icon.map_or_else(|| label.to_owned(), |i| format!("{i} {label}"));
+    format!("{head} · {count}")
+}
+
+/// A copy of the model with each named container folded into one box (and one source box for its sources).
+///
+/// Lines between boxes inside the container go; lines from or to them end at the folded box, merged when they repeat.
+/// A container already inside a folded one is skipped. The model should be validated first.
+///
+/// # Errors
+///
+/// Returns [`RenderError::UnknownFold`] for an id that is not a container.
+pub fn fold(model: &Model, ids: &[String]) -> Result<Model, RenderError> {
+    let mut out = model.clone();
+    for id in ids {
+        let Some(group) = out.groups.iter().find(|g| &g.id == id).cloned() else {
+            // Inside a container folded earlier in this call: nothing left to do.
+            if model.groups.iter().any(|g| &g.id == id) {
+                continue;
+            }
+            return Err(RenderError::UnknownFold(id.clone()));
+        };
+        let gone = tree(&out, id);
+        let inside = |g: &Option<String>| g.as_ref().is_some_and(|g| gone.contains(g));
+        let fid = folded_id(id);
+        let members: Vec<Node> = out
+            .nodes
+            .iter()
+            .filter(|n| inside(&n.group))
+            .cloned()
+            .collect();
+        let sources: Vec<Division> = out
+            .divisions
+            .iter()
+            .filter(|d| inside(&d.group))
+            .cloned()
+            .collect();
+        let ids_in: BTreeSet<String> = members.iter().map(|n| n.id.clone()).collect();
+        let src_in: BTreeSet<String> = sources.iter().map(|d| d.id.clone()).collect();
+        out.groups.retain(|g| !gone.contains(&g.id));
+        if let Some(first) = members.first() {
+            let mut node = first.clone();
+            node.id.clone_from(&fid);
+            node.label = title(group.icon.as_ref(), &group.label, members.len());
+            node.icon.clone_from(&group.icon);
+            node.detail.clone_from(&group.detail);
+            node.when = None;
+            node.example.clear();
+            node.example_file = None;
+            node.parts.clear();
+            node.attachments.clear();
+            node.tags.clone_from(&group.tags);
+            node.group.clone_from(&group.parent);
+            node.unknown = members.iter().any(|n| n.unknown);
+            node.sources = unique(members.iter().flat_map(|n| n.sources.iter().cloned()));
+            out.nodes.retain(|n| !ids_in.contains(&n.id));
+            out.nodes.push(node);
+            out.edges = merge_edges(&out.edges, &ids_in, &fid);
+        }
+        if let Some(first) = sources.first() {
+            let mut d = first.clone();
+            d.id.clone_from(&fid);
+            d.label = title(group.icon.as_ref(), &group.label, sources.len());
+            d.icon.clone_from(&group.icon);
+            d.detail.clone_from(&group.detail);
+            d.tags.clone_from(&group.tags);
+            d.group.clone_from(&group.parent);
+            out.divisions.retain(|x| !src_in.contains(&x.id));
+            out.divisions.push(d);
+            for n in &mut out.nodes {
+                if n.sources.iter().any(|s| src_in.contains(s)) {
+                    n.sources = unique(n.sources.iter().map(|s| {
+                        if src_in.contains(s) {
+                            fid.clone()
+                        } else {
+                            s.clone()
+                        }
+                    }));
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn unique(it: impl Iterator<Item = String>) -> Vec<String> {
+    let mut seen = BTreeSet::new();
+    it.filter(|s| seen.insert(s.clone())).collect()
+}
+
+/// Redirect lines at the folded box, drop the ones inside it, merge duplicates (the first label stays; the merged
+/// line is covered only when all of them are).
+fn merge_edges(edges: &[Edge], members: &BTreeSet<String>, fid: &str) -> Vec<Edge> {
+    let mut out: Vec<Edge> = Vec::new();
+    for e in edges {
+        let (fi, ti) = (members.contains(&e.from), members.contains(&e.to));
+        if fi && ti {
+            continue;
+        }
+        let mut e = e.clone();
+        if fi {
+            fid.clone_into(&mut e.from);
+        }
+        if ti {
+            fid.clone_into(&mut e.to);
+        }
+        if let Some(old) = out.iter_mut().find(|o| o.from == e.from && o.to == e.to) {
+            old.covered &= e.covered;
+            if old.label.is_empty() {
+                old.label = e.label;
+            }
+        } else {
+            out.push(e);
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const YAML: &str = include_str!("../tests/fixtures/pipeline/model.diagram.yaml");
+
+    #[test]
+    fn folding_a_container_keeps_the_model_valid_and_smaller() {
+        let model = Model::parse(YAML).expect("fixture parses");
+        let folded = fold(&model, &["reports".to_owned(), "people".to_owned()]).expect("folds");
+        assert!(folded.nodes.len() < model.nodes.len());
+        assert!(folded.nodes.iter().any(|n| n.id == "fold-reports"));
+        assert!(folded.divisions.iter().any(|d| d.id == "fold-people"));
+        assert_eq!(crate::validate::validate(&folded).len(), 0);
+        crate::layout::layout(&folded, "full").expect("lays out");
+    }
+
+    #[test]
+    fn an_unknown_container_is_an_error() {
+        let model = Model::parse(YAML).expect("fixture parses");
+        assert!(matches!(
+            fold(&model, &["nope".to_owned()]),
+            Err(RenderError::UnknownFold(_))
+        ));
+    }
+}

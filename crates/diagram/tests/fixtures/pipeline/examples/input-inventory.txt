@@ -1,0 +1,10 @@
+Input inventory (made-up example, 2026-01-15)
+
+1  Branch daily sales report     DOCX    daily per branch; Dock 21 and Mill 19 sale days
+2  Returns XLSX of a branch      XLSX    4 stored
+3  Returns photo                 image   3 branch reports carry a photo of the returns table
+4  Book club daily report        DOCX    12 days so far
+5  Stock sheet                   Sheet   12 480 rows over 40 days
+6  Staff corrections             forms   8 title, 3 price actions
+7  Skipped date ranges           form    1 branch range
+8  Reorder requests              command weekly Mon 09:00

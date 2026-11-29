@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1101 166" width="1101" height="166" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" role="img" aria-labelledby="svg-title svg-desc">
+<title id="svg-title">What damage does (mark_damaged)</title>
+<desc id="svg-desc">A copy is Available until damage. With repairable 1 it is Repair (off the shelf) for repair_days and comes back at its next check; with repairable 0 it is Withdrawn.</desc>
+<defs>
+<marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#444444"/></marker>
+<marker id="head-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#444444" stroke-width="1.5"/></marker>
+</defs>
+<rect width="1101" height="166" fill="#FFFFFF"/>
+<text x="24" y="32" font-size="16" font-weight="bold" fill="#1B1F24">What damage does (mark_damaged)</text>
+<g class="state" transform="translate(24 132)">
+<path d="M22,-35 L212,-35" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M296,-44 L388,-44 L388,-56 L486,-56" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M486,-44 L394,-44 L394,-35 L296,-35" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M296,-26 L388,-26 L388,-6 L520,-6 L650,-6 L650,-22 L745,-22" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M554,-50 L650,-50 L650,-34 L745,-34" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M841,-28 L1031,-28" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<g id="n-init">
+<circle cx="11" cy="-35" r="9" fill="#1B1F24"/></g>
+<g id="n-available">
+<rect x="212" y="-53" width="84" height="36" rx="12" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="254" y="-30" text-anchor="middle" font-size="13" fill="#1B1F24">Available</text>
+</g>
+<g id="n-repair">
+<rect x="486" y="-68" width="69" height="36" rx="12" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="520" y="-45" text-anchor="middle" font-size="13" fill="#1B1F24">Repair</text>
+</g>
+<g id="n-withdrawn">
+<rect x="745" y="-46" width="96" height="36" rx="12" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="793" y="-23" text-anchor="middle" font-size="13" fill="#1B1F24">Withdrawn</text>
+</g>
+<g id="n-fin">
+<circle cx="1042" cy="-28" r="10" fill="#FFFFFF" stroke="#1B1F24" stroke-width="1.5"/><circle cx="1042" cy="-28" r="5.5" fill="#1B1F24"/></g>
+<rect x="316" y="-61" width="150" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="391" y="-45" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">damage, repairable = 1</text>
+<rect x="331" y="-36" width="121" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="391" y="-20" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">next check (fixed)</text>
+<rect x="333" y="-12" width="150" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="408" y="4" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">damage, repairable = 0</text>
+<rect x="574" y="-53" width="150" height="22" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="649" y="-37" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">damage, repairable = 0</text>
+</g>
+</svg>

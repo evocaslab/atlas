@@ -1,0 +1,4 @@
+id: w.shipok--then--w.retry
+from: w.shipok
+to: w.retry
+guard: "refused"

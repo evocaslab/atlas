@@ -1,0 +1,7 @@
+id: lib.loans
+kind: container
+name: "loans.db"
+parent: lib
+tech: "SQLite"
+sources:
+  - {kind: file, ref: "~/.local/state/library/loans.db"}

@@ -1,0 +1,7 @@
+id: shop.db
+kind: container
+name: "db"
+parent: shop
+tech: "PostgreSQL 18"
+sources:
+  - {kind: compose-service, ref: "db"}

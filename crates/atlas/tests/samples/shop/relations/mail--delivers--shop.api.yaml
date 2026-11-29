@@ -1,0 +1,5 @@
+id: mail--delivers--shop.api
+from: mail
+to: shop.api
+label: "inbound replies"
+tech: "webhook"

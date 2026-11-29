@@ -1,0 +1,4 @@
+id: shop-containers
+title: "Shop containers"
+include: ["parent = shop", "neighbours(parent = shop)"]
+exclude: ["tag = dev-only"]

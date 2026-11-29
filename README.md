@@ -5,12 +5,13 @@ real repo, and exported to diagrams. Built for AI-assisted development: an agent
 check is meant to fail when the model and the code drift apart (not wired into a gate yet; see
 [docs/format.md](docs/format.md#not-done)).
 
-Status: seed. The code still lives in [evocaslab/hq](https://github.com/evocaslab/hq) (`crates/atlas`, `crates/hq-diagram`,
-`crates/hq-diagram-wasm`); it moves here at format `atlas/1` ([extraction plan](docs/extraction.md)). Name: `atlas`, for now (R-2611251529-8a7d; the
+Status: early, format `atlas/0`, no release yet. The code is in `crates/`: `crates/atlas` (the CLI and library),
+`crates/diagram` (the diagram model, layout and renderer) and `crates/diagram-wasm` (the layout engine for the
+interactive page) ([extraction plan](docs/extraction.md)). Name: `atlas`, for now (R-2611251529-8a7d; the
 maintainer may still rename it before the first release). Public package names carry the umbrella prefix:
 `evocaslab-atlas` on crates.io and PyPI, `@evocaslab/atlas` on npm. The binary (command) is `evocaslab-atlas`
 (R-2611251919-6aa1; it avoids Ariga's `atlas` CLI); it is one value in [branding/brand.config.json](branding/brand.config.json).
-The code built from HQ still installs the binary `atlas` until it moves here. The mark is
+The mark is
 chosen (`branding/`). The history before 2026-11-25 is kept in a private archive repo.
 
 ## Quick start
@@ -18,14 +19,15 @@ chosen (`branding/`). The history before 2026-11-25 is kept in a private archive
 | Goal | Command | Needs |
 | --- | --- | --- |
 | Read the format and the CLI | [docs/format.md](docs/format.md) | nothing |
-| Check this repo (the gate: prek hooks on all files) | `just q-check` | `just`, `prek`, `uv` |
-| Validate or export a model today | `just docs-atlas-validate [dir]` in [evocaslab/hq](https://github.com/evocaslab/hq) | the HQ clone |
-
-Nothing runs from this repo until the code moves here ([extraction plan](docs/extraction.md)); until then the CLI is
-built and run from HQ.
+| Install the CLI | `cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas` | Rust (`cargo`) |
+| Validate the sample model | `just atlas-validate` (or `cargo run -p evocaslab-atlas -- validate crates/atlas/tests/samples/library`) | `cargo` |
+| Validate your repo's model | `evocaslab-atlas validate docs/atlas` | the CLI |
+| Draw a view as SVG or one-file HTML | `evocaslab-atlas render <view> docs/atlas -o view.html` | the CLI |
+| Check this repo (the gate: prek hooks on all files) | `just q-check` | `just`, `prek`, `uv`, `cargo` |
+| Rebuild the page's layout engine after a change in `crates/diagram-wasm` | `just wasm-build` | `wasm-opt` (binaryen) |
 
 + [Words: model vs renderer](docs/boundaries.md): what each shared word means in each context.
-+ [Format](docs/format.md): the `atlas/0` model and the CLI (`validate`, `check-tags`, `check`, `init`, `query`, `summary`, `diff`, `export mermaid|likec4|hq-diagram`).
++ [Format](docs/format.md): the `atlas/0` model and the CLI (`validate`, `check-tags`, `check`, `init`, `query`, `summary`, `diff`, `render`, `export mermaid|likec4|diagram`, `agent-help`).
 + [Architecture](docs/architecture.md) and [user stories](docs/user-stories.md): the parts and who uses them.
 + [Branding](branding/README.md): node-map mark, animated mark, colours, type; [brand book](docs/brand.md) and [brand.yaml](branding/brand.yaml).
 + [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md). CI runs the gate on every pull request:
@@ -38,6 +40,9 @@ change and updates it with the change. It runs no scripts and fetches nothing. C
 agent's skills directory (for Claude Code, `.claude/skills/`) to use it. This repo's own rules for agents are in
 [AGENTS.md](AGENTS.md).
 
+`evocaslab-atlas agent-help` prints the commands, flags, exit codes and the JSON contract as plain text. Every `--json`
+output (`query`, `diff`) is one object with a `schema_version` key (now `1`; a removed or renamed key raises it).
+
 ## Needs
 
 Generated from `needs.yaml` (`scripts/needs.py render`).
@@ -46,7 +51,12 @@ Generated from `needs.yaml` (`scripts/needs.py render`).
 | Need | Contexts | Level | Why |
 | --- | --- | --- | --- |
 | `git` (tool) | develop | required | version control and worktrees |
-| `uv` (tool) | develop | required | runs scripts/needs.py, the needs checker |
+| `cargo` (tool) | develop, test, ci | required | builds and tests the Rust workspace in crates/ |
+| `uv` (tool) | develop, ci | required | runs scripts/needs.py and prek |
+| `just` (tool) | develop | optional | the task runner for every recipe |
+| `prek` (tool) | develop | optional | runs the gate hooks |
+| `wasm-opt` (tool) | develop | optional | shrinks the layout engine in just wasm-build (binaryen) |
+| `cargo-deny` (tool) | develop | optional | licence, advisory and source checks of the dependencies |
 | `gh` (tool) | develop | optional | issues and pull requests |
 | `claude` (tool) | develop | optional | Claude Code is the agent that works in this repo |
 <!-- needs:end -->

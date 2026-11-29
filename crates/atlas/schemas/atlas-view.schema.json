@@ -1,0 +1,241 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "View",
+  "description": "One view: a query over the model.",
+  "type": "object",
+  "properties": {
+    "corner_radius": {
+      "description": "Flow and state views: radius of a rounded bend in pixels, 0 to 20 (default: the workspace's, else 8).",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int32",
+      "default": null
+    },
+    "covers": {
+      "description": "Code things this view claims to show (checked by `check-tags`).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Cover"
+      }
+    },
+    "direction": {
+      "description": "Layout direction.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Direction"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "exclude": {
+      "description": "Predicates whose matches are removed again.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "id": {
+      "description": "Stable id; the file name is `<id>.yaml`.",
+      "type": "string"
+    },
+    "include": {
+      "description": "Predicates whose matches are shown.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "labels": {
+      "description": "`title` in other languages, picked by `atlas render --lang`.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {}
+    },
+    "lane-labels": {
+      "description": "Flow views: the headings of lanes that are free names (not elements), by lane name and language\n(`lane-labels: {\"bz-api\": {uk: \"...\"}}`).",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "default": {}
+    },
+    "legend": {
+      "description": "Flow and state views: draw a legend of the shapes used below the picture.",
+      "type": "boolean",
+      "default": false
+    },
+    "line_style": {
+      "description": "Flow and state views: `sharp` or `rounded` bends (default: the workspace's, else rounded).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LineStyle"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "style": {
+      "description": "How the view is drawn; unset means a flowchart when a member is tagged step, decision or terminal.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ViewStyle"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "title": {
+      "description": "Display title.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title"
+  ],
+  "$defs": {
+    "Cover": {
+      "description": "A pattern of code things a view claims to cover: every match needs an element (drift check).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Which kind of source tag is covered.",
+          "$ref": "#/$defs/SourceKind"
+        },
+        "match": {
+          "description": "A name pattern; `*` matches any run of characters.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "match"
+      ]
+    },
+    "Direction": {
+      "description": "Layout direction of a view.",
+      "oneOf": [
+        {
+          "description": "Left to right.",
+          "type": "string",
+          "const": "LR"
+        },
+        {
+          "description": "Right to left.",
+          "type": "string",
+          "const": "RL"
+        },
+        {
+          "description": "Top to bottom.",
+          "type": "string",
+          "const": "TB"
+        },
+        {
+          "description": "Bottom to top.",
+          "type": "string",
+          "const": "BT"
+        }
+      ]
+    },
+    "LineStyle": {
+      "description": "How the bends of the lines in a flow view are drawn.",
+      "oneOf": [
+        {
+          "description": "Right angles.",
+          "type": "string",
+          "const": "sharp"
+        },
+        {
+          "description": "Small arcs (the default).",
+          "type": "string",
+          "const": "rounded"
+        }
+      ]
+    },
+    "SourceKind": {
+      "description": "What a source tag points at in the code.",
+      "oneOf": [
+        {
+          "description": "A repository as `owner/name`.",
+          "type": "string",
+          "const": "repo"
+        },
+        {
+          "description": "A Cargo crate directory such as `crates/web-api`.",
+          "type": "string",
+          "const": "crate"
+        },
+        {
+          "description": "A service key in a compose file.",
+          "type": "string",
+          "const": "compose-service"
+        },
+        {
+          "description": "A unit name listed in `infra/services.yaml`.",
+          "type": "string",
+          "const": "systemd-unit"
+        },
+        {
+          "description": "A directory, relative to the repo root.",
+          "type": "string",
+          "const": "folder"
+        },
+        {
+          "description": "A file, relative to the repo root (`~/` allowed).",
+          "type": "string",
+          "const": "file"
+        },
+        {
+          "description": "A database table (not checked yet).",
+          "type": "string",
+          "const": "table"
+        },
+        {
+          "description": "A code symbol (not checked yet).",
+          "type": "string",
+          "const": "symbol"
+        }
+      ]
+    },
+    "ViewStyle": {
+      "description": "How a view is drawn.",
+      "oneOf": [
+        {
+          "description": "Boxes in frames with the data-bus look (C4 views).",
+          "type": "string",
+          "const": "c4"
+        },
+        {
+          "description": "A flowchart or UML activity diagram: steps, decisions, initial and final nodes, forks, notes, lanes.",
+          "type": "string",
+          "const": "flow"
+        },
+        {
+          "description": "A UML state machine: rounded states, transitions `event [guard] / action`, frames as composite states.",
+          "type": "string",
+          "const": "state"
+        },
+        {
+          "description": "A DDD context map: elements tagged `context` are bounded contexts and relations carry a `pattern`; drawn as\nC4 with the pattern in the arrow label and the glossaries beside the picture.",
+          "type": "string",
+          "const": "context"
+        }
+      ]
+    }
+  }
+}

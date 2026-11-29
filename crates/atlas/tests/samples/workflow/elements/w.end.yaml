@@ -1,0 +1,6 @@
+id: w.end
+kind: component
+name: "Done"
+parent: w
+tags: [final]
+lane: Supervisor

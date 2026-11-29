@@ -1,0 +1,6 @@
+id: retire
+title: "Retire a session"
+include: ["parent = r"]
+style: flow
+direction: TB
+legend: true

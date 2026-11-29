@@ -1,0 +1,7 @@
+id: shop.web
+kind: container
+name: "web (nginx)"
+parent: shop
+tech: "nginx, Vue"
+sources:
+  - {kind: compose-service, ref: "web"}

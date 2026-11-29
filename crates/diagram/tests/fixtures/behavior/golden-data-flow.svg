@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2180 292" width="2180" height="292" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" role="img" aria-labelledby="svg-title svg-desc">
+<title id="svg-title">Data flow of a nightly report</title>
+<desc id="svg-desc">Flowchart with 10 nodes. config.yml branches, dates, seed to library-io load, validate. loans/*.tsv titles, readers to library-io load, validate. library-io load, validate to batch.rs branch x days. batch.rs branch x days to tally.rs count_loans (one tally per branch and day). tally.rs count_loans to history.rs day, week, month. history.rs day, week, month to summarise mean, sd per branch. summarise mean, sd per branch to loans_by_branch.tsv. summarise mean, sd per branch to ranking.rs top_titles.tsv. summarise mean, sd per branch to library-gui charts.</desc>
+<defs>
+<marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#444444"/></marker>
+<marker id="head-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#444444" stroke-width="1.5"/></marker>
+</defs>
+<rect width="2180" height="292" fill="#FFFFFF"/>
+<text x="24" y="32" font-size="16" font-weight="bold" fill="#1B1F24">Data flow of a nightly report</text>
+<g class="flowchart" transform="translate(24 170)">
+<path d="M162,-52 L263,-52 L263,-18 L363,-18" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M141,32 L263,32 L263,-2 L363,-2" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M473,-10 L674,-10" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M786,-10 L987,-10" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M1089,-10 L1289,-10" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M1425,-10 L1625,-10" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M1777,-23 L1878,-23 L1878,-88 L1978,-88" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M1777,-10 L1878,-10 L1878,-13 L1997,-13" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M1777,3 L1878,3 L1878,71 L2007,71" fill="none" stroke="#444444" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<g id="n-cfg">
+<rect x="0" y="-79" width="163" height="54" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="81" y="-56" text-anchor="middle" font-size="13" fill="#1B1F24">config.yml</text>
+<text x="81" y="-38" text-anchor="middle" font-size="13" fill="#1B1F24">branches, dates, seed</text>
+</g>
+<g id="n-loans">
+<rect x="21" y="5" width="121" height="54" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="81" y="28" text-anchor="middle" font-size="13" fill="#1B1F24">loans/*.tsv</text>
+<text x="81" y="46" text-anchor="middle" font-size="13" fill="#1B1F24">titles, readers</text>
+</g>
+<g id="n-io">
+<rect x="363" y="-37" width="111" height="54" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="418" y="-14" text-anchor="middle" font-size="13" fill="#1B1F24">library-io</text>
+<text x="418" y="4" text-anchor="middle" font-size="13" fill="#1B1F24">load, validate</text>
+</g>
+<g id="n-batch">
+<rect x="674" y="-37" width="113" height="54" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="730" y="-14" text-anchor="middle" font-size="13" fill="#1B1F24">batch.rs</text>
+<text x="730" y="4" text-anchor="middle" font-size="13" fill="#1B1F24">branch x days</text>
+</g>
+<g id="n-tally">
+<rect x="987" y="-37" width="102" height="54" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="1038" y="-14" text-anchor="middle" font-size="13" fill="#1B1F24">tally.rs</text>
+<text x="1038" y="4" text-anchor="middle" font-size="13" fill="#1B1F24">count_loans</text>
+</g>
+<g id="n-history">
+<rect x="1289" y="-37" width="136" height="54" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="1357" y="-14" text-anchor="middle" font-size="13" fill="#1B1F24">history.rs</text>
+<text x="1357" y="4" text-anchor="middle" font-size="13" fill="#1B1F24">day, week, month</text>
+</g>
+<g id="n-stats">
+<rect x="1625" y="-37" width="153" height="54" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="1701" y="-14" text-anchor="middle" font-size="13" fill="#1B1F24">summarise</text>
+<text x="1701" y="4" text-anchor="middle" font-size="13" fill="#1B1F24">mean, sd per branch</text>
+</g>
+<g id="n-tsv">
+<rect x="1978" y="-106" width="155" height="36" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="2055" y="-83" text-anchor="middle" font-size="13" fill="#1B1F24">loans_by_branch.tsv</text>
+</g>
+<g id="n-ranking">
+<rect x="1997" y="-40" width="117" height="54" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="2055" y="-17" text-anchor="middle" font-size="13" fill="#1B1F24">ranking.rs</text>
+<text x="2055" y="1" text-anchor="middle" font-size="13" fill="#1B1F24">top_titles.tsv</text>
+</g>
+<g id="n-charts">
+<rect x="2007" y="44" width="96" height="54" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/><text x="2055" y="67" text-anchor="middle" font-size="13" fill="#1B1F24">library-gui</text>
+<text x="2055" y="85" text-anchor="middle" font-size="13" fill="#1B1F24">charts</text>
+</g>
+<rect x="806" y="-30" width="160" height="40" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+<text x="886" y="-14" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">one tally per branch and</text>
+<text x="886" y="4" text-anchor="middle" font-size="13" fill="#1B1F24" font-style="italic">day</text>
+</g>
+</svg>

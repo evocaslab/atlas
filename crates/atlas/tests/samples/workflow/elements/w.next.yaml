@@ -1,0 +1,6 @@
+id: w.next
+kind: component
+name: "File follow-ups, pull the next item"
+parent: w
+tags: [step]
+lane: Supervisor

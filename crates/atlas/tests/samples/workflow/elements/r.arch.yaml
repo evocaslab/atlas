@@ -1,0 +1,6 @@
+id: r.arch
+kind: component
+name: "Archive the session, record retired"
+parent: r
+tags: [step]
+lane: Supervisor

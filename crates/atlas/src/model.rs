@@ -1,0 +1,490 @@
+//! The `atlas/0` file shapes: manifest, elements, relations, views and layout sidecars.
+//!
+//! Every struct denies unknown fields, so a typo in a key is an error with the file name, not a silently ignored line.
+
+use std::collections::BTreeMap;
+
+use schemars::JsonSchema;
+use serde::Deserialize;
+
+/// The format marker every manifest must carry.
+pub const FORMAT: &str = "atlas/0";
+
+/// What an element is, in C4 words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum Kind {
+    /// A software system.
+    System,
+    /// A deployable or runnable part of a system.
+    Container,
+    /// A part inside a container.
+    Component,
+    /// A human.
+    Person,
+    /// A system outside the workspace.
+    ExternalSystem,
+    /// A database, file store or queue.
+    Store,
+}
+
+impl Kind {
+    /// Every kind, in the order the docs list them.
+    pub const ALL: [Self; 6] = [
+        Self::System,
+        Self::Container,
+        Self::Component,
+        Self::Person,
+        Self::ExternalSystem,
+        Self::Store,
+    ];
+
+    /// The kebab-case name used in the files.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Container => "container",
+            Self::Component => "component",
+            Self::Person => "person",
+            Self::ExternalSystem => "external-system",
+            Self::Store => "store",
+        }
+    }
+}
+
+/// What a source tag points at in the code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum SourceKind {
+    /// A repository as `owner/name`.
+    Repo,
+    /// A Cargo crate directory such as `crates/web-api`.
+    Crate,
+    /// A service key in a compose file.
+    ComposeService,
+    /// A unit name listed in `infra/services.yaml`.
+    SystemdUnit,
+    /// A directory, relative to the repo root.
+    Folder,
+    /// A file, relative to the repo root (`~/` allowed).
+    File,
+    /// A database table (not checked yet).
+    Table,
+    /// A code symbol (not checked yet).
+    Symbol,
+}
+
+impl SourceKind {
+    /// The kebab-case name used in the files.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Repo => "repo",
+            Self::Crate => "crate",
+            Self::ComposeService => "compose-service",
+            Self::SystemdUnit => "systemd-unit",
+            Self::Folder => "folder",
+            Self::File => "file",
+            Self::Table => "table",
+            Self::Symbol => "symbol",
+        }
+    }
+}
+
+/// One source tag of an element.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Source {
+    /// What the tag points at.
+    pub kind: SourceKind,
+    /// The reference, interpreted by `kind`.
+    #[serde(rename = "ref")]
+    pub reference: String,
+}
+
+/// A link from an element to a backlog item, practice or runbook.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Link {
+    /// Free word such as `backlog`, `practice`, `runbook`.
+    pub kind: String,
+    /// The target (a path or an id).
+    #[serde(rename = "ref")]
+    pub reference: String,
+}
+
+/// One word of a context's language: what it means inside that context.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Term {
+    /// The word as the code and the people use it.
+    pub term: String,
+    /// What it means here (the same word may mean something else in another context).
+    pub meaning: String,
+}
+
+/// One element: a box in the diagrams.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Element {
+    /// Stable id; the file name is `<id>.yaml`.
+    pub id: String,
+    /// The C4 kind.
+    pub kind: Kind,
+    /// Display name.
+    pub name: String,
+    /// The element that contains this one.
+    #[serde(default)]
+    pub parent: Option<String>,
+    /// Technology in a few words.
+    #[serde(default)]
+    pub tech: Option<String>,
+    /// Free tags for view predicates.
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// Where the element lives in the code.
+    #[serde(default)]
+    pub sources: Vec<Source>,
+    /// Links to backlog items, practices, runbooks.
+    #[serde(default)]
+    pub links: Vec<Link>,
+    /// Free text.
+    #[serde(default)]
+    pub description: Option<String>,
+    /// `name` in other languages (`uk: "..."`); `atlas render --lang uk` picks one, else `name` is shown.
+    #[serde(default)]
+    pub labels: BTreeMap<String, String>,
+    /// `description` in other languages.
+    #[serde(default, rename = "description-labels")]
+    pub description_labels: BTreeMap<String, String>,
+    /// Flow views: the partition (swimlane) it sits in, a free name or the id of an element in the view; an element
+    /// in a frame tagged `lane` (or `partition`) of a `flow` view gets the frame as its lane.
+    #[serde(default)]
+    pub lane: Option<String>,
+    /// Flow and state views: the id of another view this step stands for (drawn with the UML call rake).
+    #[serde(default)]
+    pub calls: Option<String>,
+    /// Failure tables (elements tagged `failure`): the stage the failure happens in; `description` is the loop back.
+    #[serde(default)]
+    pub at: Option<String>,
+    /// Context views (an element tagged `context` is a bounded context): the words this context owns.
+    #[serde(default)]
+    pub glossary: Vec<Term>,
+    /// Context views: the files and folders (relative to the repo root, `*` matches any run) the context owns; the
+    /// drift check (`atlas query drift`) reads them, and so can an affected-gate map.
+    #[serde(default)]
+    pub paths: Vec<String>,
+    /// Context views: the stores (files, tables) the context is the one writer of.
+    #[serde(default)]
+    pub stores: Vec<String>,
+}
+
+/// The DDD pattern of a relation between two bounded contexts. `from` is the downstream side, `to` the upstream one
+/// (the side whose change breaks the other); `shared-kernel` and `partnership` are symmetric.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum Pattern {
+    /// Both sides own one small shared model.
+    SharedKernel,
+    /// Two teams succeed or fail together and plan together.
+    Partnership,
+    /// The upstream plans for the downstream's needs.
+    CustomerSupplier,
+    /// The downstream takes the upstream model as it is.
+    Conformist,
+    /// The downstream translates the upstream model at its border.
+    AnticorruptionLayer,
+    /// The upstream offers a protocol for everyone.
+    OpenHostService,
+    /// A documented shared language (schema, file format) between the two.
+    PublishedLanguage,
+}
+
+impl Pattern {
+    /// Every pattern, in the order the docs list them.
+    pub const ALL: [Self; 7] = [
+        Self::SharedKernel,
+        Self::Partnership,
+        Self::CustomerSupplier,
+        Self::Conformist,
+        Self::AnticorruptionLayer,
+        Self::OpenHostService,
+        Self::PublishedLanguage,
+    ];
+
+    /// The kebab-case name used in the files.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::SharedKernel => "shared-kernel",
+            Self::Partnership => "partnership",
+            Self::CustomerSupplier => "customer-supplier",
+            Self::Conformist => "conformist",
+            Self::AnticorruptionLayer => "anticorruption-layer",
+            Self::OpenHostService => "open-host-service",
+            Self::PublishedLanguage => "published-language",
+        }
+    }
+
+    /// Whether the two sides are equals (no upstream or downstream).
+    #[must_use]
+    pub const fn is_symmetric(self) -> bool {
+        matches!(self, Self::SharedKernel | Self::Partnership)
+    }
+}
+
+/// One relation: an arrow in the diagrams.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Relation {
+    /// `<from>--<verb>--<to>`; the file name is `<id>.yaml`.
+    pub id: String,
+    /// The calling end (an element id or `alias:id` of an import).
+    pub from: String,
+    /// The called end.
+    pub to: String,
+    /// What flows, in words.
+    #[serde(default)]
+    pub label: Option<String>,
+    /// Protocol or technology.
+    #[serde(default)]
+    pub tech: Option<String>,
+    /// Drawn dashed when set.
+    #[serde(default, rename = "async")]
+    pub is_async: bool,
+    /// `label` in other languages, picked by `atlas render --lang`.
+    #[serde(default)]
+    pub labels: BTreeMap<String, String>,
+    /// Flow and state views: the condition for taking this arrow, drawn `[guard]` after the label.
+    #[serde(default)]
+    pub guard: Option<String>,
+    /// `guard` in other languages.
+    #[serde(default, rename = "guard-labels")]
+    pub guard_labels: BTreeMap<String, String>,
+    /// State views: what happens on the way, drawn `/ action` at the end.
+    #[serde(default)]
+    pub action: Option<String>,
+    /// `action` in other languages.
+    #[serde(default, rename = "action-labels")]
+    pub action_labels: BTreeMap<String, String>,
+    /// Context views: the DDD pattern between the two contexts (`from` is downstream, `to` upstream).
+    #[serde(default)]
+    pub pattern: Option<Pattern>,
+    /// Context views: where the coupling is in the code, in words (a `file:line` list).
+    #[serde(default)]
+    pub through: Option<String>,
+    /// Context views: the id of the boundary smell this coupling is (a smell number or a backlog item).
+    #[serde(default)]
+    pub smell: Option<String>,
+}
+
+/// How the bends of the lines in a flow view are drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum LineStyle {
+    /// Right angles.
+    Sharp,
+    /// Small arcs (the default).
+    Rounded,
+}
+
+/// The largest `corner_radius` in pixels.
+pub const MAX_CORNER_RADIUS: i32 = 20;
+
+/// Layout direction of a view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+pub enum Direction {
+    /// Left to right.
+    #[serde(rename = "LR")]
+    Lr,
+    /// Right to left.
+    #[serde(rename = "RL")]
+    Rl,
+    /// Top to bottom.
+    #[serde(rename = "TB")]
+    Tb,
+    /// Bottom to top.
+    #[serde(rename = "BT")]
+    Bt,
+}
+
+impl Direction {
+    /// The two-letter code Mermaid and the files use.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Lr => "LR",
+            Self::Rl => "RL",
+            Self::Tb => "TB",
+            Self::Bt => "BT",
+        }
+    }
+}
+
+/// How a view is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum ViewStyle {
+    /// Boxes in frames with the data-bus look (C4 views).
+    C4,
+    /// A flowchart or UML activity diagram: steps, decisions, initial and final nodes, forks, notes, lanes.
+    Flow,
+    /// A UML state machine: rounded states, transitions `event [guard] / action`, frames as composite states.
+    State,
+    /// A DDD context map: elements tagged `context` are bounded contexts and relations carry a `pattern`; drawn as
+    /// C4 with the pattern in the arrow label and the glossaries beside the picture.
+    Context,
+}
+
+/// A pattern of code things a view claims to cover: every match needs an element (drift check).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Cover {
+    /// Which kind of source tag is covered.
+    pub kind: SourceKind,
+    /// A name pattern; `*` matches any run of characters.
+    #[serde(rename = "match")]
+    pub pattern: String,
+}
+
+/// One view: a query over the model.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct View {
+    /// Stable id; the file name is `<id>.yaml`.
+    pub id: String,
+    /// Display title.
+    pub title: String,
+    /// Predicates whose matches are shown.
+    #[serde(default)]
+    pub include: Vec<String>,
+    /// Predicates whose matches are removed again.
+    #[serde(default)]
+    pub exclude: Vec<String>,
+    /// Layout direction.
+    #[serde(default)]
+    pub direction: Option<Direction>,
+    /// Code things this view claims to show (checked by `check-tags`).
+    #[serde(default)]
+    pub covers: Vec<Cover>,
+    /// How the view is drawn; unset means a flowchart when a member is tagged step, decision or terminal.
+    #[serde(default)]
+    pub style: Option<ViewStyle>,
+    /// `title` in other languages, picked by `atlas render --lang`.
+    #[serde(default)]
+    pub labels: BTreeMap<String, String>,
+    /// Flow views: the headings of lanes that are free names (not elements), by lane name and language
+    /// (`lane-labels: {"bz-api": {uk: "..."}}`).
+    #[serde(default, rename = "lane-labels")]
+    pub lane_labels: BTreeMap<String, BTreeMap<String, String>>,
+    /// Flow and state views: draw a legend of the shapes used below the picture.
+    #[serde(default)]
+    pub legend: bool,
+    /// Flow and state views: `sharp` or `rounded` bends (default: the workspace's, else rounded).
+    #[serde(default)]
+    pub line_style: Option<LineStyle>,
+    /// Flow and state views: radius of a rounded bend in pixels, 0 to 20 (default: the workspace's, else 8).
+    #[serde(default)]
+    pub corner_radius: Option<i32>,
+}
+
+/// A position in a layout sidecar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Position {
+    /// Horizontal coordinate.
+    pub x: i32,
+    /// Vertical coordinate.
+    pub y: i32,
+}
+
+/// The sidecar of one view: coordinates only.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Layout {
+    /// The view this file places.
+    pub view: String,
+    /// Layout engine name.
+    #[serde(default)]
+    pub engine: Option<String>,
+    /// Element id to position; missing ids are auto-placed.
+    #[serde(default)]
+    pub nodes: BTreeMap<String, Position>,
+}
+
+/// One entry of `sources` in the manifest.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ManifestSource {
+    /// `owner/name`.
+    pub repo: String,
+    /// Path of the repo root, relative to where the checkout is.
+    pub path: String,
+    /// Folder of the model inside the repo.
+    pub model: String,
+    /// Optional role such as `deploy`.
+    #[serde(default)]
+    pub role: Option<String>,
+}
+
+/// One import of a package from another repo.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Import {
+    /// `owner/repo@range`.
+    pub package: String,
+    /// The prefix its elements are referenced with (`alias:id`).
+    #[serde(rename = "as")]
+    pub alias: String,
+}
+
+/// One exported package.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Export {
+    /// Package name.
+    pub package: String,
+    /// Version.
+    pub version: String,
+    /// Element ids in the package.
+    pub elements: Vec<String>,
+}
+
+/// `atlas.yaml`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Manifest {
+    /// Must be [`FORMAT`].
+    pub format: String,
+    /// Workspace name.
+    pub workspace: String,
+    /// Display title.
+    #[serde(default)]
+    pub title: Option<String>,
+    /// A first model drafted by `atlas init`; a human confirms it and removes the flag. Ignored by render.
+    #[serde(default)]
+    pub draft: bool,
+    /// Repos and folders the model spans.
+    #[serde(default)]
+    pub sources: Vec<ManifestSource>,
+    /// Imported packages.
+    #[serde(default)]
+    pub imports: Vec<Import>,
+    /// Exported packages.
+    #[serde(default)]
+    pub exports: Vec<Export>,
+    /// The languages the texts are meant to exist in (`[uk, en]`); `atlas validate --strict` warns where one is missing
+    /// on a drawn text. Empty: one language, nothing is checked.
+    #[serde(default)]
+    pub languages: Vec<String>,
+    /// The language of the plain `name`, `label`, `title` fields (the others are in `labels`); `en` when unset.
+    #[serde(default, rename = "default-language")]
+    pub default_language: Option<String>,
+    /// Default `line_style` of the flow views.
+    #[serde(default)]
+    pub line_style: Option<LineStyle>,
+    /// Default `corner_radius` of the flow views.
+    #[serde(default)]
+    pub corner_radius: Option<i32>,
+}
