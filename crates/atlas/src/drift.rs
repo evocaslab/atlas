@@ -201,6 +201,20 @@ pub(crate) fn cargo_deps(text: &str) -> (Option<String>, Vec<(String, usize)>) {
     (name, deps)
 }
 
+/// `root` joined with the model-given relative path `rel`, or `None` when `rel` could leave `root`: an absolute path,
+/// a drive or root prefix, or a `..` component. The model is input, so its paths are not trusted.
+fn inside(root: &Path, rel: &str) -> Option<PathBuf> {
+    let rel = Path::new(rel);
+    rel.components()
+        .all(|c| {
+            matches!(
+                c,
+                std::path::Component::Normal(_) | std::path::Component::CurDir
+            )
+        })
+        .then(|| root.join(rel))
+}
+
 fn crate_edges(ws: &Workspace, root: &Path, found: &mut BTreeMap<(usize, usize), Vec<String>>) {
     let ctxs = context::contexts(ws);
     let mut by_package: BTreeMap<String, usize> = BTreeMap::new();
@@ -218,7 +232,10 @@ fn crate_edges(ws: &Workspace, root: &Path, found: &mut BTreeMap<(usize, usize),
                 format!("crates/{}", s.reference)
             };
             let rel = format!("{dir}/Cargo.toml");
-            if let Ok(text) = fs::read_to_string(root.join(&rel)) {
+            let Some(path) = inside(root, &rel) else {
+                continue;
+            };
+            if let Ok(text) = fs::read_to_string(path) {
                 if let (Some(name), _) = cargo_deps(&text) {
                     by_package.insert(name, i);
                 }
@@ -276,7 +293,10 @@ fn file_refs(
         })
         .collect();
     for (file, &mine) in owner.iter().filter(|(f, _)| code(f)) {
-        let Ok(text) = fs::read_to_string(root.join(file)) else {
+        let Some(path) = inside(root, file) else {
+            continue;
+        };
+        let Ok(text) = fs::read_to_string(path) else {
             continue;
         };
         for (n, line) in text.lines().enumerate() {
@@ -395,4 +415,30 @@ pub fn to_json(found: &[Coupling], only: &str) -> Value {
         .map(|c| json!({"from": c.from, "to": c.to, "total": c.total, "evidence": c.evidence}))
         .collect();
     json!({"context": only, "undeclared": bad, "declared": found.iter().filter(|c| c.declared).count()})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inside_keeps_relative_paths_under_root() {
+        let root = Path::new("/repo");
+        assert_eq!(
+            inside(root, "crates/a/Cargo.toml"),
+            Some(PathBuf::from("/repo/crates/a/Cargo.toml"))
+        );
+        assert_eq!(
+            inside(root, "./src/x.rs"),
+            Some(PathBuf::from("/repo/./src/x.rs"))
+        );
+    }
+
+    #[test]
+    fn inside_rejects_paths_that_leave_root() {
+        let root = Path::new("/repo");
+        assert_eq!(inside(root, "../other/Cargo.toml"), None);
+        assert_eq!(inside(root, "crates/../../etc/passwd"), None);
+        assert_eq!(inside(root, "/etc/passwd"), None);
+    }
 }

@@ -122,6 +122,26 @@ fn summary_lists_members_and_relations_and_refuses_unknown_views() {
 }
 
 #[test]
+fn cli_agent_help_states_the_contract() {
+    let out = atlas(&["agent-help"]);
+    assert!(out.status.success());
+    let text = String::from_utf8_lossy(&out.stdout);
+    for needle in [
+        "Commands",
+        "query QUESTION ID",
+        "Exit codes",
+        "JSON contract",
+        "schema_version",
+        "--json",
+    ] {
+        assert!(
+            text.contains(needle),
+            "agent-help lacks `{needle}`:\n{text}"
+        );
+    }
+}
+
+#[test]
 fn cli_query_and_summary() {
     let lib = sample("library");
     let lib = lib.to_str().unwrap();
@@ -129,6 +149,7 @@ fn cli_query_and_summary() {
     assert!(out.status.success());
     let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(json["id"], "lib.catalog");
+    assert_eq!(json["schema_version"], 1);
     assert!(
         json["found"]
             .as_array()
@@ -306,6 +327,7 @@ fn cli_diff_prints_json_and_renders_only_changed_views() {
     let json: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
     assert_eq!(json["elements"]["added"][0], "s.cache");
     assert_eq!(json["changed_views"][0], "v");
+    assert_eq!(json["schema_version"], 1);
     let same = atlas(&["diff", "new", "new", dir]);
     assert!(String::from_utf8_lossy(&same.stdout).contains("no change"));
     let bad = atlas(&["diff", "old", "nope", dir]);
@@ -450,6 +472,7 @@ fn cli_where_and_the_owned_share_of_check() {
     assert!(out.status.success());
     let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(json["owner"]["id"], "web");
+    assert_eq!(json["schema_version"], 1);
     let none = atlas(&["query", "where", "nowhere/a.rs", dir]);
     assert!(none.status.success());
     assert!(String::from_utf8_lossy(&none.stdout).contains("unowned"));

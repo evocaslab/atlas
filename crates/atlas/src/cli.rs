@@ -1,7 +1,9 @@
 //! The command-line interface behind the `evocaslab-atlas` binary: `validate`, `check-tags`, `check`, `init`,
-//! `export mermaid|likec4|diagram`, `render`, `query`, `walk`, `diff`. [`main`] parses the arguments and runs one.
+//! `export mermaid|likec4|diagram`, `render`, `query`, `walk`, `diff`, `agent-help`. [`main`] parses the arguments
+//! and runs one.
 //!
 //! Exit codes: 0 clean, 1 findings (errors; warnings too with `--strict`) or an unreadable workspace, 2 bad arguments.
+//! Every `--json` object carries `schema_version` ([`JSON_SCHEMA_VERSION`]).
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -23,6 +25,48 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 
 /// `atlas check` fails when fewer percent of the tracked files than this are owned by a context.
 const MIN_OWNED_PERCENT: usize = 92;
+
+/// The version of the `--json` output shape; every `--json` object carries it as `schema_version`. A removed or
+/// renamed key raises it; an added key does not.
+pub const JSON_SCHEMA_VERSION: u32 = 1;
+
+/// The text `evocaslab-atlas agent-help` prints: the commands, flags, exit codes and JSON contract for an agent.
+const AGENT_HELP: &str = "\
+evocaslab-atlas: the architecture model as files (atlas.yaml plus element, relation, view and layout files).
+
+Commands (the workspace argument defaults to docs/atlas):
+  validate [WS] [--strict]                 parse and check the model; one summary line on stdout, findings on stderr
+  check-tags [WS] [--repo-root R] [--services F] [--strict]
+                                           resolve source tags against the repo; report code no element covers
+  check [WS] [--repo-root R] [--services F] [--strict]
+                                           validate + check-tags + the cross-context drift check
+  query QUESTION ID [WS] [--json] [--repo-root R] [--strict]
+                                           QUESTION: depends-on, used-by, impact, drift (ID: context or all), where (ID: path)
+  summary VIEW [WS]                        a short text of one view, to read before changing code
+  diff REV_A REV_B [WS] [--json] [--render DIR]
+                                           what changed in the model between two git revisions
+  context-map [WS] [--page F [--write]]    DDD context map tables; check or rewrite a page's generated tables
+  failures [WS] [--page F [--write]]       the workflow failure table
+  walk VIEW [WS] [--answers D=G,G]         follow a flow view with given answers
+  export mermaid|likec4|diagram ...        write the model as text
+  render ...                               draw one view (SVG or the interactive page)
+  init [REPO] [-o DIR] [--name N] [--force]
+                                           draft a first model from a repo
+  schema KIND [-o FILE]                    the JSON Schema of one file kind
+  agent-help                               this text
+Run `evocaslab-atlas <command> --help` for every flag.
+
+Exit codes:
+  0  clean
+  1  findings (errors; warnings too with --strict), an undeclared coupling with `query drift --strict`,
+     or an unreadable workspace
+  2  bad arguments
+
+JSON contract (`query ... --json`, `diff ... --json`):
+  stdout holds one JSON object and a newline; messages and findings go to stderr.
+  Every object has \"schema_version\" (an integer, now 1). An added key keeps the version; a removed or renamed key
+  raises it. Read the keys you need and ignore the rest.
+";
 
 /// Architecture model as files: validate it, check it against the code, export it.
 #[derive(Debug, Parser)]
@@ -63,6 +107,8 @@ enum Command {
     Walk(WalkArgs),
     /// Print the JSON Schema of one file kind (for editors; `validate` stays the authority).
     Schema(SchemaArgs),
+    /// Plain text for an agent: the commands, flags, exit codes and the `--json` contract (`schema_version`).
+    AgentHelp,
 }
 
 #[derive(Debug, Args)]
@@ -362,6 +408,11 @@ fn run(command: Command, out: &mut dyn Write, err: &mut dyn Write) -> Result<Exi
         }
         Command::Export { format } => run_export(format, out, err),
         Command::Render(args) => run_render(&args, out, err),
+        Command::AgentHelp => {
+            out.write_all(AGENT_HELP.as_bytes())
+                .map_err(|e| e.to_string())?;
+            Ok(ExitCode::SUCCESS)
+        }
     }
 }
 
@@ -694,7 +745,7 @@ fn run_drift(args: &QueryArgs, ws: &Workspace, out: &mut dyn Write) -> Result<Ex
         .unwrap_or_else(|| find_repo_root(&args.workspace));
     let found = drift::scan(ws, &root);
     let text = if args.json {
-        format!("{}\n", drift::to_json(&found, &args.id))
+        json_line(drift::to_json(&found, &args.id))
     } else {
         drift::to_text(&found, &args.id)
     };
@@ -717,7 +768,7 @@ fn run_query(args: &QueryArgs, out: &mut dyn Write) -> Result<ExitCode, String> 
         QuestionArg::Where => {
             let located = agent::locate(&ws, &args.id);
             let text = if args.json {
-                format!("{}\n", located.to_json())
+                json_line(located.to_json())
             } else {
                 located.to_text()
             };
@@ -727,7 +778,7 @@ fn run_query(args: &QueryArgs, out: &mut dyn Write) -> Result<ExitCode, String> 
     };
     let answer = agent::query(&ws, question, &args.id)?;
     let text = if args.json {
-        format!("{}\n", answer.to_json())
+        json_line(answer.to_json())
     } else {
         answer.to_text()
     };
@@ -740,7 +791,7 @@ fn run_diff(args: &DiffArgs, out: &mut dyn Write, err: &mut dyn Write) -> Result
     let new = diff::load_rev(&args.workspace, &args.rev_b)?;
     let result = diff::diff(&old, &new);
     let text = if args.json {
-        format!("{}\n", result.to_json(&args.rev_a, &args.rev_b))
+        json_line(result.to_json(&args.rev_a, &args.rev_b))
     } else {
         result.to_text(&args.rev_a, &args.rev_b)
     };
@@ -751,6 +802,17 @@ fn run_diff(args: &DiffArgs, out: &mut dyn Write, err: &mut dyn Write) -> Result
         }
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// One `--json` output line: the object with [`JSON_SCHEMA_VERSION`] added as `schema_version`.
+fn json_line(mut value: serde_json::Value) -> String {
+    if let Some(map) = value.as_object_mut() {
+        map.insert(
+            "schema_version".to_owned(),
+            serde_json::Value::from(JSON_SCHEMA_VERSION),
+        );
+    }
+    format!("{value}\n")
 }
 
 fn load_ws(dir: &Path) -> Result<(Workspace, Vec<Finding>), String> {

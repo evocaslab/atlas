@@ -15,6 +15,7 @@ pub fn print(chrome: &str, html: &str, out: &Path) -> Result<(), RenderError> {
     std::fs::write(&tmp, html).map_err(|e| RenderError::Io(tmp.display().to_string(), e))?;
     let abs =
         std::fs::canonicalize(&tmp).map_err(|e| RenderError::Io(tmp.display().to_string(), e))?;
+    // bulwark:ignore rust-command-dynamic chrome is the user's own --chrome flag, run as the user, no shell
     let status = Command::new(chrome)
         .args(["--headless", "--no-sandbox", "--no-pdf-header-footer"])
         .arg(format!("--print-to-pdf={}", out.display()))

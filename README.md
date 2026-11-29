@@ -27,7 +27,7 @@ chosen (`branding/`). The history before 2026-11-25 is kept in a private archive
 | Rebuild the page's layout engine after a change in `crates/diagram-wasm` | `just wasm-build` | `wasm-opt` (binaryen) |
 
 + [Words: model vs renderer](docs/boundaries.md): what each shared word means in each context.
-+ [Format](docs/format.md): the `atlas/0` model and the CLI (`validate`, `check-tags`, `check`, `init`, `query`, `summary`, `diff`, `render`, `export mermaid|likec4|diagram`).
++ [Format](docs/format.md): the `atlas/0` model and the CLI (`validate`, `check-tags`, `check`, `init`, `query`, `summary`, `diff`, `render`, `export mermaid|likec4|diagram`, `agent-help`).
 + [Architecture](docs/architecture.md) and [user stories](docs/user-stories.md): the parts and who uses them.
 + [Branding](branding/README.md): node-map mark, animated mark, colours, type; [brand book](docs/brand.md) and [brand.yaml](branding/brand.yaml).
 + [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md). CI runs the gate on every pull request:
@@ -39,6 +39,9 @@ The repo ships one agent skill, [skills/atlas/SKILL.md](skills/atlas/SKILL.md): 
 change and updates it with the change. It runs no scripts and fetches nothing. Copy the `skills/atlas` folder into your
 agent's skills directory (for Claude Code, `.claude/skills/`) to use it. This repo's own rules for agents are in
 [AGENTS.md](AGENTS.md).
+
+`evocaslab-atlas agent-help` prints the commands, flags, exit codes and the JSON contract as plain text. Every `--json`
+output (`query`, `diff`) is one object with a `schema_version` key (now `1`; a removed or renamed key raises it).
 
 ## Needs
 
