@@ -85,23 +85,53 @@ fn golden_diff_svg() {
     check("golden-diff.svg", &svg::render(&placed));
 }
 
-/// The page carries the wasm module as base64 (a megabyte); the golden keeps a marker instead, so it stays readable
-/// and does not change when only the module is rebuilt (its own size budget is in `page.rs`).
-#[test]
-fn golden_html_page() {
+/// The page of `model` (a `*.diagram.yaml` path), rendered by the CLI. It carries the wasm module as base64 (a
+/// megabyte); the golden keeps a marker instead, so it stays readable and does not change when only the module is
+/// rebuilt (its own size budget is in `page.rs`).
+fn html_page(model: &Path) -> String {
     let dir = tempfile::tempdir().unwrap();
     let out = dir.path().join("page.html");
     let status = Command::new(env!("CARGO_BIN_EXE_evocaslab-atlas-diagram"))
         .arg("render")
-        .arg(golden("model.diagram.yaml"))
+        .arg(model)
         .args(["--format", "html", "-o"])
         .arg(&out)
         .status()
         .unwrap();
     assert!(status.success());
-    let mut page = std::fs::read_to_string(&out).unwrap();
+    let page = std::fs::read_to_string(&out).unwrap();
     let b64 = evocaslab_atlas_diagram::html::base64(WASM);
     assert!(page.contains(&b64), "the page embeds the committed wasm");
-    page = page.replace(&b64, "<WASM-BASE64>");
+    page.replace(&b64, "<WASM-BASE64>")
+}
+
+/// A model without `lang:` gets the English page: `lang="en"`, English captions and headings in the picture.
+#[test]
+fn golden_html_page() {
+    let page = html_page(&golden("model.diagram.yaml"));
+    assert!(
+        page.starts_with("<!doctype html><html lang=\"en\">"),
+        "no `lang` is English"
+    );
     check("golden-page.html", &page);
+}
+
+/// The same model with `lang: uk` keeps the Ukrainian page (the default before English became it).
+#[test]
+fn golden_html_page_uk() {
+    let dir = tempfile::tempdir().unwrap();
+    let model = dir.path().join("model.diagram.yaml");
+    std::fs::write(&model, format!("lang: uk\n{BASE}")).unwrap();
+    let examples = dir.path().join("examples");
+    std::fs::create_dir_all(&examples).unwrap();
+    for f in std::fs::read_dir(golden("examples")).unwrap() {
+        let f = f.unwrap().path();
+        std::fs::copy(&f, examples.join(f.file_name().unwrap())).unwrap();
+    }
+    let page = html_page(&model);
+    assert!(
+        page.starts_with("<!doctype html><html lang=\"uk\">"),
+        "`lang: uk` is Ukrainian"
+    );
+    check("golden-page-uk.html", &page);
 }

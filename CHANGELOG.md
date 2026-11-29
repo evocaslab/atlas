@@ -13,6 +13,12 @@ All notable changes to this project are documented here. The format follows
 - `schema_version` (now `1`) in every `--json` output.
 - CI, the gate (`just q-check`), synthetic sample models and golden files.
 
+### Changed
+
+- A diagram model without `lang:` is now English: the legend, column headings and captions, and the page's first UI
+  language (a viewer's own choice, kept in the browser, still wins). `lang: uk` keeps the Ukrainian page; the edit
+  panel now writes `lang: uk` and clears the line for English.
+
 ### Security
 
 - `query drift` reads only paths inside the repo root: a model path that is absolute or holds `..` is skipped.
