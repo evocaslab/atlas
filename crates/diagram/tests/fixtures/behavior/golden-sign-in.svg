@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 807 790" width="807" height="790" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" role="img" aria-labelledby="svg-title svg-desc">
+<title id="svg-title">Sign-in with a second factor</title>
+<desc id="svg-desc">Sequence of 4 participants. user to web: POST /login (name, password). web to auth: check password. auth to auth: verify the hash, count the attempt. auth to web: first factor ok. Note over web and auth: policy required: second factor is demanded. web to user: ask for the code or key. user to web: TOTP code or FIDO2 assertion. web to auth: verify second factor. auth to web: session. web to mail: alert mail: new sign-in. web to user: signed in.</desc>
+<defs>
+<marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#444444"/></marker>
+<marker id="head-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#444444" stroke-width="1.5"/></marker>
+</defs>
+<rect width="807" height="790" fill="#FFFFFF"/>
+<text x="24" y="32" font-size="16" font-weight="bold" fill="#1B1F24">Sign-in with a second factor</text>
+<g class="sequence" transform="translate(24 64)">
+<line x1="48" y1="34" x2="48" y2="668" stroke="#9AA3AD" stroke-width="1" stroke-dasharray="5 4"/>
+<g id="p-user-0"><rect x="0" y="0" width="96" height="34" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/>
+<text x="48" y="22" text-anchor="middle" font-size="13" fill="#1B1F24">User</text>
+</g>
+<g id="p-user-668"><rect x="0" y="668" width="96" height="34" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/>
+<text x="48" y="690" text-anchor="middle" font-size="13" fill="#1B1F24">User</text>
+</g>
+<line x1="289" y1="34" x2="289" y2="668" stroke="#9AA3AD" stroke-width="1" stroke-dasharray="5 4"/>
+<g id="p-web-0"><rect x="241" y="0" width="96" height="34" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/>
+<text x="289" y="22" text-anchor="middle" font-size="13" fill="#1B1F24">Web app</text>
+</g>
+<g id="p-web-668"><rect x="241" y="668" width="96" height="34" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/>
+<text x="289" y="690" text-anchor="middle" font-size="13" fill="#1B1F24">Web app</text>
+</g>
+<line x1="514" y1="34" x2="514" y2="668" stroke="#9AA3AD" stroke-width="1" stroke-dasharray="5 4"/>
+<g id="p-auth-0"><rect x="460" y="0" width="109" height="34" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/>
+<text x="514" y="22" text-anchor="middle" font-size="13" fill="#1B1F24">auth-service</text>
+</g>
+<g id="p-auth-668"><rect x="460" y="668" width="109" height="34" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/>
+<text x="514" y="690" text-anchor="middle" font-size="13" fill="#1B1F24">auth-service</text>
+</g>
+<line x1="711" y1="34" x2="711" y2="668" stroke="#9AA3AD" stroke-width="1" stroke-dasharray="5 4"/>
+<g id="p-mail-0"><rect x="663" y="0" width="96" height="34" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/>
+<text x="711" y="22" text-anchor="middle" font-size="13" fill="#1B1F24">Notifier</text>
+</g>
+<g id="p-mail-668"><rect x="663" y="668" width="96" height="34" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/>
+<text x="711" y="690" text-anchor="middle" font-size="13" fill="#1B1F24">Notifier</text>
+</g>
+<path d="M48,84 L289,84" fill="none" stroke="#444444" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="168" y="75" text-anchor="middle" font-size="13" fill="#1B1F24">POST /login (name, password)</text>
+<path d="M289,134 L514,134" fill="none" stroke="#444444" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="401" y="125" text-anchor="middle" font-size="13" fill="#1B1F24">check password</text>
+<path d="M514,202 L546,202 L546,220 L514,220" fill="none" stroke="#444444" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="612" y="207" text-anchor="middle" font-size="13" fill="#1B1F24">verify the hash,</text>
+<text x="612" y="225" text-anchor="middle" font-size="13" fill="#1B1F24">count the attempt</text>
+<path d="M514,270 L289,270" fill="none" stroke="#444444" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#head-open)"/>
+<text x="401" y="261" text-anchor="middle" font-size="13" fill="#1B1F24">first factor ok</text>
+<rect x="269" y="294" width="265" height="50" rx="3" fill="#FFF6D0" stroke="#A58A00" stroke-width="1.2"/>
+<text x="401" y="315" text-anchor="middle" font-size="13" fill="#1B1F24">policy required: second factor</text>
+<text x="401" y="333" text-anchor="middle" font-size="13" fill="#1B1F24">is demanded</text>
+<path d="M289,394 L48,394" fill="none" stroke="#444444" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#head-open)"/>
+<text x="168" y="385" text-anchor="middle" font-size="13" fill="#1B1F24">ask for the code or key</text>
+<path d="M48,444 L289,444" fill="none" stroke="#444444" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="168" y="435" text-anchor="middle" font-size="13" fill="#1B1F24">TOTP code or FIDO2 assertion</text>
+<path d="M289,494 L514,494" fill="none" stroke="#444444" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="401" y="485" text-anchor="middle" font-size="13" fill="#1B1F24">verify second factor</text>
+<path d="M514,544 L289,544" fill="none" stroke="#444444" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#head-open)"/>
+<text x="401" y="535" text-anchor="middle" font-size="13" fill="#1B1F24">session</text>
+<path d="M289,594 L711,594" fill="none" stroke="#444444" stroke-width="1.5" marker-end="url(#head-open)"/>
+<text x="500" y="585" text-anchor="middle" font-size="13" fill="#1B1F24">alert mail: new sign-in</text>
+<path d="M289,644 L48,644" fill="none" stroke="#444444" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#head-open)"/>
+<text x="168" y="635" text-anchor="middle" font-size="13" fill="#1B1F24">signed in</text>
+</g>
+</svg>

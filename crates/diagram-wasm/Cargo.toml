@@ -1,0 +1,35 @@
+[package]
+name = "evocaslab-atlas-diagram-wasm"
+description = "WebAssembly build of the atlas diagram bridge: the page re-lays the picture out in the browser (bare C ABI, no wasm-bindgen)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+evocaslab-atlas-diagram.workspace = true
+
+# The one place in the workspace that needs `unsafe`: a raw-memory ABI between the page and the module.
+# Everything else stays the workspace's strict set.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"
+expect_used = "warn"
+unwrap_used = "warn"
+panic = "warn"
+print_stdout = "warn"
+print_stderr = "warn"

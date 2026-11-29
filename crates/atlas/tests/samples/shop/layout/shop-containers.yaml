@@ -1,0 +1,5 @@
+view: shop-containers
+engine: elk
+nodes:
+  shop.web: {x: 40, y: 120}
+  shop.db: {x: 520, y: 260}

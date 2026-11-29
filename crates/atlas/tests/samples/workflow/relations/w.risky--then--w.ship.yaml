@@ -1,0 +1,4 @@
+id: w.risky--then--w.ship
+from: w.risky
+to: w.ship
+guard: "no"

@@ -1,0 +1,4 @@
+id: r.wait--then--r.check
+from: r.wait
+to: r.check
+guard: "no"

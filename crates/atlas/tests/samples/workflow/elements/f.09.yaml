@@ -1,0 +1,6 @@
+id: f.09
+kind: component
+name: "The worker ends waiting on the user with a green gate and no landing"
+tags: [failure]
+at: "any"
+description: "Nudge the session with the end state; if the repo holds the change for review, file a manual action instead"

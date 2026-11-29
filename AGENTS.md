@@ -3,7 +3,20 @@
 Seed repo for the architecture-model tool (name `atlas` for now, R-2611251529-8a7d). Read [README.md](README.md) and [docs/extraction.md](docs/extraction.md).
 
 - General practices live in HQ (`~/dev/hq/practices/`, index `README.md`); this repo's rules win where they differ.
-- Until the code moves here, change the crates in HQ, not in this repo.
+- The code lives here: `crates/atlas` (`evocaslab-atlas`, CLI + library), `crates/diagram` (`evocaslab-atlas-diagram`:
+  model, layout, render), `crates/diagram-wasm` (the layout engine the HTML page embeds). Rust rules: no `unwrap` or
+  `expect` outside tests, `#[expect]` with a reason instead of `#[allow]`, every public item documented.
+- Gate: `just q-check` (prek: fmt, clippy `-D warnings`, test, doc, wasm fingerprint, needs). A change to the wasm
+  crate's sources needs `just wasm-build` and the new `crates/diagram/assets/diagram.wasm` in the same commit.
+- Test fixtures are synthetic (a made-up library, bookshop and shop); never copy a real project's model, schema or
+  names into `tests/`.
+- Recipes: `<prefix>-<action>` with a group and one comment line ([HQ just-task-runner](https://github.com/evocaslab/hq/blob/main/practices/just-task-runner.md)).
+
+  | Prefix | Group | Area |
+  | --- | --- | --- |
+  | `q-` | `quality` | gate and its parts: fmt, clippy, test, doc, deny, bulwark |
+  | `wasm-` | `wasm` | build and check the committed layout engine |
+  | `atlas-` | `atlas` | run the CLI on a workspace |
 - Backlog: `docs/backlog/B-YYMMDD-slug.md`, one file per item, as in HQ's `docs/backlog/README.md`.
 - Needs: `needs.yaml` states what the repo needs per context; add a new need in the commit that introduces it, then run `scripts/needs.py lint` and `render` (the README table is generated; never copy a pinned version into it; [HQ needs-by-context](https://github.com/evocaslab/hq/blob/main/practices/needs-by-context.md)).
 - Push every commit right away; keep `main` equal to `origin/main`.

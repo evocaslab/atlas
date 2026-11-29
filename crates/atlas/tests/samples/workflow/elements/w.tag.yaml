@@ -1,0 +1,6 @@
+id: w.tag
+kind: component
+name: "Bump version, changelog, tag"
+parent: w
+tags: [step]
+lane: Supervisor

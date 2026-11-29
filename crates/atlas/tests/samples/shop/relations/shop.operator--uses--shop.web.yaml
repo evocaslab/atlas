@@ -1,0 +1,5 @@
+id: shop.operator--uses--shop.web
+from: shop.operator
+to: shop.web
+label: "opens the app"
+tech: "HTTPS, VPN"

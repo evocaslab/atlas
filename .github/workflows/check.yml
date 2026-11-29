@@ -1,4 +1,5 @@
 # The gate on every push, pull request and merge-queue group: the prek hooks on all files (the same as `just q-check`).
+# The runner's rustup installs the toolchain pinned in rust-toolchain.toml on the first cargo call.
 # Runs on a GitHub-hosted runner only. The job name `gate` is the required status check of the ruleset on `main`.
 # Actions are pinned by full commit SHA (Dependabot updates the pin and the version comment together).
 name: check
@@ -19,7 +20,7 @@ concurrency:
 jobs:
   gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:

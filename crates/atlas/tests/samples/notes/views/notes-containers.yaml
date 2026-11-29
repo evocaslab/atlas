@@ -1,0 +1,3 @@
+id: notes-containers
+title: "Notes containers"
+include: ["parent = notes", "neighbours(parent = notes)"]

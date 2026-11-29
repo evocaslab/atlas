@@ -1,0 +1,11 @@
+What the Stock Engine does with each input (made-up example)
+
+1. A file from a branch or a book club chat arrives.
+2. The name filter checks it. A name that does not match the branch or group rule is ignored, with no record.
+3. A matching file is imported and parsed.
+4. Marks are added (title_unknown, price_missing, date_mismatch).
+5. The facts go to the database.
+6. Jobs read the database: the nightly reorder list, the missing-report check and the weekly bestseller list.
+7. Lists go to the chats and the shared drive.
+
+Dates: a daily report is written the morning after, so report date = sale date + 1.

@@ -1,0 +1,6 @@
+id: r.ok
+kind: component
+name: "All four hold?"
+parent: r
+tags: [decision]
+lane: Supervisor

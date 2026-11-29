@@ -1,0 +1,9 @@
+Open questions (made-up example)
+
+1  Expansions: ITS; the name of the operations group; who writes the Desk report.
+2  Weekly digest: who makes it, is it the same file as the branch sales DOCX?
+3  Park branch: no stored report. Nothing sent, or another name?
+4  Rejected files: is a silent ignore acceptable?
+5  Arrival time and sender: should the engine store them?
+6  Consumers: is the shift report built by hand, from which outputs?
+7  Scope: which uncovered input should the engine take over first?

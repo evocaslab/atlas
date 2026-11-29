@@ -1,0 +1,27 @@
+kind: flowchart
+title: "Which shelf a returned book goes to"
+nodes:
+  - {id: desk, label: "returned at", shape: decision}
+  - {id: held, label: "reserved = hold_date <= today"}
+  - {id: branchhold, label: "any active hold at this branch?", shape: decision}
+  - {id: oldest, label: "oldest hold first, then by queue number"}
+  - {id: anyhold, label: "any hold?", shape: decision}
+  - {id: nothing, label: "nothing", shape: terminal}
+  - {id: waiting, label: "any reader waiting?", shape: decision}
+  - {id: newshelf, label: "new arrivals", shape: terminal}
+  - {id: draw, label: "draw u"}
+  - {id: display, label: "random display shelf, else random open shelf"}
+  - {id: genre, label: "random open genre shelf, else any genre shelf"}
+edges:
+  - {from: desk, to: held, label: "Desk"}
+  - {from: held, to: branchhold}
+  - {from: branchhold, to: oldest, label: "yes"}
+  - {from: branchhold, to: anyhold, label: "no"}
+  - {from: anyhold, to: oldest, label: "yes"}
+  - {from: anyhold, to: nothing, label: "no"}
+  - {from: desk, to: waiting, label: "Slot"}
+  - {from: waiting, to: newshelf, label: "no"}
+  - {from: waiting, to: draw, label: "yes"}
+  - {from: draw, to: newshelf, label: "u < prob_new_shelf"}
+  - {from: draw, to: display, label: "next prob_display"}
+  - {from: draw, to: genre, label: "otherwise"}

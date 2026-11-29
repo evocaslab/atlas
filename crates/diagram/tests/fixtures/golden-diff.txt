@@ -1,0 +1,7 @@
++ node fresh "New report"
+- node groups "Book club chat groups"
+~ node tracker: label "Ticket tracker (Excel)" -> "Ticket tracker 2 (Excel)"
+- edge bulk>engine
+- edge digest>plan
++ edge fresh>engine
+~ edge tracker>plan: label "summary" -> "rollup"

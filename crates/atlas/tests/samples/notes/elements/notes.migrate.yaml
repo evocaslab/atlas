@@ -1,0 +1,7 @@
+id: notes.migrate
+kind: container
+name: "migrate"
+parent: notes
+tech: "Rust, one-shot"
+sources:
+  - {kind: compose-service, ref: "migrate"}

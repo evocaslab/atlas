@@ -1,0 +1,4 @@
+id: w.find--then--w.ship
+from: w.find
+to: w.ship
+guard: "no"

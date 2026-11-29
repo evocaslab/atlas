@@ -1,0 +1,14 @@
+kind: flowchart
+lang: uk
+title:
+  uk: "Вхід користувача"
+  en: "User sign-in"
+nodes:
+  - {id: start, label: {uk: "Початок", en: "Start"}, shape: terminal}
+  - {id: ok, label: {uk: "Пароль вірний?", en: "Password correct?"}, shape: decision}
+  - {id: in, label: {uk: "Впустити"}}
+  - {id: out, label: "Deny"}
+edges:
+  - {from: start, to: ok}
+  - {from: ok, to: in, label: {uk: "так", en: "yes"}}
+  - {from: ok, to: out, label: {uk: "ні", en: "no"}}

@@ -1,0 +1,6 @@
+id: r.end
+kind: component
+name: "Retired"
+parent: r
+tags: [final]
+lane: Supervisor

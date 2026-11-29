@@ -1,0 +1,5 @@
+id: lib.web--reads--lib.loans
+from: lib.web
+to: lib.loans
+label: "shows loans and returns"
+tech: "SQL"

@@ -1,0 +1,6 @@
+id: o.own
+kind: component
+name: "Own priority and tie-break score"
+parent: o
+tags: [step]
+lane: Scorer

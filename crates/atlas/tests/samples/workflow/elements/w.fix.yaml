@@ -1,0 +1,6 @@
+id: w.fix
+kind: component
+name: "Fix the first failing step"
+parent: w
+tags: [step]
+lane: Worker

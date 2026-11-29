@@ -1,0 +1,6 @@
+id: o.items
+kind: component
+name: "Open items of all repos"
+parent: o
+tags: [initial]
+lane: Scorer

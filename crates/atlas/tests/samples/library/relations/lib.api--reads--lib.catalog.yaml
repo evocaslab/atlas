@@ -1,0 +1,5 @@
+id: lib.api--reads--lib.catalog
+from: lib.api
+to: lib.catalog
+label: "serves book records"
+tech: "files"

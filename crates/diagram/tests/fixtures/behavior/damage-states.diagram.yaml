@@ -1,0 +1,17 @@
+kind: state
+title: "What damage does (mark_damaged)"
+description: "A copy is Available until damage. With repairable 1 it is Repair (off the shelf) for repair_days and comes back at its next check; with repairable 0 it is Withdrawn."
+direction: LR
+nodes:
+  - {id: init, shape: start}
+  - {id: available, label: "Available"}
+  - {id: repair, label: "Repair"}
+  - {id: withdrawn, label: "Withdrawn"}
+  - {id: fin, shape: end}
+edges:
+  - {from: init, to: available}
+  - {from: available, to: repair, label: "damage, repairable = 1"}
+  - {from: repair, to: available, label: "next check (fixed)"}
+  - {from: available, to: withdrawn, label: "damage, repairable = 0"}
+  - {from: repair, to: withdrawn, label: "damage, repairable = 0"}
+  - {from: withdrawn, to: fin}

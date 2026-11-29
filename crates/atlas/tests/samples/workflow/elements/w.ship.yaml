@@ -1,0 +1,6 @@
+id: w.ship
+kind: component
+name: "Land: merge main, gate, land, finish, pull"
+parent: w
+tags: [step]
+lane: Supervisor

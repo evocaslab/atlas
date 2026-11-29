@@ -1,0 +1,8 @@
+format: atlas/0
+workspace: shop
+title: "Shop"
+sources:
+  - {repo: example/shop, path: ., model: docs/atlas/}
+  - {repo: example/infra, path: ., model: atlas/, role: deploy}   # cross-repo: the deploy repo adds its own relations
+imports:
+  - {package: example/ui@^1, as: ui}   # the shared UI kit's exported elements (not copied)

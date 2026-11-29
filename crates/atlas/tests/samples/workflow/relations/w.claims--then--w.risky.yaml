@@ -1,0 +1,4 @@
+id: w.claims--then--w.risky
+from: w.claims
+to: w.risky
+guard: "yes"

@@ -1,0 +1,6 @@
+id: workflow
+title: "Agent workflow: stages, decisions and loops"
+include: ["parent = w"]
+style: flow
+direction: TB
+legend: true
