@@ -69,11 +69,11 @@ $("lk").onclick = async () => {
     try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
     t.remove();
   }
-  $("live").textContent = ok ? "Посилання скопійовано" : "Не вдалося скопіювати посилання";
+  $("live").textContent = ok ? "Link copied" : "Could not copy the link";
 };
 
 /* orientation: columns, bands or layers, in turn (needs the wasm relayout) */
-const ORIS = { columns: ["Колонки", "Розкладка: колонки"], bands: ["Смуги", "Розкладка: смуги"], layers: ["Шари", "Розкладка: шари"] };
+const ORIS = { columns: ["Columns", "Layout: columns"], bands: ["Bands", "Layout: bands"], layers: ["Layers", "Layout: layers"] };
 function setOb() {
   $("ob").textContent = (ORIS[ORI] || ORIS.columns)[0];
   $("ob").setAttribute("aria-pressed", ORI !== "columns");
@@ -95,7 +95,7 @@ function setWarn(list) {
   const b = $("wb");
   b.hidden = !WARNS.length;
   b.textContent = "⚠ " + WARNS.length;
-  b.title = "Попередження розкладки: " + WARNS.length;
+  b.title = "Layout warnings: " + WARNS.length;
   if (P.dataset.k === "_warn") { if (WARNS.length) showWarn(); else closePanel(); }
 }
 function showWarn() {
@@ -103,8 +103,8 @@ function showWarn() {
   P.textContent = "";
   P.dataset.k = "_warn";
   const x = el("button", "✕", "pclose");
-  x.type = "button"; x.title = "Закрити (Esc)"; x.setAttribute("aria-label", "Закрити"); x.onclick = closePanel;
-  P.append(x, el("b", "⚠ Попередження розкладки (" + WARNS.length + ")", "ptitle"));
+  x.type = "button"; x.title = "Close (Esc)"; x.setAttribute("aria-label", "Close"); x.onclick = closePanel;
+  P.append(x, el("b", "⚠ Layout warnings (" + WARNS.length + ")", "ptitle tr"));
   const ul = el("ul");
   WARNS.forEach(w => ul.append(el("li", w)));
   P.append(ul);
@@ -157,8 +157,8 @@ function buildTable() {
     t.dataset.to.split(" ").forEach(to => { if (I[to] && to !== t.dataset.source) lines.push([name(t.dataset.source), name(to), lab]); });
   });
   box.append(
-    table("Рамки діаграми", ["Назва", "Вид", "Джерела"], nodes),
-    table("Лінії діаграми", ["Звідки", "Куди", "Підпис лінії"], lines)
+    table("Diagram boxes", ["Name", "Kind", "Sources"], nodes),
+    table("Diagram lines", ["From", "To", "Line label"], lines)
   );
 }
 $("tv").onclick = () => {
@@ -167,7 +167,7 @@ $("tv").onclick = () => {
   $("d").hidden = TV;
   $("tbl").hidden = !TV;
   if (TV) buildTable();
-  $("live").textContent = TV ? "Показано таблицями" : "Показано діаграму";
+  $("live").textContent = TV ? "Shown as tables" : "Shown as a diagram";
   hsync();
 };
 
@@ -181,7 +181,7 @@ function hqFinish() {
   if (wasmState) {
     const ids = GINFO.map(x => x.id), f = (g("f") || "").split(",").filter(x => ids.includes(x));
     ORI = g("o") === "b" ? "bands" : g("o") === "l" ? "layers" : g("o") === "c" ? "columns" : ORI0;
-    if (f.length || ORI !== ORI0) { FOLD = f; relayout(); $("fo").textContent = FOLD.length ? "Розгорнути все" : "Згорнути все"; }
+    if (f.length || ORI !== ORI0) { FOLD = f; relayout(); $("fo").textContent = FOLD.length ? "Expand all" : "Collapse all"; }
     setOb();
   } else {
     const ids = GR.map(x => x.dataset.id);

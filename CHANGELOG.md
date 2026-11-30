@@ -20,6 +20,8 @@ All notable changes to this project are documented here. The format follows
 - A diagram model without `lang:` is now English: the legend, column headings and captions, and the page's first UI
   language (a viewer's own choice, kept in the browser, still wins). `lang: uk` keeps the Ukrainian page; the edit
   panel now writes `lang: uk` and clears the line for English.
+- The page's toolbar, panels and dialogs are written in English in the HTML; the in-browser dictionary now turns
+  English into Ukrainian and runs only when the page language is Ukrainian.
 
 ### Security
 
