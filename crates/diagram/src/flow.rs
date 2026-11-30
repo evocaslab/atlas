@@ -632,10 +632,6 @@ fn pav(desired: &[i32], gaps: &[i32]) -> Vec<i32> {
 /// aligned links, so the pass ends. Frozen slots (notes and the boxes they explain) stay put; bars do not count as
 /// neighbours. A box never moves into the way of a branch that leaves a diamond (`diamond` marks them) by its side
 /// corner. `bands` holds each lane's (lane, x0, x1) when lanes are drawn.
-#[expect(
-    clippy::too_many_lines,
-    reason = "two passes over one fixed-point loop; split in B-261130-flow-draw-long-functions"
-)]
 fn align_links(
     items: &mut [Item],
     order: &[Vec<usize>],
@@ -643,41 +639,82 @@ fn align_links(
     fixed: &Fixed<'_>,
     bands: &[(usize, i32, i32)],
 ) {
-    let links: Vec<(usize, usize)> = links
-        .iter()
-        .copied()
-        .filter(|&(a, b)| !fixed.bar[a] && !fixed.bar[b])
-        .collect();
-    let mut parents: Vec<Vec<usize>> = vec![Vec::new(); items.len()];
-    let mut children: Vec<Vec<usize>> = vec![Vec::new(); items.len()];
-    for &(a, b) in &links {
-        children[a].push(b);
-        parents[b].push(a);
+    let a = Aligner::new(items.len(), order, links, fixed, bands);
+    for run in a.runs() {
+        a.align_run(items, &run);
     }
-    let near = |i: usize| parents[i].iter().chain(&children[i]).copied();
-    let aligned = |items: &[Item], i: usize, x: i32| near(i).filter(|&o| items[o].x == x).count();
-    let slot: Vec<(usize, usize)> = {
-        let mut s = vec![(0, 0); items.len()];
+    a.align_singles(items);
+}
+
+/// The fixed inputs of `align_links`: the rows, each slot's linked neighbours (bars left out) and place in its row,
+/// what may not move, and the lane bands.
+struct Aligner<'a> {
+    order: &'a [Vec<usize>],
+    fixed: &'a Fixed<'a>,
+    bands: &'a [(usize, i32, i32)],
+    parents: Vec<Vec<usize>>,
+    children: Vec<Vec<usize>>,
+    /// Each slot's (row, index in the row).
+    slot: Vec<(usize, usize)>,
+}
+
+impl<'a> Aligner<'a> {
+    fn new(
+        n: usize,
+        order: &'a [Vec<usize>],
+        links: &[(usize, usize)],
+        fixed: &'a Fixed<'a>,
+        bands: &'a [(usize, i32, i32)],
+    ) -> Self {
+        let mut parents: Vec<Vec<usize>> = vec![Vec::new(); n];
+        let mut children: Vec<Vec<usize>> = vec![Vec::new(); n];
+        for &(a, b) in links
+            .iter()
+            .filter(|&&(a, b)| !fixed.bar[a] && !fixed.bar[b])
+        {
+            children[a].push(b);
+            parents[b].push(a);
+        }
+        let mut slot = vec![(0, 0); n];
         for (l, row) in order.iter().enumerate() {
             for (at, &i) in row.iter().enumerate() {
-                s[i] = (l, at);
+                slot[i] = (l, at);
             }
         }
-        s
-    };
-    // Whether slot `i` may stand at `x`: room beside its row neighbours, inside its band, out of a side branch's way.
-    let fits = |items: &[Item], i: usize, x: i32| -> bool {
-        if fixed.frozen[i] || order.iter().all(|r| !r.contains(&i)) {
+        Self {
+            order,
+            fixed,
+            bands,
+            parents,
+            children,
+            slot,
+        }
+    }
+
+    /// The slots linked to `i`, parents then children.
+    fn near(&self, i: usize) -> impl Iterator<Item = usize> + '_ {
+        self.parents[i].iter().chain(&self.children[i]).copied()
+    }
+
+    /// How many of the slots linked to `i` stand at `x`.
+    fn aligned(&self, items: &[Item], i: usize, x: i32) -> usize {
+        self.near(i).filter(|&o| items[o].x == x).count()
+    }
+
+    /// Whether slot `i` may stand at `x`: room beside its row neighbours, inside its band, out of a side branch's way.
+    fn fits(&self, items: &[Item], i: usize, x: i32) -> bool {
+        if self.fixed.frozen[i] || self.order.iter().all(|r| !r.contains(&i)) {
             return items[i].x == x;
         }
-        let (l, at) = slot[i];
-        let row = &order[l];
+        let (l, at) = self.slot[i];
+        let row = &self.order[l];
         let it = &items[i];
         let left = at == 0 || items[row[at - 1]].x + min_dist(&items[row[at - 1]], it) <= x;
         let right = row
             .get(at + 1)
             .is_none_or(|&r| x + min_dist(it, &items[r]) <= items[r].x);
-        let (lo, hi) = bands
+        let (lo, hi) = self
+            .bands
             .iter()
             .find(|b| b.0 == it.lane)
             .map_or((i32::MIN, i32::MAX), |b| {
@@ -687,10 +724,10 @@ fn align_links(
             it.real.is_some()
                 && row
                     .iter()
-                    .filter(|&&d| fixed.diamond[d] && d != i)
+                    .filter(|&&d| self.fixed.diamond[d] && d != i)
                     .any(|&d| {
                         let half = items[d].w / 2;
-                        children[d].iter().filter(|&&c| c != i).any(|&c| {
+                        self.children[d].iter().filter(|&&c| c != i).any(|&c| {
                             let tx = items[c].x;
                             let cx = items[d].x + half * (tx - items[d].x).signum();
                             (tx - items[d].x).abs() > half + 4
@@ -700,45 +737,54 @@ fn align_links(
                     })
         };
         left && right && lo <= x && x <= hi && (in_way(it.x) || !in_way(x))
-    };
-    // Runs of slots linked one to one, top to bottom.
-    let mut runs: Vec<Vec<usize>> = Vec::new();
-    for row in order {
-        for &i in row {
-            let continues = parents[i].len() == 1 && children[parents[i][0]].len() == 1;
-            if continues || fixed.frozen[i] {
-                continue;
-            }
-            let mut run = vec![i];
-            let mut at = i;
-            while children[at].len() == 1 {
-                let c = children[at][0];
-                if parents[c].len() != 1 || fixed.frozen[c] {
-                    break;
+    }
+
+    /// Runs of slots linked one to one, top to bottom; frozen slots end a run.
+    fn runs(&self) -> Vec<Vec<usize>> {
+        let (parents, children, frozen) = (&self.parents, &self.children, self.fixed.frozen);
+        let mut runs: Vec<Vec<usize>> = Vec::new();
+        for row in self.order {
+            for &i in row {
+                let continues = parents[i].len() == 1 && children[parents[i][0]].len() == 1;
+                if continues || frozen[i] {
+                    continue;
                 }
-                run.push(c);
-                at = c;
-            }
-            if run.len() > 1 {
-                runs.push(run);
+                let mut run = vec![i];
+                let mut at = i;
+                while children[at].len() == 1 {
+                    let c = children[at][0];
+                    if parents[c].len() != 1 || frozen[c] {
+                        break;
+                    }
+                    run.push(c);
+                    at = c;
+                }
+                if run.len() > 1 {
+                    runs.push(run);
+                }
             }
         }
+        runs
     }
-    let run_score = |items: &[Item], run: &[usize], x: Option<i32>| -> usize {
+
+    /// How many links of `run` line up with every slot at `x` (each at its own x when `None`).
+    fn run_score(&self, items: &[Item], run: &[usize], x: Option<i32>) -> usize {
         run.iter()
-            .map(|&i| aligned(items, i, x.unwrap_or(items[i].x)))
+            .map(|&i| self.aligned(items, i, x.unwrap_or(items[i].x)))
             .sum()
-    };
-    for run in &runs {
-        let now = run_score(items, run, None);
+    }
+
+    /// Move a whole run to the one x of a member or neighbour that lines up the most links, if that adds any.
+    fn align_run(&self, items: &mut [Item], run: &[usize]) {
+        let now = self.run_score(items, run, None);
         let best = run
             .iter()
-            .flat_map(|&i| std::iter::once(i).chain(near(i)))
+            .flat_map(|&i| std::iter::once(i).chain(self.near(i)))
             .map(|o| items[o].x)
-            .filter(|&x| run.iter().all(|&i| fits(items, i, x)))
+            .filter(|&x| run.iter().all(|&i| self.fits(items, i, x)))
             .map(|x| {
                 let shift: i32 = run.iter().map(|&i| (items[i].x - x).abs()).sum();
-                (run_score(items, run, Some(x)), -shift, -x)
+                (self.run_score(items, run, Some(x)), -shift, -x)
             })
             .max();
         if let Some((_, _, neg_x)) = best.filter(|b| b.0 > now) {
@@ -747,25 +793,30 @@ fn align_links(
             }
         }
     }
-    for _ in 0..items.len() {
-        let mut moved = false;
-        for row in order {
-            for &i in row {
-                let now = aligned(items, i, items[i].x);
-                // Most links lined up, then the shortest move, then the leftmost x.
-                let best = near(i)
-                    .map(|o| items[o].x)
-                    .filter(|&x| fits(items, i, x))
-                    .map(|x| (aligned(items, i, x), -(x - items[i].x).abs(), -x))
-                    .max();
-                if let Some((_, _, neg_x)) = best.filter(|b| b.0 > now) {
-                    items[i].x = -neg_x;
-                    moved = true;
+
+    /// Move single slots to a neighbour's x while that lines up more links, until nothing moves.
+    fn align_singles(&self, items: &mut [Item]) {
+        for _ in 0..items.len() {
+            let mut moved = false;
+            for row in self.order {
+                for &i in row {
+                    let now = self.aligned(items, i, items[i].x);
+                    // Most links lined up, then the shortest move, then the leftmost x.
+                    let best = self
+                        .near(i)
+                        .map(|o| items[o].x)
+                        .filter(|&x| self.fits(items, i, x))
+                        .map(|x| (self.aligned(items, i, x), -(x - items[i].x).abs(), -x))
+                        .max();
+                    if let Some((_, _, neg_x)) = best.filter(|b| b.0 > now) {
+                        items[i].x = -neg_x;
+                        moved = true;
+                    }
                 }
             }
-        }
-        if !moved {
-            break;
+            if !moved {
+                break;
+            }
         }
     }
 }
