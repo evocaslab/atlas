@@ -3,7 +3,7 @@
 use serde_json::json;
 
 use crate::layout::Layout;
-use crate::model::{Attachment, Model, Node, Part, UNKNOWN_COLOR, UNKNOWN_ID, UNKNOWN_LABEL};
+use crate::model::{Attachment, Model, Node, Part, UNKNOWN_COLOR, UNKNOWN_ID};
 use crate::svg::esc;
 
 /// Which document contents go into the page: the example texts and the parts' texts and pictures.
@@ -155,21 +155,25 @@ fn group_path(model: &Model, group: Option<&String>) -> Vec<String> {
     path
 }
 
+/// The built-in unknown source as the page's controls name it: English like the rest of the page source, Ukrainian
+/// after the dictionary pass (the layout keeps the model's [`crate::model::UNKNOWN_LABEL`] for the picture).
+const UNKNOWN_PAGE_LABEL: &str = "Source unknown";
+
 const fn kind_name(k: crate::model::Kind) -> &'static str {
     match k {
-        crate::model::Kind::Source => "Джерело",
-        crate::model::Kind::Document => "Документ",
-        crate::model::Kind::Datum => "Дані",
-        crate::model::Kind::Program => "Програма",
-        crate::model::Kind::Operation => "Операція",
+        crate::model::Kind::Source => "Source",
+        crate::model::Kind::Document => "Document",
+        crate::model::Kind::Datum => "Data",
+        crate::model::Kind::Program => "Program",
+        crate::model::Kind::Operation => "Operation",
     }
 }
 
 const fn role_name(r: crate::model::Role) -> &'static str {
     match r {
-        crate::model::Role::Collector => "збір і зберігання",
-        crate::model::Role::Output => "результат",
-        crate::model::Role::Consumer => "споживач",
+        crate::model::Role::Collector => "collection and storage",
+        crate::model::Role::Output => "result",
+        crate::model::Role::Consumer => "consumer",
     }
 }
 
@@ -187,18 +191,18 @@ pub fn info_json(model: &Model, layout: &Layout, docs: Documents) -> String {
                 .collect();
             map.insert(
                 g.id.clone(),
-                json!({"kind": "Контейнер", "label": def.label, "icon": def.icon, "detail": def.detail, "tags": def.tags, "path": group_path(model, def.parent.as_ref()), "members": members, "sources": []}),
+                json!({"kind": "Container", "label": def.label, "icon": def.icon, "detail": def.detail, "tags": def.tags, "path": group_path(model, def.parent.as_ref()), "members": members, "sources": []}),
             );
         }
     }
     for p in &layout.nodes {
         let value = if p.id == UNKNOWN_ID {
-            json!({"kind": "Джерело", "label": UNKNOWN_LABEL, "detail": "Для цих даних джерело поки невідоме. Потрібно з'ясувати.", "sources": [], "out": model.nodes.iter().filter(|n| n.unknown).map(|n| json!({"id": n.id, "label": n.label, "line": "", "covered": true, "key": ""})).collect::<Vec<_>>()})
+            json!({"kind": "Source", "label": UNKNOWN_PAGE_LABEL, "detail": "The source of this data is not known yet. It needs to be found out.", "sources": [], "out": model.nodes.iter().filter(|n| n.unknown).map(|n| json!({"id": n.id, "label": n.label, "line": "", "covered": true, "key": ""})).collect::<Vec<_>>()})
         } else if let Some(d) = model.divisions.iter().find(|d| d.id == p.id) {
-            json!({"kind": "Джерело", "label": d.label, "icon": d.icon, "detail": d.detail, "tags": d.tags, "color": d.color, "path": group_path(model, d.group.as_ref()), "sources": [], "out": model.nodes.iter().filter(|n| n.sources.contains(&d.id)).map(|n| json!({"id": n.id, "label": n.label, "line": "", "covered": true, "key": ""})).collect::<Vec<_>>()})
+            json!({"kind": "Source", "label": d.label, "icon": d.icon, "detail": d.detail, "tags": d.tags, "color": d.color, "path": group_path(model, d.group.as_ref()), "sources": [], "out": model.nodes.iter().filter(|n| n.sources.contains(&d.id)).map(|n| json!({"id": n.id, "label": n.label, "line": "", "covered": true, "key": ""})).collect::<Vec<_>>()})
         } else if let Some(n) = model.nodes.iter().find(|n| n.id == p.id) {
             let sources: Vec<serde_json::Value> = if n.unknown {
-                vec![json!({"id": UNKNOWN_ID, "label": UNKNOWN_LABEL, "color": UNKNOWN_COLOR})]
+                vec![json!({"id": UNKNOWN_ID, "label": UNKNOWN_PAGE_LABEL, "color": UNKNOWN_COLOR})]
             } else {
                 n.sources
                     .iter()
@@ -305,18 +309,18 @@ function iel(tag,n,text,cls){const e=el(tag,text,cls);e.prepend(ic(n)," ");retur
 function titled(tag,i,cls){const e=el(tag,i.label,cls);if(i.glyph)e.prepend(ic(i.glyph)," ");else if(i.icon)e.prepend(i.icon+" ");return e}
 /* lineage-only parts (source filter, kind and role chips, the flow animation) show only for a lineage model */
 const LIN=!I._model||I._model.lineage!==false;
-function kb(n){return n>1048576?(n/1048576).toFixed(1)+" МБ":Math.max(1,Math.round(n/1024))+" КБ"}
-function atts(list,title){if(!list||!list.length)return null;const box=el("div",undefined,"atts");box.append(el("b",title||"Вкладення"));
+function kb(n){return n>1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB"}
+function atts(list,title){if(!list||!list.length)return null;const box=el("div",undefined,"atts");box.append(el("b",title||"Attachments"));
  list.forEach(a=>{const row=el("div",undefined,"att");
   if(a.href){const l=el("a",a.name);l.prepend(ic(a.link?"link":"clip")," ");l.href=a.href;
    if(a.link){l.target="_blank";l.rel="noopener noreferrer"}else l.download=a.file||a.name;row.append(l)}
   else{const s=el("span",a.name);s.prepend(ic(a.text&&!a.file?"note":"clip")," ");row.append(s)}
   if(a.size)row.append(el("span"," ("+kb(a.size)+")","note"));
-  if(a.withheld)row.append(el("span"," — не входить в експорт","note"));
+  if(a.withheld)row.append(el("span"," — not in the export","note"));
   if(a.detail)row.append(el("div",a.detail,"detail"));
   if(a.image&&a.href){const im=el("img",undefined,"aimg");im.setAttribute("src",a.href);im.alt=a.name;im.loading="lazy";row.append(im)}
   if(a.text){const t=a.text,long=t.length>400||t.split("\n").length>8,p=el("div",t,"atext"+(long?" long":""));row.append(p);
-   if(long){const b=el("button","Показати все","lnk");b.type="button";b.onclick=()=>{const o=p.classList.toggle("long");b.textContent=o?"Показати все":"Згорнути"};row.append(b)}}
+   if(long){const b=el("button","Show all","lnk");b.type="button";b.onclick=()=>{const o=p.classList.toggle("long");b.textContent=o?"Show all":"Collapse"};row.append(b)}}
   box.append(row)});return box}
 function chip(text,cls,color){const c=el("span",text,"chip"+(cls?" "+cls:""));if(color)c.style.borderColor=color;return c}
 function go(id){if(I[id]){show(id);if(V.querySelector("g.node[data-id='"+id+"']")&&PIN!==id)pin(id)}}
@@ -325,12 +329,12 @@ function glos(text){return GLS.filter(e=>e.re.test(text))}
 function row(label,items){const r=el("div",undefined,"row");r.append(el("span",label,"rl"));items.forEach(x=>r.append(x));return r}
 function linkList(title,list,editable){if(!list||!list.length)return null;const b=el("div",undefined,"links");const h=el("b",title);h.append(" ("+list.length+")");b.append(h);
  list.forEach(n=>{const r=el("div",undefined,"lk");const a=el("button",n.label,"lnk");a.type="button";a.onclick=()=>go(n.id);r.append(a);
-  if(editable&&n.key){const t=el("input");t.type="text";t.value=(EDITS.edges&&EDITS.edges[n.key]&&EDITS.edges[n.key].label!==undefined)?EDITS.edges[n.key].label:n.line;t.placeholder="підпис лінії";t.setAttribute("aria-label","Підпис лінії до "+n.label);
+  if(editable&&n.key){const t=el("input");t.type="text";t.value=(EDITS.edges&&EDITS.edges[n.key]&&EDITS.edges[n.key].label!==undefined)?EDITS.edges[n.key].label:n.line;t.placeholder="line label";t.setAttribute("aria-label","Line label to "+n.label);
    t.oninput=()=>setEdit("edges",n.key,"label",t.value);r.append(t);
    const ee=(EDITS.edges&&EDITS.edges[n.key])||{},cs=ee.style!==undefined?ee.style:(n.style||""),cw=ee.width!==undefined?ee.width:(n.width||0);
-   const ss=el("select");ss.setAttribute("aria-label","Стиль лінії до "+n.label);[["","звичайна"],["solid","суцільна"],["dashed","штрихова"],["dotted","крапкова"]].forEach(([v,l])=>{const o=el("option",l);o.value=v;ss.append(o)});ss.value=cs;ss.onchange=()=>setEdit("edges",n.key,"style",ss.value);r.append(ss);
-   const ws=el("select");ws.setAttribute("aria-label","Товщина лінії до "+n.label);[0,1,2,3,4,5,6,8].forEach(v=>{const o=el("option",v?String(v):"товщина");o.value=String(v);ws.append(o)});ws.value=String(cw);ws.onchange=()=>setEdit("edges",n.key,"width",Number(ws.value));r.append(ws);
-   if(SERVER){const x=el("button","✕ лінія","lnk danger");x.type="button";x.title="Видалити цю лінію з YAML";const [f,t]=n.key.split(">");x.onclick=async()=>{if(await ask("Видалити лінію з YAML?","Видалити"))patch({op:"disconnect",from:f,to:t})};r.append(x)}}
+   const ss=el("select");ss.setAttribute("aria-label","Line style to "+n.label);[["","normal"],["solid","solid"],["dashed","dashed"],["dotted","dotted"]].forEach(([v,l])=>{const o=el("option",l);o.value=v;ss.append(o)});ss.value=cs;ss.onchange=()=>setEdit("edges",n.key,"style",ss.value);r.append(ss);
+   const ws=el("select");ws.setAttribute("aria-label","Line width to "+n.label);[0,1,2,3,4,5,6,8].forEach(v=>{const o=el("option",v?String(v):"width");o.value=String(v);ws.append(o)});ws.value=String(cw);ws.onchange=()=>setEdit("edges",n.key,"width",Number(ws.value));r.append(ws);
+   if(SERVER){const x=el("button","✕ line","lnk danger");x.type="button";x.title="Delete this line from the YAML";const [f,t]=n.key.split(">");x.onclick=async()=>{if(await ask("Delete the line from the YAML?","Delete"))patch({op:"disconnect",from:f,to:t})};r.append(x)}}
   else{if(n.line)r.append(el("span"," · "+n.line,"note"))}
   b.append(r)});return b}
 // Modal dialog (replaces prompt/confirm/alert): fields [{id,label,value,type,multi,options,hint,required,pattern,title}] -> Promise of {id:value} or null.
@@ -346,8 +350,8 @@ function dlg(o){return new Promise(res=>{
   if(d.check){c.checked=!!d.value;l.className="chk";l.prepend(c);l.append(" ",d.label);l.querySelector("span").remove()}else c.value=d.value||"";if(d.required)c.required=true;if(d.pattern)c.pattern=d.pattern;if(d.title)c.title=d.title;
   ins[d.id]=c;if(!d.check)l.append(c);if(d.hint)l.append(el("small",d.hint,"note"));f.append(l)});
  const err=el("pre");err.setAttribute("role","alert");err.hidden=true;f.append(err);
- const bar=el("div");const ok=el("button",o.ok||"Гаразд","go");ok.type="submit";if(o.danger)ok.className="danger";
- const no=el("button","Скасувати");no.type="button";bar.append(ok," ",no);f.append(bar);
+ const bar=el("div");const ok=el("button",o.ok||"OK","go");ok.type="submit";if(o.danger)ok.className="danger";
+ const no=el("button","Cancel");no.type="button";bar.append(ok," ",no);f.append(bar);
  const prev=document.activeElement;
  const done=v=>{back.remove();if(prev&&prev.focus)prev.focus();res(v)};
  f.onsubmit=async e=>{e.preventDefault();const v={};Object.keys(ins).forEach(k=>{v[k]=ins[k].type==="checkbox"?ins[k].checked:ins[k].value});
@@ -356,33 +360,33 @@ function dlg(o){return new Promise(res=>{
  back.onmousedown=e=>{if(e.target===back)done(null)};
  back.append(f);document.body.append(back);
  const first=Object.values(ins)[0];(first||(o.danger?no:ok)).focus();if(first&&first.select)first.select()})}
-const ask=(text,ok)=>dlg({title:"Підтвердьте",text,ok,danger:true}).then(v=>!!v);
-const note=text=>{dlg({title:"Увага",text})};
+const ask=(text,ok)=>dlg({title:"Confirm",text,ok,danger:true}).then(v=>!!v);
+const note=text=>{dlg({title:"Attention",text})};
 function field(label,value,onin,multi,type){const l=el("label",undefined,"fld");l.append(el("span",label));const f=el(multi?"textarea":"input");if(!multi)f.type=type||"text";else f.rows=3;f.value=value||"";f.oninput=()=>onin(f.value);l.append(f);return l}
 function b64(url){return url.slice(url.indexOf(",")+1)}
-function editor(k,i){const bucket=i.kind==="Контейнер"?"groups":i.kind==="Джерело"?"divisions":"nodes";if(k==="unknown")return null;
- const box=el("div",undefined,"edit");box.append(el("b","✎ Редагування (зберігається у файлі правок)"));
+function editor(k,i){const bucket=i.kind==="Container"?"groups":i.kind==="Source"?"divisions":"nodes";if(k==="unknown")return null;
+ const box=el("div",undefined,"edit");box.append(el("b","✎ Editing (saved to the edits file)"));
  const set=(f,v)=>{setEdit(bucket,k,f,v);i[f]=v};
- box.append(field("Назва",i.label,v=>{set("label",v);P.firstChild.textContent=(i.icon?i.icon+" ":"")+v}),field("Значок",i.icon||"",v=>set("icon",v)));
- if(bucket==="nodes")box.append(field("Коли",i.when||"",v=>set("when",v)));
- if(bucket==="divisions")box.append(field("Колір",i.color||"#000000",v=>set("color",v),false,"color"));
- box.append(field("Опис",i.detail||"",v=>set("detail",v),true));
- if(bucket==="nodes"){box.append(field("Приклад",i.example||"",v=>set("example",v),true));
-  const l=el("label",undefined,"fld");const c=el("input");c.type="checkbox";c.checked=i.export!==false;c.onchange=()=>set("export",c.checked);l.append(c," входить в експорт (--documents marked)");box.append(l)}
- if(bucket!=="groups"){const at=el("div",undefined,"fld");at.append(el("span","Вкладення"));
-  const f=el("input");f.type="file";f.multiple=true;f.setAttribute("aria-label","Додати файл");
+ box.append(field("Name",i.label,v=>{set("label",v);P.firstChild.textContent=(i.icon?i.icon+" ":"")+v}),field("Icon",i.icon||"",v=>set("icon",v)));
+ if(bucket==="nodes")box.append(field("When",i.when||"",v=>set("when",v)));
+ if(bucket==="divisions")box.append(field("Color",i.color||"#000000",v=>set("color",v),false,"color"));
+ box.append(field("Description",i.detail||"",v=>set("detail",v),true));
+ if(bucket==="nodes"){box.append(field("Example",i.example||"",v=>set("example",v),true));
+  const l=el("label",undefined,"fld");const c=el("input");c.type="checkbox";c.checked=i.export!==false;c.onchange=()=>set("export",c.checked);l.append(c," in the export (--documents marked)");box.append(l)}
+ if(bucket!=="groups"){const at=el("div",undefined,"fld");at.append(el("span","Attachments"));
+  const f=el("input");f.type="file";f.multiple=true;f.setAttribute("aria-label","Add a file");
   f.onchange=()=>[...f.files].forEach(file=>attachFile(bucket,k,i,file,TA?TA.value:""));
-  const n=el("input");n.type="text";n.placeholder="назва посилання";const u=el("input");u.type="url";u.placeholder="https://…";
-  const ab=el("button","Додати посилання");ab.type="button";ab.onclick=()=>{if(!n.value||!/^https?:\/\//.test(u.value)){note("Потрібні назва й адреса http(s)");return}
+  const n=el("input");n.type="text";n.placeholder="link name";const u=el("input");u.type="url";u.placeholder="https://…";
+  const ab=el("button","Add a link");ab.type="button";ab.onclick=()=>{if(!n.value||!/^https?:\/\//.test(u.value)){note("A name and an http(s) address are required");return}
    addAtt(bucket,k,{name:n.value,url:u.value,detail:""});(i.attachments=i.attachments||[]).push({name:n.value,href:u.value,link:true});show(k)};
-  const ta=el("textarea");ta.rows=4;ta.placeholder="довгий текст (окремо, або підпис до файлу чи малюнка)";ta.setAttribute("aria-label","Довгий текст вкладення");
-  const tb=el("button","Додати текст");tb.type="button";tb.onclick=()=>{if(!n.value||!ta.value.trim()){note("Потрібні назва й текст");return}
+  const ta=el("textarea");ta.rows=4;ta.placeholder="long text (alone, or a caption for a file or an image)";ta.setAttribute("aria-label","Long attachment text");
+  const tb=el("button","Add text");tb.type="button";tb.onclick=()=>{if(!n.value||!ta.value.trim()){note("A name and a text are required");return}
    addAtt(bucket,k,{name:n.value,text:ta.value,detail:""});(i.attachments=i.attachments||[]).push({name:n.value,text:ta.value});ta.value="";show(k)};
   at.append(f,n,u,ab,ta,tb);box.append(at);at.dataset.ta="1";TA=ta}
- const sv=el("button","Зберегти","edsave go");sv.type="button";sv.disabled=!DIRTY;sv.title="Зберегти всі правки у файл";sv.onclick=()=>$("fs").click();box.append(sv);
+ const sv=el("button","Save","edsave go");sv.type="button";sv.disabled=!DIRTY;sv.title="Save all edits to the file";sv.onclick=()=>$("fs").click();box.append(sv);
  return box}
 let TA=null;
-function attachFile(bucket,k,i,file,text){text=text||"";if(file.size>4194304){note(file.name+": більше 4 МБ, додайте посилання");return}
+function attachFile(bucket,k,i,file,text){text=text||"";if(file.size>4194304){note(file.name+": more than 4 MB, add a link instead");return}
  const r=new FileReader();r.onload=()=>{const d=String(r.result);addAtt(bucket,k,{name:file.name,media:file.type,data:b64(d),detail:"",text});
   (i.attachments=i.attachments||[]).push({name:file.name,href:d,size:file.size,file:file.name,text,image:file.type.startsWith("image/")});show(k)};r.readAsDataURL(file)}
 function addAtt(bucket,id,a){const e=((EDITS[bucket]=EDITS[bucket]||{})[id]=EDITS[bucket][id]||{});(e.add_attachments=e.add_attachments||[]).push(a);dirty()}
@@ -395,68 +399,68 @@ function count(){let n=0;["nodes","divisions","groups","edges"].forEach(b=>{n+=O
 function marks(){V.querySelectorAll("g.edited").forEach(g=>g.classList.remove("edited"));
  ["nodes","divisions","groups"].forEach(b=>Object.keys(EDITS[b]||{}).forEach(id=>{const g=V.querySelector("g[data-id='"+id+"']");if(g)g.classList.add("edited")}))}
 function dirty(){DIRTY=true;$("fs").disabled=false;$("fu").disabled=false;document.querySelectorAll(".edsave").forEach(b=>{b.disabled=false});
- const n=count();$("fm").textContent=n+" змін не збережено у файл";marks();
+ const n=count();$("fm").textContent=n+" changes not saved to the file";marks();
  try{localStorage.setItem(KEY,JSON.stringify(EDITS))}catch(e){}}
 function restore(){let t=null;try{t=localStorage.getItem(KEY)||localStorage.getItem(OLDKEY)}catch(e){}if(!t)return;let o;try{o=JSON.parse(t)}catch(e){return}
  Object.keys(o).forEach(b=>{if(b!=="title")EDITS[b]=o[b]});
  ["nodes","divisions","groups"].forEach(b=>Object.keys(EDITS[b]||{}).forEach(id=>{const e=EDITS[b][id];if(!I[id])return;
   ["label","icon","when","detail","example","color","export"].forEach(f=>{if(e[f]!==undefined)I[id][f]=e[f]});
   (e.add_attachments||[]).forEach(a=>{(I[id].attachments=I[id].attachments||[]).push(a.url?{name:a.name,href:a.url,link:true,text:a.text}:a.data?{name:a.name,href:"data:"+(a.media||"application/octet-stream")+";base64,"+a.data,file:a.name,text:a.text,image:(a.media||"").startsWith("image/")}:{name:a.name,text:a.text})})}));
- DIRTY=true;$("fs").disabled=false;$("fu").disabled=false;$("fm").textContent=count()+" змін відновлено з браузера, ще не в файлі";marks()}
+ DIRTY=true;$("fs").disabled=false;$("fu").disabled=false;$("fm").textContent=count()+" changes restored from the browser, not in the file yet";marks()}
 const P0=P.innerHTML;
 function closePanel(){P.classList.remove("min");P.innerHTML=P0;delete P.dataset.k;PIN=null;if(EP){EP.classList.remove("epin");EP=null}V.querySelectorAll("g.node").forEach(n=>n.classList.remove("pin"));unfocus();HID="";hwrite()}
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!P.contains(document.activeElement)&&!document.querySelector("dialog[open]")&&(!$("a")||$("a").hidden)&&HID)closePanel()});
 function show(k){const i=I[k];if(!i)return;P.classList.remove("min");P.textContent="";P.dataset.k=k;
- {const x=el("button","✕","pclose");x.type="button";x.title="Закрити (Esc)";x.setAttribute("aria-label","Закрити");x.onclick=closePanel;P.append(x)}
- if(i._fold&&WX){const u=el("button","⤢ Розгорнути","lnk");u.type="button";u.onclick=()=>{closePanel();toggle(i._fold)};P.append(u)}
+ {const x=el("button","✕","pclose");x.type="button";x.title="Close (Esc)";x.setAttribute("aria-label","Close");x.onclick=closePanel;P.append(x)}
+ if(i._fold&&WX){const u=el("button","⤢ Expand","lnk");u.type="button";u.onclick=()=>{closePanel();toggle(i._fold)};P.append(u)}
  P.append(titled("b",i,"ptitle"));
- if(SERVER&&!ED&&k!=="unknown"&&!i._fold){const eb=el("button","✎ Редагувати","lnk pedit");eb.type="button";eb.title="Увімкнути редагування й змінити цей елемент";eb.onclick=()=>{$("fe").click()};P.append(eb)}
+ if(SERVER&&!ED&&k!=="unknown"&&!i._fold){const eb=el("button","✎ Edit","lnk pedit");eb.type="button";eb.title="Turn editing on and change this element";eb.onclick=()=>{$("fe").click()};P.append(eb)}
  const meta=el("div",undefined,"meta");if(i.kind&&(LIN||!i.role))meta.append(chip(i.kind));if(i.role&&LIN)meta.append(chip(i.role));
  (i.tags||[]).forEach(t=>meta.append(chip("#"+t,"tagc")));if(i.when){const c=chip(" "+i.when,"when");c.prepend(ic("clock"));meta.append(c)}
- if(i.path&&i.path.length){const pn=el("span",undefined,"note");pn.append(el("span","у:")," "+i.path.join(" › "));meta.append(pn)}P.append(meta);
- if(i.sources&&i.sources.length){const r=el("div",undefined,"row");r.append(el("span","Джерела","rl"));
+ if(i.path&&i.path.length){const pn=el("span",undefined,"note");pn.append(el("span","in:")," "+i.path.join(" › "));meta.append(pn)}P.append(meta);
+ if(i.sources&&i.sources.length){const r=el("div",undefined,"row");r.append(el("span","Sources","rl"));
   i.sources.forEach(s=>{const b=el("button","● "+s.label,"chip src");b.type="button";b.style.color=s.color;b.onclick=()=>go(s.id);r.append(b)});P.append(r)}
  if(i.detail){const d=el("p",undefined,"detail");d.append(md(i.detail));P.append(d)}
  if(i.members&&i.members.length)P.append(el("pre",i.members.join("\n"),"detail"));
- {const g=glos([i.label,i.detail,...(i.parts||[]).map(p=>p.name+" "+(p.detail||""))].join("\n"));if(g.length&&k!=="_model")P.append(row("Скорочення",g.map(e=>el("span",e.term+" — "+e.full+(e.detail?". "+e.detail:""),"gl"))))}
+ {const g=glos([i.label,i.detail,...(i.parts||[]).map(p=>p.name+" "+(p.detail||""))].join("\n"));if(g.length&&k!=="_model")P.append(row("Abbreviations",g.map(e=>el("span",e.term+" — "+e.full+(e.detail?". "+e.detail:""),"gl"))))}
  if(k==="_model"&&ED&&SERVER)P.append(kindsPanel());
- if(k==="_model"){const L=(I._model.glossary||[]);const em=ED&&SERVER;if(L.length||em){const d=el("div",undefined,"links");d.append(el("b","Глосарій ("+L.length+")"));[...L].sort((a,b)=>a.term.localeCompare(b.term,"uk")).forEach(e=>{const r=el("div",undefined,"glr");r.append(el("b",e.term)," — "+e.full);if(e.detail)r.append(el("div",e.detail,"detail"));
-   if(em){const eb=el("button","✎","lnk");eb.type="button";eb.title="Змінити термін";eb.onclick=()=>termForm(e);const db=el("button","✕","lnk danger");db.type="button";db.title="Видалити термін з YAML";db.onclick=async()=>{if(await ask("Видалити «"+e.term+"» з глосарія в YAML?","Видалити"))patch({op:"glossary_delete",term:e.term})};r.append(" ",eb," ",db)}
+ if(k==="_model"){const L=(I._model.glossary||[]);const em=ED&&SERVER;if(L.length||em){const d=el("div",undefined,"links");d.append(el("b","Glossary ("+L.length+")"));[...L].sort((a,b)=>a.term.localeCompare(b.term,"uk")).forEach(e=>{const r=el("div",undefined,"glr");r.append(el("b",e.term)," — "+e.full);if(e.detail)r.append(el("div",e.detail,"detail"));
+   if(em){const eb=el("button","✎","lnk");eb.type="button";eb.title="Edit the term";eb.onclick=()=>termForm(e);const db=el("button","✕","lnk danger");db.type="button";db.title="Delete the term from the YAML";db.onclick=async()=>{if(await ask("Delete «"+e.term+"» from the glossary in the YAML?","Delete"))patch({op:"glossary_delete",term:e.term})};r.append(" ",eb," ",db)}
    d.append(r)});
-   if(em){const ab=el("button","+ Термін","lnk");ab.type="button";ab.onclick=()=>termForm();d.append(ab)}P.append(d)}}
- if(i.members&&i.members.length)P.append(row("Що всередині",[el("span",i.members.join(", "))]));
- [linkList("Отримує від",i.in,ED),linkList(i.kind==="Джерело"?"Дає":"Передає до",i.out,ED&&i.kind!=="Джерело")].forEach(x=>{if(x)P.append(x)});
+   if(em){const ab=el("button","+ Term","lnk");ab.type="button";ab.onclick=()=>termForm();d.append(ab)}P.append(d)}}
+ if(i.members&&i.members.length)P.append(row("What is inside",[el("span",i.members.join(", "))]));
+ [linkList("Receives from",i.in,ED),linkList(i.kind==="Source"?"Gives":"Passes to",i.out,ED&&i.kind!=="Source")].forEach(x=>{if(x)P.append(x)});
  if(i.example){P.append(el("pre",i.example))}
- else if(i.withheld)P.append(el("div","Приклад не входить в експорт.","note"));
+ else if(i.withheld)P.append(el("div","The example is not in the export.","note"));
  (i.parts||[]).forEach((p,pi)=>{const box=el("div",undefined,"part");
   box.append(el("span",p.tag,"tag"),el("b"," "+p.name+(p.tag==="…"||p.tag.startsWith("TXT")||p.tag==="IMG"?" · "+p.format:"")));
   if(p.detail){const d=el("div",undefined,"detail");d.append(md(p.detail));box.append(d)}
   if(p.example)box.append(el("pre",p.example));
   p.images.forEach(u=>{const im=el("img");im.setAttribute("src",u);im.alt=p.name;box.append(im)});
   const pa=atts(p.attachments);if(pa)box.append(pa);
-  if(p.withheld)box.append(el("div","Вміст не входить в експорт.","note"));
-  if(ED&&SERVER&&k[0]!=="_"){const eb=el("button","✎ Змінити частину","lnk");eb.type="button";eb.onclick=()=>partForm(k,pi,p);
-   const db=el("button","✕ Видалити частину","lnk danger");db.type="button";db.onclick=async()=>{if(await ask("Видалити частину «"+p.name+"» з YAML?","Видалити"))patch({op:"part_delete",id:k,index:pi})};box.append(eb," ",db)}
+  if(p.withheld)box.append(el("div","The content is not in the export.","note"));
+  if(ED&&SERVER&&k[0]!=="_"){const eb=el("button","✎ Edit the part","lnk");eb.type="button";eb.onclick=()=>partForm(k,pi,p);
+   const db=el("button","✕ Delete the part","lnk danger");db.type="button";db.onclick=async()=>{if(await ask("Delete the part «"+p.name+"» from the YAML?","Delete"))patch({op:"part_delete",id:k,index:pi})};box.append(eb," ",db)}
   P.append(box)});
- if(ED&&SERVER&&i.role&&k[0]!=="_"){const ap=el("button","+ Частина документа","lnk");ap.type="button";ap.onclick=()=>partForm(k);P.append(ap)}
- const na=atts(i.attachments);if(na){if(ED&&k!=="_model"){const bucket=i.kind==="Контейнер"?"groups":i.kind==="Джерело"?"divisions":"nodes";
-   na.querySelectorAll(".att").forEach((row,n)=>{const a=i.attachments[n];if(!a)return;const x=el("button","✕ прибрати","lnk");x.type="button";x.onclick=()=>{dropAtt(bucket,k,a.name);i.attachments.splice(n,1);show(k)};row.append(" ",x)})}
+ if(ED&&SERVER&&i.role&&k[0]!=="_"){const ap=el("button","+ Document part","lnk");ap.type="button";ap.onclick=()=>partForm(k);P.append(ap)}
+ const na=atts(i.attachments);if(na){if(ED&&k!=="_model"){const bucket=i.kind==="Container"?"groups":i.kind==="Source"?"divisions":"nodes";
+   na.querySelectorAll(".att").forEach((row,n)=>{const a=i.attachments[n];if(!a)return;const x=el("button","✕ remove","lnk");x.type="button";x.onclick=()=>{dropAtt(bucket,k,a.name);i.attachments.splice(n,1);show(k)};row.append(" ",x)})}
   P.append(na)}
  if(ED&&k!=="_model"){const ed=editor(k,i);if(ed)P.append(ed);if(SERVER&&k[0]!=="_")P.append(structure(k,i))}
  if(k!=="_model"){HID=k;hwrite()}}
 const EDITS=JSON.parse(JSON.stringify(EX||{}));
 $("fs").disabled=true;$("fu").disabled=true;restore();
-$("fu").onclick=async()=>{if(!await ask("Скасувати всі правки, яких ще немає у файлі?","Скасувати правки"))return;try{localStorage.removeItem(KEY);localStorage.removeItem(OLDKEY)}catch(e){}DIRTY=false;location.reload()};
-$("fe").onclick=()=>{ED=!ED;V.classList.toggle("ed",ED);$("fe").setAttribute("aria-pressed",ED);$("fe").textContent=ED?"✎ Редагування увімкнено":"✎ Редагувати";
- $("fm").textContent=ED?"Натисніть на рамку, щоб змінити її текст, вкладення й лінії":"";const cur=HID;if(cur&&I[cur])show(cur)};
+$("fu").onclick=async()=>{if(!await ask("Discard all edits that are not in the file yet?","Discard edits"))return;try{localStorage.removeItem(KEY);localStorage.removeItem(OLDKEY)}catch(e){}DIRTY=false;location.reload()};
+$("fe").onclick=()=>{ED=!ED;V.classList.toggle("ed",ED);$("fe").setAttribute("aria-pressed",ED);$("fe").textContent=ED?"✎ Editing on":"✎ Edit";
+ $("fm").textContent=ED?"Click a box to change its text, attachments and lines":"";const cur=HID;if(cur&&I[cur])show(cur)};
 function saved(){DIRTY=false;document.querySelectorAll(".edsave").forEach(b=>{b.disabled=true});try{localStorage.removeItem(KEY);localStorage.removeItem(OLDKEY)}catch(e){}$("fu").disabled=true}
 async function call(method,path,body){const r=await fetch(path+"?t="+encodeURIComponent(SERVER),{method,body});return{ok:r.ok,text:await r.text()}}
 $("fs").onclick=async()=>{const json=JSON.stringify(EDITS,null,1);
- if(SERVER){$("fm").textContent="Зберігаю…";try{const r=await call("PUT","/edits",json);
-   if(!r.ok){$("fm").textContent="Не збережено: "+r.text;return}saved();location.reload()}catch(e){$("fm").textContent="Сервер не відповідає: "+e}return}
+ if(SERVER){$("fm").textContent="Saving…";try{const r=await call("PUT","/edits",json);
+   if(!r.ok){$("fm").textContent="Not saved: "+r.text;return}saved();location.reload()}catch(e){$("fm").textContent="The server does not respond: "+e}return}
  const b=new Blob([json],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=SRC;a.click();
- saved();$("fm").textContent="Збережено у «"+SRC+"»: покладіть файл поруч із моделлю й перегенеруйте діаграму"};
-{const NAMES={auto:["half","Авто"],light:["sun","Світла"],dark:["moon","Темна"]},ORIG=new WeakMap(),KEYT="atlas-diagram-theme";
+ saved();$("fm").textContent="Saved to «"+SRC+"»: put the file next to the model and regenerate the diagram"};
+{const NAMES={auto:["half","Auto"],light:["sun","Light"],dark:["moon","Dark"]},ORIG=new WeakMap(),KEYT="atlas-diagram-theme";
  const apply=m=>{document.documentElement.dataset.theme=m;document.documentElement.style.colorScheme=m==="auto"?"":m;lbl($("th"),...NAMES[m]);
   for(const sh of document.styleSheets){let rs;try{rs=sh.cssRules}catch(e){continue}
    for(const r of rs){if(r.type!==CSSRule.MEDIA_RULE)continue;if(!ORIG.has(r))ORIG.set(r,r.media.mediaText);const o=ORIG.get(r);if(!/prefers-color-scheme/.test(o))continue;
@@ -472,7 +476,7 @@ $("fs").onclick=async()=>{const json=JSON.stringify(EDITS,null,1);
   let L,S=s;if(l>=.8){L=.09+(1-l)*.9;S=s*.55;if(l>.99){h=222;S=.15;L=.09}}else if(s<.2){L=Math.max(.58,Math.min(.92,1-l+.05))}else{L=Math.min(.8,Math.max(l,.66))}
   const f=n=>{const k=(n+h/30)%12,a=S*Math.min(L,1-L),v=L-a*Math.max(-1,Math.min(k-3,9-k,1));return Math.round(v*255).toString(16).padStart(2,"0")};return"#"+f(0)+f(8)+f(4)};
  const appDark=()=>{const t=document.documentElement.dataset.theme;return t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme:dark)").matches)};
- const WN={auto:[["canvas","half"],"Авто"],light:[["canvas","sun"],"Світла"],dark:[["canvas","moon"],"Темна"]},KW="atlas-diagram-wtheme";let wm="auto";try{wm=localStorage.getItem(KW)||"auto"}catch(e){}if(!WN[wm])wm="auto";
+ const WN={auto:[["canvas","half"],"Auto"],light:[["canvas","sun"],"Light"],dark:[["canvas","moon"],"Dark"]},KW="atlas-diagram-wtheme";let wm="auto";try{wm=localStorage.getItem(KW)||"auto"}catch(e){}if(!WN[wm])wm="auto";
  const dark=()=>wm==="dark"||(wm==="auto"&&appDark());
  let busy=false;
  window.recolor=()=>{busy=false;const on=dark();$("d").dataset.w=on?"dark":"light";lbl($("wth"),...WN[wm]);const s=document.querySelector("#d svg");if(!s)return;
@@ -491,39 +495,39 @@ $("fs").onclick=async()=>{const json=JSON.stringify(EDITS,null,1);
  $("wth").onclick=()=>{wm=wm==="auto"?"light":wm==="light"?"dark":"auto";try{localStorage.setItem(KW,wm)}catch(e){}q()};
  window.wTheme={get:()=>wm,set:m=>{if(WN[m]){wm=m;try{localStorage.setItem(KW,wm)}catch(e){}q()}}};q()}
 if(!SERVER)["fe","fu","fs"].forEach(i=>{$(i).hidden=true});
-if(SERVER){$("fs").textContent="Зберегти правки";$("fy").hidden=false;$("fv").hidden=false;
+if(SERVER){$("fs").textContent="Save edits";$("fy").hidden=false;$("fv").hidden=false;
  {let stale=false;$("fv").onclick=()=>location.reload();
-  const poll=async()=>{if(document.hidden||stale||!window.VER)return;try{const r=await call("GET","/version");if(r.ok&&r.text!==window.VER){stale=true;$("fv").classList.add("stale");lbl($("fv"),"refresh","YAML змінився: оновити");$("fv").title="Файли на диску змінилися. Незбережені правки лишаться після оновлення."}}catch(e){}};
+  const poll=async()=>{if(document.hidden||stale||!window.VER)return;try{const r=await call("GET","/version");if(r.ok&&r.text!==window.VER){stale=true;$("fv").classList.add("stale");lbl($("fv"),"refresh","The YAML changed: reload");$("fv").title="The files on disk changed. Unsaved edits stay after the reload."}}catch(e){}};
   setInterval(poll,2500);document.addEventListener("visibilitychange",poll)}
- const Y=document.createElement("div");Y.id="y";Y.hidden=true;Y.setAttribute("role","dialog");Y.setAttribute("aria-label","Редактор YAML моделі");
- Y.innerHTML='<div class="yb"><b>YAML моделі</b> <span class="note">Зберігається лише якщо модель читається й проходить перевірку. Коментарі лишаються.</span><textarea id="yt" spellcheck="false" aria-label="YAML моделі"></textarea><pre id="ym" role="alert" hidden></pre><div><button type="button" id="ys">Перевірити й зберегти</button> <button type="button" id="yc">Закрити</button></div></div>';
+ const Y=document.createElement("div");Y.id="y";Y.hidden=true;Y.setAttribute("role","dialog");Y.setAttribute("aria-label","Model YAML editor");
+ Y.innerHTML='<div class="yb"><b>Model YAML</b> <span class="note">Saved only if the model reads and passes validation. Comments are kept.</span><textarea id="yt" spellcheck="false" aria-label="Model YAML"></textarea><pre id="ym" role="alert" hidden></pre><div><button type="button" id="ys">Validate and save</button> <button type="button" id="yc">Close</button></div></div>';
  document.body.append(Y);const yt=$("yt"),ym=$("ym");
  const close=()=>{Y.hidden=true;$("fy").focus()};
- $("fy").onclick=async()=>{Y.hidden=false;ym.hidden=true;yt.value="Завантаження…";const r=await call("GET","/model");yt.value=r.text;yt.focus()};
+ $("fy").onclick=async()=>{Y.hidden=false;ym.hidden=true;yt.value="Loading…";const r=await call("GET","/model");yt.value=r.text;yt.focus()};
  $("yc").onclick=close;
  Y.addEventListener("keydown",e=>{if(e.key==="Escape")close();if((e.ctrlKey||e.metaKey)&&e.key==="s"){e.preventDefault();$("ys").click()}});
  $("ys").onclick=async()=>{ym.hidden=true;const r=await call("PUT","/model",yt.value);
   if(!r.ok){ym.hidden=false;ym.textContent=r.text;return}location.reload()}}
-function structure(k,i){const box=el("div",undefined,"part");box.append(el("b","Структура (YAML)"));
- const isG=i.kind==="Контейнер",isD=i.kind==="Джерело",isN=!!i.role;
- if(isN||isD||isG){const l=el("label");l.append("Перемістити в контейнер: ");const s=el("select");
-  s.append(new Option("оберіть…",""),new Option("— без контейнера —","-"));
-  Object.keys(I).filter(x=>I[x].kind==="Контейнер"&&x!==k).forEach(x=>s.append(new Option(I[x].label,x)));
+function structure(k,i){const box=el("div",undefined,"part");box.append(el("b","Structure (YAML)"));
+ const isG=i.kind==="Container",isD=i.kind==="Source",isN=!!i.role;
+ if(isN||isD||isG){const l=el("label");l.append("Move to a container: ");const s=el("select");
+  s.append(new Option("choose…",""),new Option("— no container —","-"));
+  Object.keys(I).filter(x=>I[x].kind==="Container"&&x!==k).forEach(x=>s.append(new Option(I[x].label,x)));
   s.onchange=()=>{if(s.value)patch({op:"move",id:k,group:s.value==="-"?null:s.value})};l.append(s);box.append(l)}
- if(isN||isD||isG){const rn=el("button","✎ Змінити ідентифікатор","lnk");rn.type="button";
-  rn.onclick=async()=>{const r=await dlg({title:"Змінити ідентифікатор",text:"Усі посилання в YAML (sources, group, parent, edges) і файлі правок оновляться.",ok:"Перейменувати",fields:[{id:"to",label:"Новий ідентифікатор",value:k,required:true,pattern:"[A-Za-z0-9_]+",title:"Латинські літери, цифри, підкреслення",hint:"латиниця, цифри, _"}]});const to=r&&r.to;if(to&&to!==k){history.replaceState(null,"","#"+to);patch({op:"rename",id:k,to})}};box.append(rn)}
- if(isN||isD||isG){const d=el("button","Видалити з YAML","danger");d.type="button";
-  d.onclick=async()=>{if(await ask("Видалити «"+i.label+"» з YAML?\nРазом із нею зникнуть усі її лінії; вкладені рамки та джерела перейдуть до батьківського контейнера, а коробки без джерела стануть «невідоме».","Видалити"))patch({op:"delete",id:k})};box.append(d)}
+ if(isN||isD||isG){const rn=el("button","✎ Change the identifier","lnk");rn.type="button";
+  rn.onclick=async()=>{const r=await dlg({title:"Change the identifier",text:"All references in the YAML (sources, group, parent, edges) and in the edits file will be updated.",ok:"Rename",fields:[{id:"to",label:"New identifier",value:k,required:true,pattern:"[A-Za-z0-9_]+",title:"Latin letters, digits, underscore",hint:"Latin letters, digits, _"}]});const to=r&&r.to;if(to&&to!==k){history.replaceState(null,"","#"+to);patch({op:"rename",id:k,to})}};box.append(rn)}
+ if(isN||isD||isG){const d=el("button","Delete from the YAML","danger");d.type="button";
+  d.onclick=async()=>{if(await ask("Delete «"+i.label+"» from the YAML?\nAll its lines go with it; nested boxes and sources move to the parent container, and boxes without a source become «unknown».","Delete"))patch({op:"delete",id:k})};box.append(d)}
  return box}
-const FORMATS=[["word","Word"],["excel","Excel"],["google_doc","Google Docs"],["google_sheet","Google Sheets"],["google_slides","Google Slides"],["powerpoint","PowerPoint"],["pdf","PDF"],["text","Текст"],["text_images","Текст із зображеннями"],["image","Зображення"],["other","Інше"]];
+const FORMATS=[["word","Word"],["excel","Excel"],["google_doc","Google Docs"],["google_sheet","Google Sheets"],["google_slides","Google Slides"],["powerpoint","PowerPoint"],["pdf","PDF"],["text","Text"],["text_images","Text with images"],["image","Images"],["other","Other"]];
 // Edit or add one document part of box `id` (p undefined: a new one); the YAML patch runs inside the dialog, a refusal shows in it.
 function partForm(id,idx,p){const cur=p||{name:"",format_key:"other",detail:"",example:"",export:true};
- return dlg({title:p?"Частина документа":"Нова частина документа",ok:p?"Зберегти":"Додати",fields:[
-  {id:"name",label:"Назва",value:cur.name,required:true},
-  {id:"format",label:"Формат",value:cur.format_key,options:FORMATS},
-  {id:"detail",label:"Опис",value:cur.detail,multi:true},
-  {id:"example",label:"Приклад",value:cur.example,multi:true},
-  {id:"export",label:"входить в експорт (--documents marked)",value:cur.export!==false,check:true}],
+ return dlg({title:p?"Document part":"New document part",ok:p?"Save":"Add",fields:[
+  {id:"name",label:"Name",value:cur.name,required:true},
+  {id:"format",label:"Format",value:cur.format_key,options:FORMATS},
+  {id:"detail",label:"Description",value:cur.detail,multi:true},
+  {id:"example",label:"Example",value:cur.example,multi:true},
+  {id:"export",label:"in the export (--documents marked)",value:cur.export!==false,check:true}],
   submit:async v=>{let op;
    if(!p){const f={name:v.name,format:v.format};if(v.detail)f.detail=v.detail;if(v.example)f.example=v.example;if(!v.export)f.export=false;op={op:"part_add",id,fields:f}}
    else{const ops=[];const set=(key,value)=>ops.push({op:"part_set",id,index:idx,key,value});
@@ -534,40 +538,40 @@ function partForm(id,idx,p){const cur=p||{name:"",format_key:"other",detail:"",e
    const r=await call("POST","/patch",JSON.stringify(op));if(r.ok){location.reload();return null}return r.text}})}
 // Add or edit one glossary term; the YAML patch runs inside the dialog.
 function termForm(e){const cur=e||{term:"",full:"",detail:""};
- return dlg({title:e?"Термін глосарія":"Новий термін",ok:e?"Зберегти":"Додати",fields:[
-  {id:"term",label:"Скорочення (як у назвах)",value:cur.term,required:true},
-  {id:"full",label:"Що означає",value:cur.full,required:true},
-  {id:"detail",label:"Пояснення",value:cur.detail||"",multi:true}],
+ return dlg({title:e?"Glossary term":"New term",ok:e?"Save":"Add",fields:[
+  {id:"term",label:"Abbreviation (as in the names)",value:cur.term,required:true},
+  {id:"full",label:"Meaning",value:cur.full,required:true},
+  {id:"detail",label:"Explanation",value:cur.detail||"",multi:true}],
   submit:async v=>{const op=e?{op:"glossary_set",term:e.term,new_term:v.term.trim(),full:v.full.trim(),detail:v.detail}:{op:"glossary_add",term:v.term.trim(),full:v.full.trim(),detail:v.detail};
    if(e&&v.term.trim()===e.term&&v.full.trim()===e.full&&v.detail===(e.detail||""))return null;
    const r=await call("POST","/patch",JSON.stringify(op));if(r.ok){location.reload();return null}return r.text}})}
 // ==== Kinds and language panel (edit mode, serve): kinds: shape/stereotype/line style/width and lang: as line patches ====
-function kindsPanel(){const M=I._model||{};const KS=M.kinds||{};const d=el("div",undefined,"links kp");d.append(el("b","Види й мова"));
+function kindsPanel(){const M=I._model||{};const KS=M.kinds||{};const d=el("div",undefined,"links kp");d.append(el("b","Kinds and language"));
  const sel=(label,opts,cur,onset)=>{const l=el("label");l.append(label+" ");const s=el("select");opts.forEach(([v,t])=>{const o=el("option",t);o.value=v;s.append(o)});s.value=cur;s.onchange=()=>onset(s.value);l.append(s);return l};
- const lang=sel("Мова",[["uk","UK"],["en","EN"]],M.lang||"en",v=>patch({op:"lang_set",value:v==="en"?null:v}));lang.className="kprow";d.append(lang);
- const shapes=[["","типова"],["rect","rect"],["rounded","rounded"],["component","component"],["artifact","artifact"],["database","database"],["note","note"],["actor","actor"]];
- const lines=[["","типова"],["solid","solid"],["dashed","dashed"],["dotted","dotted"]];
- const widths=[["","типова"],...[1,2,3,4,5,6,7,8].map(n=>[String(n),String(n)])];
- [["source","Джерело"],["document","Документ"],["datum","Дані"],["program","Програма"],["operation","Операція"]].forEach(([k,name])=>{
+ const lang=sel("Language",[["uk","UK"],["en","EN"]],M.lang||"en",v=>patch({op:"lang_set",value:v==="en"?null:v}));lang.className="kprow";d.append(lang);
+ const shapes=[["","default"],["rect","rect"],["rounded","rounded"],["component","component"],["artifact","artifact"],["database","database"],["note","note"],["actor","actor"]];
+ const lines=[["","default"],["solid","solid"],["dashed","dashed"],["dotted","dotted"]];
+ const widths=[["","default"],...[1,2,3,4,5,6,7,8].map(n=>[String(n),String(n)])];
+ [["source","Source"],["document","Document"],["datum","Data"],["program","Program"],["operation","Operation"]].forEach(([k,name])=>{
   const cur=KS[k]||{};const set=(key,v)=>patch({op:"kind_set",kind:k,key,value:v===""||v===false?null:v});
   const r=el("div",undefined,"kprow");r.append(el("b",name+": "));
-  r.append(sel("форма",shapes,cur.shape||"",v=>set("shape",v)),"  ");
-  const c=el("label","  ","chk");const cb=el("input");cb.type="checkbox";cb.checked=!!cur.stereotype;cb.onchange=()=>set("stereotype",cb.checked);c.prepend(cb);c.append("стереотип");r.append(c,"  ");
-  r.append(sel("лінія",lines,cur.line_style||"",v=>set("line_style",v)),"  ");
-  r.append(sel("товщина",widths,cur.line_width?String(cur.line_width):"",v=>set("line_width",v===""?"":Number(v))));d.append(r)});
+  r.append(sel("shape",shapes,cur.shape||"",v=>set("shape",v)),"  ");
+  const c=el("label","  ","chk");const cb=el("input");cb.type="checkbox";cb.checked=!!cur.stereotype;cb.onchange=()=>set("stereotype",cb.checked);c.prepend(cb);c.append("stereotype");r.append(c,"  ");
+  r.append(sel("line",lines,cur.line_style||"",v=>set("line_style",v)),"  ");
+  r.append(sel("width",widths,cur.line_width?String(cur.line_width):"",v=>set("line_width",v===""?"":Number(v))));d.append(r)});
  return d}
 // ==== end of the kinds and language panel ====
-async function patch(op){$("fm").textContent="Змінюю YAML…";
+async function patch(op){$("fm").textContent="Changing the YAML…";
  try{const r=await call("POST","/patch",JSON.stringify(op));
-  if(!r.ok){$("fm").textContent="Не змінено: "+r.text;note("Не змінено, файл лишився як був:\n"+r.text);return false}
-  location.reload();return true}catch(e){$("fm").textContent="Сервер не відповідає: "+e;return false}}
+  if(!r.ok){$("fm").textContent="Not changed: "+r.text;note("Not changed, the file is as it was:\n"+r.text);return false}
+  location.reload();return true}catch(e){$("fm").textContent="The server does not respond: "+e;return false}}
 if(SERVER){$("fad").hidden=false;$("fk").hidden=false;
- const A=document.createElement("div");A.id="a";A.className="mdl";A.hidden=true;A.setAttribute("role","dialog");A.setAttribute("aria-label","Додати до моделі");
- A.innerHTML='<form class="yb" id="af"><b>Додати до YAML</b><label>Що додати <select id="at"><option value="nodes">Рамку (документ, дані, програма, операція)</option><option value="source">Джерело</option><option value="groups">Контейнер</option></select></label><label>Назва <input id="al" required></label><label>Ідентифікатор <input id="ai" required pattern="[A-Za-z0-9_]+" title="Латинські літери, цифри, підкреслення"></label><label>Іконка <input id="an" size="4"></label><div data-for="nodes"><label>Вид <select id="ak"><option value="document">Документ</option><option value="datum">Дані</option><option value="program">Програма</option><option value="operation">Операція</option></select></label><label>Колонка <select id="ar"><option value="collector">Збір</option><option value="output">Результат</option><option value="consumer">Споживач</option></select></label><label>Джерела <select id="as" multiple size="4"></select></label><label class="chk"><input type="checkbox" id="au"> джерело невідоме</label></div><div data-for="source"><label>Колір <input type="color" id="ac" value="#0072B2"></label></div><label>Контейнер <select id="ag"></select></label><label>Опис <textarea id="ad" rows="3"></textarea></label><pre id="am" role="alert" hidden></pre><div><button type="submit">Додати й перевірити</button> <button type="button" id="ax">Закрити</button></div></form>';
+ const A=document.createElement("div");A.id="a";A.className="mdl";A.hidden=true;A.setAttribute("role","dialog");A.setAttribute("aria-label","Add to the model");
+ A.innerHTML='<form class="yb" id="af"><b>Add to the YAML</b><label>What to add <select id="at"><option value="nodes">Box (document, data, program, operation)</option><option value="source">Source</option><option value="groups">Container</option></select></label><label>Name <input id="al" required></label><label>Identifier <input id="ai" required pattern="[A-Za-z0-9_]+" title="Latin letters, digits, underscore"></label><label>Icon <input id="an" size="4"></label><div data-for="nodes"><label>Kind <select id="ak"><option value="document">Document</option><option value="datum">Data</option><option value="program">Program</option><option value="operation">Operation</option></select></label><label>Column <select id="ar"><option value="collector">Collection</option><option value="output">Result</option><option value="consumer">Consumer</option></select></label><label>Sources <select id="as" multiple size="4"></select></label><label class="chk"><input type="checkbox" id="au"> source unknown</label></div><div data-for="source"><label>Color <input type="color" id="ac" value="#0072B2"></label></div><label>Container <select id="ag"></select></label><label>Description <textarea id="ad" rows="3"></textarea></label><pre id="am" role="alert" hidden></pre><div><button type="submit">Add and validate</button> <button type="button" id="ax">Close</button></div></form>';
  document.body.append(A);
- const fill=()=>{const s=$("as");s.textContent="";const g=$("ag");g.textContent="";g.append(new Option("— без контейнера —",""));
-  Object.keys(I).forEach(x=>{if(x[0]==="_")return;if(I[x].kind==="Джерело"&&I[x].color)s.append(new Option(I[x].label,x));if(I[x].kind==="Контейнер")g.append(new Option(I[x].label,x))})};
- const sync=()=>{const t=$("at").value;A.querySelectorAll("[data-for]").forEach(d=>d.hidden=d.dataset.for!==t);$("ag").previousSibling.textContent=t==="groups"?"Вкладений у ":"Контейнер "};
+ const fill=()=>{const s=$("as");s.textContent="";const g=$("ag");g.textContent="";g.append(new Option("— no container —",""));
+  Object.keys(I).forEach(x=>{if(x[0]==="_")return;if(I[x].kind==="Source"&&I[x].color)s.append(new Option(I[x].label,x));if(I[x].kind==="Container")g.append(new Option(I[x].label,x))})};
+ const sync=()=>{const t=$("at").value;A.querySelectorAll("[data-for]").forEach(d=>d.hidden=d.dataset.for!==t);$("ag").previousSibling.textContent=t==="groups"?"Nested in ":"Container "};
  const closeA=()=>{A.hidden=true;$("fad").focus()};
  $("fad").onclick=()=>{fill();$("am").hidden=true;$("ai").value="new_"+Date.now().toString(36);sync();A.hidden=false;$("al").focus()};
  $("at").onchange=sync;$("ax").onclick=closeA;A.addEventListener("keydown",e=>{if(e.key==="Escape")closeA()});
@@ -578,18 +582,18 @@ if(SERVER){$("fad").hidden=false;$("fk").hidden=false;
   else if(t==="source"){f.kind="source";f.color=$("ac").value;if($("ag").value)f.group=$("ag").value}
   else if($("ag").value)f.parent=$("ag").value;
   const r=await call("POST","/patch",JSON.stringify({op:"add",section:t==="source"?"nodes":t,fields:f}));
-  if(!r.ok){$("am").hidden=false;$("am").textContent="Не додано, файл лишився як був:\n"+r.text;return}
+  if(!r.ok){$("am").hidden=false;$("am").textContent="Not added, the file is as it was:\n"+r.text;return}
   location.href=location.pathname+location.search+"#"+f.id;location.reload()};
  let CF=null;const nodeG=id=>V.querySelector("g.node[data-id='"+id+"']");
  const stop=()=>{if(CF){const g=nodeG(CF);if(g)g.classList.remove("pin")}CF=null};
  $("fk").onclick=()=>{const on=$("fk").getAttribute("aria-pressed")!=="true";$("fk").setAttribute("aria-pressed",on);stop();
-  $("fm").textContent=on?"Натисніть початок лінії, потім її кінець (Esc — вийти)":""};
+  $("fm").textContent=on?"Click the start of a line, then its end (Esc to leave)":""};
  const hit=async e=>{if($("fk").getAttribute("aria-pressed")!=="true")return;if(e.type==="keydown"&&e.key!=="Enter"&&e.key!==" ")return;
   const g=e.target.closest&&e.target.closest("g.node");if(!g)return;e.stopPropagation();e.preventDefault();const id=g.dataset.id;
-  if(!lineEnd(id)){$("fm").textContent="Лінія з’єднує лише рамки (документ, дані, програма, операція), не джерела й не згорнуті контейнери";return}
-  if(!CF){CF=id;g.classList.add("pin");$("fm").textContent="Початок: «"+I[id].label+"». Тепер натисніть кінець";return}
-  if(CF===id){stop();$("fm").textContent="Скасовано";return}
-  const from=CF;const r=await dlg({title:"Нова лінія",text:"«"+I[from].label+"» → «"+I[id].label+"»",ok:"З'єднати",fields:[{id:"label",label:"Підпис лінії",hint:"можна порожній"}]});stop();if(!r)return;
+  if(!lineEnd(id)){$("fm").textContent="A line joins boxes only (document, data, program, operation), not sources or collapsed containers";return}
+  if(!CF){CF=id;g.classList.add("pin");$("fm").textContent="Start: «"+I[id].label+"». Now click the end";return}
+  if(CF===id){stop();$("fm").textContent="Cancelled";return}
+  const from=CF;const r=await dlg({title:"New line",text:"«"+I[from].label+"» → «"+I[id].label+"»",ok:"Connect",fields:[{id:"label",label:"Line label",hint:"may be empty"}]});stop();if(!r)return;
   patch({op:"connect",from,to:id,label:r.label})};
  V.addEventListener("click",hit,true);V.addEventListener("keydown",hit,true);
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("fk").getAttribute("aria-pressed")==="true"){$("fk").click()}})}
@@ -624,10 +628,10 @@ function tip(id,x,y){const i=I[id];if(!i)return;T.textContent="";let cut=false;
  const fl=(i.attachments||[]).concat(...(i.parts||[]).map(p=>p.attachments||[]));
  if(fl.length)meta.append(iel("span","clip",String(fl.length)));
  if(meta.childNodes.length)T.append(meta);
- if(i.detail){const ls=i.detail.split("\n"),shown=ls.slice(0,4).map(l=>{if(l.length>90){cut=true;return l.slice(0,87)+"…"}return l});const d=el("div",undefined,"td");d.append(md(shown.join("\n")));T.append(d);if(ls.length>4){cut=true;T.append(el("div","… ще рядків: "+(ls.length-4),"tc"))}}
- if(fl.length){const n=fl.slice(0,3).map(a=>"• "+a.name).join("\n");T.append(el("div",n,"ta"));if(fl.length>3){cut=true;T.append(el("div","… ще файлів: "+(fl.length-3),"tc"))}}
+ if(i.detail){const ls=i.detail.split("\n"),shown=ls.slice(0,4).map(l=>{if(l.length>90){cut=true;return l.slice(0,87)+"…"}return l});const d=el("div",undefined,"td");d.append(md(shown.join("\n")));T.append(d);if(ls.length>4){cut=true;T.append(el("div","… more lines: "+(ls.length-4),"tc"))}}
+ if(fl.length){const n=fl.slice(0,3).map(a=>"• "+a.name).join("\n");T.append(el("div",n,"ta"));if(fl.length>3){cut=true;T.append(el("div","… more files: "+(fl.length-3),"tc"))}}
  {const g=glos(i.label+"\n"+(i.detail||""));if(g.length)T.append(el("div",g.map(e=>e.term+" — "+e.full).join("\n"),"gl tg"))}
- T.append(el("div",cut?"Натисніть — повний текст і шлях у панелі знизу":"Натисніть — деталі й шлях у панелі знизу","tf"));
+ T.append(el("div",cut?"Click — full text and path in the panel below":"Click — details and path in the panel below","tf"));
  T.hidden=false;T.style.left="0";T.style.top="0";const r=T.getBoundingClientRect();
  T.style.left=Math.min(x+14,innerWidth-r.width-8)+"px";T.style.top=Math.min(y+14,innerHeight-r.height-8)+"px"}
 function bindNodes(){V.querySelectorAll("g.node,g.group").forEach(g=>{const id=g.dataset.id,node=g.classList.contains("node");
@@ -640,15 +644,15 @@ function bindNodes(){V.querySelectorAll("g.node,g.group").forEach(g=>{const id=g
  g.addEventListener("focus",()=>{if(node)focusOn(id)});
  g.addEventListener("blur",unfocus)});}
 /* drag and drop: a file onto a box attaches it; a box onto a container moves it (edit mode, serve) */
-const bucketOf=i=>i.kind==="Контейнер"?"groups":i.kind==="Джерело"?"divisions":"nodes";
+const bucketOf=i=>i.kind==="Container"?"groups":i.kind==="Source"?"divisions":"nodes";
 const hasFiles=e=>e.dataTransfer&&[...(e.dataTransfer.types||[])].includes("Files");
 let DROP=null;const dropMark=g=>{if(DROP&&DROP!==g)DROP.classList.remove("drop");DROP=g;if(g)g.classList.add("drop")};
 const boxAt=(x,y,sel)=>{const e=document.elementsFromPoint(x,y).find(n=>n.closest&&n.closest(sel));return e?e.closest(sel):null};
 document.addEventListener("dragover",e=>{if(!hasFiles(e))return;e.preventDefault();const g=ED?boxAt(e.clientX,e.clientY,"g.node"):null;e.dataTransfer.dropEffect=g&&I[g.dataset.id]&&g.dataset.id!=="unknown"?"copy":"none";dropMark(g)});
 document.addEventListener("dragleave",e=>{if(!e.relatedTarget)dropMark(null)});
 document.addEventListener("drop",e=>{if(!hasFiles(e))return;e.preventDefault();const g=ED?boxAt(e.clientX,e.clientY,"g.node"):null;dropMark(null);
- if(!ED){note("Щоб додати файл, увімкніть «✎ Редагувати» і киньте його на рамку.");return}
- const id=g&&g.dataset.id,i=id&&I[id];if(!i||id==="unknown"){note("Киньте файл на рамку або джерело.");return}
+ if(!ED){note("To add a file, turn on «✎ Edit» and drop it on a box.");return}
+ const id=g&&g.dataset.id,i=id&&I[id];if(!i||id==="unknown"){note("Drop the file on a box or a source.");return}
  [...e.dataTransfer.files].forEach(f=>attachFile(bucketOf(i),id,i,f))});
 (()=>{let st=null,ghost=null,moved=false;
  V.addEventListener("pointerdown",e=>{if(!(ED&&SERVER)||e.button!==0)return;const g=e.target.closest&&e.target.closest("g.node");if(!g||g.dataset.id==="unknown"||g.dataset.id.startsWith("fold-"))return;st={id:g.dataset.id,x:e.clientX,y:e.clientY,sh:e.shiftKey};moved=false});
@@ -658,15 +662,15 @@ document.addEventListener("drop",e=>{if(!hasFiles(e))return;e.preventDefault();c
   if(was){const stop=ev=>{ev.stopPropagation();ev.preventDefault()};window.addEventListener("click",stop,{capture:true,once:true});setTimeout(()=>window.removeEventListener("click",stop,true),0);
    const nm=x=>(I[x]||{}).label||x;
    if(target&&target.matches("g.node")){const tid=target.dataset.id;
-    if(sh){if(!lineEnd(id)||!lineEnd(tid)){note("Лінія з’єднує лише рамки, не джерела й не згорнуті контейнери");return}if(await ask("Провести лінію «"+nm(id)+"» → «"+nm(tid)+"»?","З’єднати"))patch({op:"connect",from:id,to:tid,label:""});return}
+    if(sh){if(!lineEnd(id)||!lineEnd(tid)){note("A line joins boxes only, not sources or collapsed containers");return}if(await ask("Draw a line «"+nm(id)+"» → «"+nm(tid)+"»?","Connect"))patch({op:"connect",from:id,to:tid,label:""});return}
     const tg=boxAt(px,py,"g.group"),gid=tg?tg.dataset.id:null;
-    const r1=await call("POST","/patch",JSON.stringify({op:"move",id,group:gid}));if(!r1.ok){note("Не змінено:\n"+r1.text);return}
-    const r2=await call("POST","/patch",JSON.stringify({op:"order",id,before:tid}));if(!r2.ok){note("Не змінено:\n"+r2.text);return}
+    const r1=await call("POST","/patch",JSON.stringify({op:"move",id,group:gid}));if(!r1.ok){note("Not changed:\n"+r1.text);return}
+    const r2=await call("POST","/patch",JSON.stringify({op:"order",id,before:tid}));if(!r2.ok){note("Not changed:\n"+r2.text);return}
     location.reload();return}
-   if(target&&await ask("Перенести «"+nm(id)+"» в «"+nm(target.dataset.id)+"»?","Перенести"))patch({op:"move",id,group:target.dataset.id});
+   if(target&&await ask("Move «"+nm(id)+"» into «"+nm(target.dataset.id)+"»?","Move"))patch({op:"move",id,group:target.dataset.id});
    else if(!target&&!sh&&V.contains(document.elementFromPoint(px,py))){const nd=V.querySelector("g[data-id='"+id+"']");if(nd){const r=nd.getBoundingClientRect();
     const inside=document.elementsFromPoint(r.left+r.width/2,r.top+r.height/2).some(n=>n.closest&&n.closest("g.group"));
-    if(inside&&await ask("Винести «"+nm(id)+"» з контейнера на верхній рівень?","Винести"))patch({op:"move",id,group:null})}}}};
+    if(inside&&await ask("Take «"+nm(id)+"» out of its container to the top level?","Take out"))patch({op:"move",id,group:null})}}}};
  document.addEventListener("pointerup",end);document.addEventListener("pointercancel",()=>{if(st){st=null;moved=false;if(ghost){ghost.remove();ghost=null}V.classList.remove("moving");dropMark(null)}});
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&st&&moved){st=null;moved=false;if(ghost){ghost.remove();ghost=null}V.classList.remove("moving");dropMark(null)}})})();
 /* --- nudge (pos: {dx, dy}) begin: Alt+drag a box in edit mode moves it on the 24 px grid; saved as `pos` in the YAML --- */
@@ -683,8 +687,8 @@ document.addEventListener("drop",e=>{if(!hasFiles(e))return;e.preventDefault();c
   const stop=ev=>{ev.stopPropagation();ev.preventDefault()};window.addEventListener("click",stop,{capture:true,once:true});setTimeout(()=>window.removeEventListener("click",stop,true),0);
   const it=entry(s.id),old=it.pos?{...it.pos}:null,p={dx:cap((old?old.dx||0:0)+s.dx),dy:cap((old?old.dy||0:0)+s.dy)};
   setEdit(I[s.id]?bucketOf(I[s.id]):"nodes",s.id,"pos",p);if(p.dx||p.dy)it.pos=p;else delete it.pos;
-  if(WX){back(s);if(!relayout()){if(old)it.pos=old;else delete it.pos;note("Перемалювати не вдалося; зсув з’явиться після збереження правок.")}}
-  else note("Зсув {dx: "+p.dx+", dy: "+p.dy+"} збережеться з правками; лінії перемалюються після збереження.")});
+  if(WX){back(s);if(!relayout()){if(old)it.pos=old;else delete it.pos;note("Could not redraw; the offset appears once the edits are saved.")}}
+  else note("The offset {dx: "+p.dx+", dy: "+p.dy+"} is kept with the edits; the lines are redrawn after saving.")});
  document.addEventListener("pointercancel",()=>{if(nu){back(nu);nu=null}});
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&nu){back(nu);nu=null}})})();
 /* --- nudge end --- */
@@ -711,10 +715,10 @@ function rove(){const ns=[...V.querySelectorAll("g.node")];if(!ns.length)return;
  const nudge=(id,dx,dy)=>{const it=entry(id);if(!it||typeof relayout!=="function")return;
   const old=it.pos?{...it.pos}:null,p={dx:cap((old?old.dx||0:0)+dx),dy:cap((old?old.dy||0:0)+dy)};
   setEdit(bucketOf(I[id]),id,"pos",p);if(p.dx||p.dy)it.pos=p;else delete it.pos;
-  if(WX){if(!relayout()){if(old)it.pos=old;else delete it.pos;live("Перемалювати не вдалося");return}const n=ng(id);if(n)n.focus()}
+  if(WX){if(!relayout()){if(old)it.pos=old;else delete it.pos;live("Could not redraw");return}const n=ng(id);if(n)n.focus()}
   else{const n=ng(id);if(n){if(n.__tf===undefined){n.__tf=n.getAttribute("transform")||"";n.__pb=old?{...old}:{dx:0,dy:0}}
     n.setAttribute("transform","translate("+(p.dx-n.__pb.dx)+" "+(p.dy-n.__pb.dy)+")"+(n.__tf?" "+n.__tf:""))}}
-  live(I[id].label+": зсув dx "+p.dx+", dy "+p.dy)};
+  live(I[id].label+": offset dx "+p.dx+", dy "+p.dy)};
  document.addEventListener("keydown",e=>{const t=e.target;if(!t||!t.closest||document.querySelector(".mdl:not([hidden])"))return;
   if(e.key==="Escape"&&P.contains(t)&&t.tagName!=="SELECT"&&P.dataset.k){const k=P.dataset.k;closePanel();const n=ng(k);if(n)n.focus();return}
   const ed=t.closest("g.edge,g.trunk"),efrom=ed&&(ed.dataset.from||ed.dataset.source);
@@ -726,7 +730,7 @@ function rove(){const ns=[...V.querySelectorAll("g.node")];if(!ns.length)return;
   const g=t.closest("g.node");if(!g||!V.contains(g)||g!==t)return;const id=g.dataset.id;
   if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key==="l"||e.key==="L")){
    const all=[...V.querySelectorAll("g.edge,g.trunk")],fr=x=>x.dataset.from||x.dataset.source,ls=[...all.filter(x=>fr(x)===id),...all.filter(x=>x.dataset.to===id&&fr(x)!==id)];
-   if(!ls.length){live("Ліній немає");return}e.preventDefault();
+   if(!ls.length){live("No lines");return}e.preventDefault();
    cyc=cyc.id===id?cyc:{id,i:-1};cyc.i=(cyc.i+(e.key==="L"?-1:1)+ls.length)%ls.length;ls[cyc.i].focus();return}
   if(!(ED&&SERVER)||id==="unknown"||id.startsWith("fold-")||!I[id])return;
   if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key==="e"||e.key==="E"||e.key==="F2")){e.preventDefault();
@@ -734,13 +738,13 @@ function rove(){const ns=[...V.querySelectorAll("g.node")];if(!ns.length)return;
   if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
    if(d&&entry(id)){e.preventDefault();nudge(id,d[0]*G,d[1]*G)}return}
   if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key==="Delete"){e.preventDefault();
-   ask("Видалити «"+I[id].label+"» з YAML?\nРазом із нею зникнуть усі її лінії; вкладені рамки та джерела перейдуть до батьківського контейнера, а коробки без джерела стануть «невідоме».","Видалити").then(ok=>{if(ok)patch({op:"delete",id})})}});
+   ask("Delete «"+I[id].label+"» from the YAML?\nAll its lines go with it; nested boxes and sources move to the parent container, and boxes without a source become «unknown».","Delete").then(ok=>{if(ok)patch({op:"delete",id})})}});
  /* high-contrast theme */
  const KEY="atlas-diagram-contrast",R=document.documentElement,mq=matchMedia("(prefers-contrast: more)");let st=null;try{st=localStorage.getItem(KEY)}catch(x){}
- let on=st===null?mq.matches:st==="1";const b=el("button","","hc");b.type="button";b.id="hc";b.title="Високий контраст для полотна й панелей (чорне на білому, чітка рамка)";$("th").after(b);
+ let on=st===null?mq.matches:st==="1";const b=el("button","","hc");b.type="button";b.id="hc";b.title="High contrast for the canvas and the panels (black on white, bold outlines)";$("th").after(b);
  const dark=()=>{const m=R.dataset.theme;return m==="dark"||(m!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches)};
  const apply=()=>{R.dataset.contrast=on?"high":"normal";if(on&&dark())R.setAttribute("data-hcd","");else R.removeAttribute("data-hcd");
-  b.textContent=on?"◐ Контраст: високий":"◐ Контраст";b.setAttribute("aria-pressed",String(on))};
+  b.textContent=on?"◐ Contrast: high":"◐ Contrast";b.setAttribute("aria-pressed",String(on))};
  b.onclick=()=>{on=!on;try{localStorage.setItem(KEY,on?"1":"0")}catch(x){}apply()};
  mq.addEventListener("change",()=>{let s=null;try{s=localStorage.getItem(KEY)}catch(x){}if(s===null){on=mq.matches;apply()}});
  matchMedia("(prefers-color-scheme: dark)").addEventListener("change",apply);$("th").addEventListener("click",apply);apply()})();
@@ -765,7 +769,7 @@ const doSearch=()=>{const q=low($("sq").value.trim());V.querySelectorAll(".sqh,.
  V.querySelectorAll("g.node,g.group").forEach(g=>{const i=I[g.dataset.id]||{};if(low(g.dataset.id+" "+i.label+" "+(i.detail||"")+" "+(i.tags||[]).join(" ")).includes(q)){g.classList.add("sqh");first=first||g;cnt++;
   if(g.matches("g.node"))ids.add(g.dataset.id);else V.querySelectorAll("g.node").forEach(n=>{if((n.dataset.groups||"").split(" ").includes(g.dataset.id))ids.add(n.dataset.id)})}});
  if(first&&$("sp").getAttribute("aria-pressed")==="true")pathMark(ids);
- live.textContent=cnt?"Знайдено: "+cnt:"Нічого не знайдено";
+ live.textContent=cnt?"Found: "+cnt:"Nothing found";
  if(first){first.scrollIntoView({block:"center",inline:"center"})}};
 window.doSearch=doSearch;$("sq").oninput=doSearch;
 $("sp").onclick=()=>{const on=$("sp").getAttribute("aria-pressed")!=="true";$("sp").setAttribute("aria-pressed",on);doSearch()};
@@ -795,47 +799,47 @@ if(SERVER){$("ud").hidden=false;$("rd").hidden=false;const hist=async u=>{const 
  $("ud").onclick=()=>hist("/undo");$("rd").onclick=()=>hist("/redo");
  document.addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||"")||document.querySelector(".mdl:not([hidden])"))return;const k=e.key.toLowerCase();if(k==="z"&&!e.shiftKey){e.preventDefault();$("ud").click()}else if(k==="y"||(k==="z"&&e.shiftKey)){e.preventDefault();$("rd").click()}})}})();
 /* BEGIN compare with a git revision (serve only; GET /diff) */
-if(SERVER){const cb=el("button","⇄ Порівняти","");cb.type="button";cb.id="cmp";cb.title="Порівняти модель із версією з git: додане, видалене, змінене";
- const ci=el("input");ci.type="search";ci.id="cmr";ci.value="HEAD";ci.size=8;ci.setAttribute("aria-label","Ревізія git");ci.title="Ревізія git: HEAD, гілка, тег або коміт";
+if(SERVER){const cb=el("button","⇄ Compare","");cb.type="button";cb.id="cmp";cb.title="Compare the model with a git version: added, removed, changed";
+ const ci=el("input");ci.type="search";ci.id="cmr";ci.value="HEAD";ci.size=8;ci.setAttribute("aria-label","Git revision");ci.title="Git revision: HEAD, a branch, a tag or a commit";
  $("fv").after(cb);cb.after(ci);let SV=null;
  const back=()=>{if(!SV)return;V.textContent="";V.append(SV.nodes);if(SV.vb)V.setAttribute("viewBox",SV.vb);else V.removeAttribute("viewBox");P.textContent="";P.append(SV.panel);P.className=SV.pc;if(SV.k)P.dataset.k=SV.k;
-  W0=SV.w0;zoom(Z);SV=null;cb.textContent="⇄ Порівняти";cb.setAttribute("aria-pressed","false");ci.disabled=false;$("live").textContent="Звичайний вигляд"};
+  W0=SV.w0;zoom(Z);SV=null;cb.textContent="⇄ Compare";cb.setAttribute("aria-pressed","false");ci.disabled=false;$("live").textContent="Normal view"};
  cb.setAttribute("aria-pressed","false");
  const sym={"+":"+","-":"−","~":"~"};
- const listPanel=(d)=>{P.textContent="";P.className="";delete P.dataset.k;const bk=el("button","← Назад до моделі","lnk");bk.type="button";bk.onclick=back;P.append(bk);
-  P.append(el("b","Порівняння з "+d.rev+": змін "+d.count));
-  if(!d.count){P.append(el("div","Моделі однакові."));return}
+ const listPanel=(d)=>{P.textContent="";P.className="";delete P.dataset.k;const bk=el("button","← Back to the model","lnk");bk.type="button";bk.onclick=back;P.append(bk);
+  P.append(el("b","Compared with "+d.rev+": changes "+d.count));
+  if(!d.count){P.append(el("div","The models are the same."));return}
   const ul=el("ul",undefined,"dflist");ul.style.cssText="list-style:none;padding:0;margin:8px 0;font:13px ui-monospace,monospace;white-space:pre-wrap";
   d.text.split("\n").filter(Boolean).forEach(l=>{const li=el("li",sym[l[0]]!==undefined?sym[l[0]]+l.slice(1):l);li.style.cssText="margin:3px 0;padding-left:4px;border-left:4px solid "+(l[0]==="+"?"#1b7f3b":l[0]==="-"?"#b42318":"#b7791f");ul.append(li)});P.append(ul)};
  cb.onclick=async()=>{if(SV){back();return}
-  if(ED){note("Спершу вимкніть редагування");return}
+  if(ED){note("Turn editing off first");return}
   cb.disabled=true;const rev=ci.value.trim()||"HEAD";
   try{const r=await fetch("/diff?t="+encodeURIComponent(SERVER)+"&rev="+encodeURIComponent(rev)),t=await r.text();
-   if(!r.ok){note("Не вдалося порівняти: "+t);return}
+   if(!r.ok){note("Could not compare: "+t);return}
    const d=JSON.parse(t),s=new DOMParser().parseFromString(d.svg,"image/svg+xml").documentElement;
-   if(!s||s.nodeName!=="svg"){note("Не вдалося порівняти: "+"немає малюнка");return}
+   if(!s||s.nodeName!=="svg"){note("Could not compare: no picture");return}
    const nodes=document.createDocumentFragment();while(V.firstChild)nodes.append(V.firstChild);
    const panel=document.createDocumentFragment();while(P.firstChild)panel.append(P.firstChild);
    SV={nodes,panel,pc:P.className,k:P.dataset.k,vb:V.getAttribute("viewBox"),w0:W0};
    [...s.childNodes].forEach(c=>V.append(document.importNode(c,true)));V.setAttribute("viewBox",s.getAttribute("viewBox"));
-   W0=V.viewBox.baseVal.width;zoom(Z);listPanel(d);cb.textContent="↩ Звичайний вигляд";cb.setAttribute("aria-pressed","true");ci.disabled=true;$("live").textContent="Порівняння: змін "+d.count;
-  }catch(e){note("Сервер не відповідає: "+e)}finally{cb.disabled=false}};
+   W0=V.viewBox.baseVal.width;zoom(Z);listPanel(d);cb.textContent="↩ Normal view";cb.setAttribute("aria-pressed","true");ci.disabled=true;$("live").textContent="Comparison: changes "+d.count;
+  }catch(e){note("The server does not respond: "+e)}finally{cb.disabled=false}};
  ci.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();cb.click()}};}
 /* END compare with a git revision */
 /* lines: hover, click */
 function edgeInfo(e){const a=I[e.dataset.from],b=I[e.dataset.to];if(!a||!b)return null;const o=(a.out||[]).find(x=>x.id===e.dataset.to)||{};return {a,b,line:o.line||"",covered:e.dataset.covered==="1",o}}
-function edgeTip(e,x,y){const d=edgeInfo(e);if(!d)return;T.textContent="";T.append(el("b",d.a.label+" → "+d.b.label));if(d.line)T.append(el("div",d.line));{const n=edgesAt(x,y).length;T.append(el("div",n>1?"Тут "+n+" ліній: натисніть, щоб обрати":"Натисніть, щоб відкрити лінію","gl"))}
+function edgeTip(e,x,y){const d=edgeInfo(e);if(!d)return;T.textContent="";T.append(el("b",d.a.label+" → "+d.b.label));if(d.line)T.append(el("div",d.line));{const n=edgesAt(x,y).length;T.append(el("div",n>1?"Lines here: "+n+", click to choose one":"Click to open the line","gl"))}
  T.hidden=false;T.style.left="0";T.style.top="0";const r=T.getBoundingClientRect();T.style.left=Math.min(x+14,innerWidth-r.width-8)+"px";T.style.top=Math.min(y+14,innerHeight-r.height-8)+"px"}
 function showEdge(e){const d=edgeInfo(e);if(!d)return;P.textContent="";delete P.dataset.k;
- {const x=el("button","✕","pclose");x.type="button";x.title="Закрити (Esc)";x.setAttribute("aria-label","Закрити");x.onclick=closePanel;P.append(x)}
- P.append(el("b","Лінія: "+d.a.label+" → "+d.b.label,"ptitle"));
+ {const x=el("button","✕","pclose");x.type="button";x.title="Close (Esc)";x.setAttribute("aria-label","Close");x.onclick=closePanel;P.append(x)}
+ P.append(el("b","Line: "+d.a.label+" → "+d.b.label,"ptitle tr"));
  const m=el("div",undefined,"meta");if(d.line)m.append(chip(d.line));P.append(m);
- const r=el("div",undefined,"row");[["Звідки",e.dataset.from],["Куди",e.dataset.to]].forEach(([t,id])=>{const bt=el("button",I[id].label,"chip");bt.type="button";bt.onclick=()=>go(id);r.append(el("span",t,"rl"),bt)});P.append(r);
- if(ED&&d.o.key){const l=linkList("Правка лінії",[d.o],true);if(l)P.append(l)}}
+ const r=el("div",undefined,"row");[["From",e.dataset.from],["To",e.dataset.to]].forEach(([t,id])=>{const bt=el("button",I[id].label,"chip");bt.type="button";bt.onclick=()=>go(id);r.append(el("span",t,"rl"),bt)});P.append(r);
+ if(ED&&d.o.key){const l=linkList("Edit the line",[d.o],true);if(l)P.append(l)}}
 function edgesAt(x,y){const out=[];document.elementsFromPoint(x,y).forEach(h=>{const g=h.closest&&h.closest("g.edge");if(g&&!out.includes(g))out.push(g)});return out}
 function showEdges(list){P.textContent="";delete P.dataset.k;
- {const x=el("button","✕","pclose");x.type="button";x.title="Закрити (Esc)";x.setAttribute("aria-label","Закрити");x.onclick=closePanel;P.append(x)}
- P.append(el("b","Тут збігається "+list.length+" ліній","ptitle"));P.append(el("div","Оберіть лінію.","note"));
+ {const x=el("button","✕","pclose");x.type="button";x.title="Close (Esc)";x.setAttribute("aria-label","Close");x.onclick=closePanel;P.append(x)}
+ P.append(el("b","Lines meeting here: "+list.length,"ptitle tr"));P.append(el("div","Choose a line.","note"));
  list.forEach(e=>{const d=edgeInfo(e);if(!d)return;const b=el("button",d.a.label+" → "+d.b.label+(d.line?" · "+d.line:""),"lnk");b.type="button";b.style.display="block";b.style.margin="6px 0";b.onclick=()=>{showEdge(e);pinEdge(e)};P.append(b)})}
 function pinEdge(e){V.querySelectorAll("g.edge.epin").forEach(x=>x.classList.remove("epin"));if(EP===e){EP=null}else{EP=e;e.classList.add("epin");PIN=null;V.querySelectorAll("g.node").forEach(n=>n.classList.remove("pin"))}unfocus()}
 function bindEdges(){V.querySelectorAll("g.edge").forEach(e=>{const pl=e.querySelector("path.ln");if(pl){const h=pl.cloneNode();h.setAttribute("class","lh");["stroke","stroke-width","marker-end"].forEach(a=>h.removeAttribute(a));e.append(h)}
@@ -866,7 +870,7 @@ function applyFilter(){const s=kept();V.classList.toggle("fl",!!s);V.classList.t
  V.querySelectorAll("g.edge").forEach(e=>e.classList.toggle("keep",!!s&&s.has(e.dataset.from)&&s.has(e.dataset.to)));
  V.querySelectorAll("g.trunk").forEach(t=>t.classList.toggle("keep",!!s&&s.has(t.dataset.source)&&t.dataset.to.split(" ").some(x=>s.has(x))));
  hops(s);
- $("fn").textContent=s?"Показано: "+V.querySelectorAll("g.node.keep").length+" із "+V.querySelectorAll("g.node").length:""}
+ $("fn").textContent=s?"Shown: "+V.querySelectorAll("g.node.keep").length+" / "+V.querySelectorAll("g.node").length:""}
 ["fd","fq","fx"].forEach(id=>$(id).addEventListener("input",applyFilter));
 $("fr").onclick=()=>{$("fd").value="";$("fq").value="";$("fx").checked=false;PIN=null;applyFilter();unfocus()};
 /* containers: fold in place */
@@ -881,25 +885,27 @@ function render(){
  V.querySelectorAll("g.node").forEach(n=>{const gs=(n.dataset.groups||"").split(" ").filter(Boolean),h=gs.some(x=>CL.has(x));nodeHid[n.dataset.id]=h;n.style.display=h?"none":""});
  V.querySelectorAll("g.edge").forEach(e=>{e.style.display=nodeHid[e.dataset.from]&&nodeHid[e.dataset.to]?"none":""});
  V.querySelectorAll("g.trunk").forEach(t=>{const all=t.dataset.to.split(" ").every(x=>nodeHid[x]);t.style.display=nodeHid[t.dataset.source]&&all?"none":""});
- $("fo").textContent=CL.size?"Розгорнути все":"Згорнути все";hsync();if(TV)buildTable()}
+ $("fo").textContent=CL.size?"Expand all":"Collapse all";hsync();if(TV)buildTable()}
 function toggle(id){if(WX){foldTo(FOLD.includes(id)?FOLD.filter(x=>x!==id):[...FOLD,id]);return}if(CL.has(id))CL.delete(id);else CL.add(id);render()}
 function bindFold(){GR=[...V.querySelectorAll("g.group")];COV={};GR.forEach(g=>{const r=g.querySelector("rect"),x=+r.getAttribute("x"),y=+r.getAttribute("y"),w=+r.getAttribute("width"),h=+r.getAttribute("height");
  const id=g.dataset.id,lab=g.getAttribute("aria-label");
- const t=document.createElementNS(NS,"g");t.setAttribute("class","tg");t.setAttribute("tabindex","0");t.setAttribute("role","button");t.setAttribute("aria-label","Згорнути або розгорнути: "+lab);
+ const t=document.createElementNS(NS,"g");t.setAttribute("class","tg");t.setAttribute("tabindex","0");t.setAttribute("role","button");t.setAttribute("aria-label","Collapse or expand: "+lab);
  const b=document.createElementNS(NS,"rect");[["x",x+w-26],["y",y+4],["width",20],["height",18],["rx",4]].forEach(([k,v])=>b.setAttribute(k,v));
  const tx=document.createElementNS(NS,"text");tx.setAttribute("x",x+w-16);tx.setAttribute("y",y+18);tx.setAttribute("text-anchor","middle");tx.textContent="−";
  t.append(b,tx);g.append(t);
  t.addEventListener("click",e=>{e.stopPropagation();toggle(id)});
  t.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();toggle(id)}});
- const n=(g.dataset.depth|0),cov=document.createElementNS(NS,"g");cov.setAttribute("class","cover");cov.setAttribute("tabindex","0");cov.setAttribute("role","button");cov.setAttribute("aria-label","Розгорнути: "+lab);cov.style.display="none";
+ const n=(g.dataset.depth|0),cov=document.createElementNS(NS,"g");cov.setAttribute("class","cover");cov.setAttribute("tabindex","0");cov.setAttribute("role","button");cov.setAttribute("aria-label","Expand: "+lab);cov.style.display="none";
  const cr=document.createElementNS(NS,"rect");[["x",x],["y",y],["width",w],["height",h],["rx",10]].forEach(([k,v])=>cr.setAttribute(k,v));
  const hd=(g.querySelector(":scope > text")||{}).textContent||lab,m=/^(.*?)\s*·\s*(\d+)\s*$/.exec(hd),nm=m?m[1]:hd,cnt=m?m[2]:"";
  const ct=document.createElementNS(NS,"text");ct.setAttribute("x",x+10);ct.setAttribute("y",y+20);
  const per=Math.max(6,Math.floor((w-20)/6.8)),ls=[];let cur="▸";
  nm.split(/\s+/).forEach(wd=>{if((cur+" "+wd).length>per&&cur!=="▸"){ls.push(cur);cur=wd}else cur+=" "+wd});ls.push(cur);
- ls.push((cnt?cnt+" "+(+cnt%10===1&&+cnt%100!==11?"рамка":(+cnt%10>1&&+cnt%10<5&&(+cnt%100<10||+cnt%100>20)?"рамки":"рамок"))+" · ":"")+"розгорнути");
+ /* the canvas pass cannot inflect a count: the hint is written in the canvas language of the moment */
+ const uk=window.atlasLang&&(w=>(w[1]==="auto"?w[0]:w[1])==="uk")(atlasLang.get());
+ ls.push(uk?(cnt?cnt+" "+(+cnt%10===1&&+cnt%100!==11?"рамка":(+cnt%10>1&&+cnt%10<5&&(+cnt%100<10||+cnt%100>20)?"рамки":"рамок"))+" · ":"")+"розгорнути":(cnt?cnt+(+cnt===1?" box":" boxes")+" · ":"")+"expand");
  ls.forEach((t,k)=>{const sp=document.createElementNS(NS,"tspan");sp.setAttribute("x",x+10);sp.setAttribute("dy",k?15:0);if(k===ls.length-1)sp.setAttribute("class","hint");sp.textContent=t;ct.append(sp)});
- const ti=document.createElementNS(NS,"title");ti.textContent=lab+" — згорнуто, натисніть, щоб розгорнути";
+ const ti=document.createElementNS(NS,"title");ti.textContent=lab+" — collapsed, click to expand";
  cr.setAttribute("height",Math.min(h,ls.length*15+14));
  cov.append(cr,ct,ti);COV[id]=cov;
  cov.addEventListener("click",()=>toggle(id));cov.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();toggle(id)}})});
@@ -909,13 +915,13 @@ $("f1").onclick=()=>{if(WX){foldTo(GINFO.filter(g=>g.parent).map(g=>g.id));retur
 /* flow animation */
 const RM=matchMedia("(prefers-reduced-motion: reduce)");
 $("ff").onclick=()=>{const on=!V.classList.contains("flow");V.classList.toggle("flow",on);$("ff").setAttribute("aria-pressed",on);
- lbl($("ff"),on?"pause":"play","Потік");$("fn").textContent=on&&RM.matches?"Анімацію вимкнено в системі (зменшення руху).":$("fn").textContent}
+ lbl($("ff"),on?"pause":"play","Flow");$("fn").textContent=on&&RM.matches?"Animation is off in the system (reduced motion).":$("fn").textContent}
 if(!RM.matches&&!$("ff").hidden)$("ff").click();
 if(GLS.length||SERVER){$("fg").hidden=false;$("fg").onclick=()=>{if(P.dataset.k==="_model")closePanel();else show("_model")}}
 
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){T.hidden=true;PIN=null;V.querySelectorAll("g.node").forEach(n=>n.classList.remove("pin"));V.classList.remove("dim")}});
 const sel=$("fd");F.forEach(f=>{const o=el("option",f.label);o.value=f.id;sel.append(o)});
-{const A=(I._model&&I._model.attachments)||[];if(A.length){const b=$("fa");b.hidden=false;lbl(b,"clip","Вкладення ("+A.length+")");b.onclick=()=>show("_model")}}
+{const A=(I._model&&I._model.attachments)||[];if(A.length){const b=$("fa");b.hidden=false;lbl(b,"clip","Attachments ("+A.length+")");b.onclick=()=>show("_model")}}
 $("zm").onclick=()=>{const z=$("z"),o=z.classList.toggle("open");$("zm").setAttribute("aria-expanded",o)};
 if(hid())show(hid());
 else if(!EMBED&&innerWidth>700&&I._model&&I._model.attachments&&I._model.attachments.length){show("_model")}
@@ -926,23 +932,23 @@ function sum(s){let h=2166136261;for(const b of new TextEncoder().encode(s))h=Ma
 function wasmRender(req){const enc=new TextEncoder().encode(JSON.stringify(req)),p=WX.alloc(enc.length);
  new Uint8Array(WX.memory.buffer,p,enc.length).set(enc);const r=WX.render(p,enc.length);WX.dealloc(p,enc.length);
  const ptr=Number(r>>32n),len=Number(r&0xffffffffn),out=new TextDecoder().decode(new Uint8Array(WX.memory.buffer,ptr,len).slice());WX.dealloc(ptr,len);return JSON.parse(out)}
-function foldInfo(){FOLD.forEach(g=>{const f="fold-"+g;if(!I[f]&&I[g])I[f]={...I[g],label:(I[g].icon?I[g].icon+" ":"")+I[g].label+" · згорнуто",_fold:g,in:[],out:[],parts:[],attachments:[]}})}
+function foldInfo(){FOLD.forEach(g=>{const f="fold-"+g;if(!I[f]&&I[g])I[f]={...I[g],label:(I[g].icon?I[g].icon+" ":"")+I[g].label+" · collapsed",_fold:g,in:[],out:[],parts:[],attachments:[]}})}
 let DENS="normal";
-function lineEnd(id){return !!I[id]&&I[id].kind!=="Джерело"&&I[id].kind!=="Контейнер"&&!id.startsWith("fold-")}
+function lineEnd(id){return !!I[id]&&I[id].kind!=="Source"&&I[id].kind!=="Container"&&!id.startsWith("fold-")}
 function relayout(){const r=wasmRender({model:MODEL,view:VIEW,hide:[],fold:FOLD,density:DENS,orientation:ORI});
- if(!r.ok){$("fn").textContent="Не вдалося перемалювати: "+r.error;return false}
+ if(!r.ok){$("fn").textContent="Could not redraw: "+r.error;return false}
  setWarn(r.warnings||[]);/* warnings badge: share.js */
  const d=new DOMParser().parseFromString(r.svg,"image/svg+xml").documentElement;
  ["viewBox","width","height"].forEach(a=>{if(d.hasAttribute(a))V.setAttribute(a,d.getAttribute(a))});
  V.replaceChildren(...[...d.childNodes].map(n=>document.importNode(n,true)));
  W0=V.viewBox.baseVal.width;zoom(Z);foldInfo();PIN=null;EP=null;V.classList.remove("dim");bind();applyFilter();marks();render();if($("sq").value)doSearch();mapDraw();if(TV)buildTable();return true}
-function foldTo(list){FOLD=list;if(relayout()){$("fo").textContent=FOLD.length?"Розгорнути все":"Згорнути все"}}
+function foldTo(list){FOLD=list;if(relayout()){$("fo").textContent=FOLD.length?"Expand all":"Collapse all"}}
 if(typeof WASM!=="undefined"&&WASM){
  WebAssembly.compile(Uint8Array.fromBase64?Uint8Array.fromBase64(WASM):Uint8Array.from(atob(WASM),c=>c.charCodeAt(0))).then(mod=>{const imp={};/* the module needs no host calls; stub whatever its dependencies declare */
   WebAssembly.Module.imports(mod).forEach(i=>{(imp[i.module]=imp[i.module]||{})[i.name]=()=>{throw new Error("wasm import "+i.name)}});
   return WebAssembly.instantiate(mod,imp)}).then(m=>{WX=m.exports;
   const r=wasmRender({model:MODEL,view:VIEW,hide:[],fold:[],orientation:ORI0});
-  if(!r.ok||sum(r.svg)!==SVG_SUM){WX=null;$("fn").textContent="Вбудований wasm застарів: перемальовування вимкнено (збірка: just wasm-build)";wasmReady(false)}
+  if(!r.ok||sum(r.svg)!==SVG_SUM){WX=null;$("fn").textContent="The embedded wasm is outdated: redrawing is off (build: just wasm-build)";wasmReady(false)}
   else{document.body.classList.add("wasm");$("ob").hidden=false;wasmReady(true)}}).catch(e=>{WX=null;console.warn("wasm",e);wasmReady(false)})}
 else wasmReady(false);
 function fxBuild(){V.querySelectorAll(".fx").forEach(x=>x.remove());
@@ -952,7 +958,7 @@ bind();
 render();
 "##;
 
-/// Keyboard focus for the lines and the high-contrast theme (toolbar «◐ Контраст»; `html[data-contrast=high]`, white on
+/// Keyboard focus for the lines and the high-contrast theme (toolbar «◐ Contrast»; `html[data-contrast=high]`, white on
 /// black with `data-hcd`). Colours are tokens: text/background 21:1, accent 8.6:1 or better; shapes keep their outline
 /// forms and dash patterns, so the picture reads in black and white too.
 const STYLE_A11Y: &str = "\
@@ -1149,7 +1155,14 @@ pub fn page_with(
         .nodes
         .iter()
         .filter(|p| p.shape == crate::layout::Shape::Source)
-        .map(|p| json!({"id": p.id, "label": p.lines.join(" ")}))
+        .map(|p| {
+            let label = if p.id == UNKNOWN_ID {
+                UNKNOWN_PAGE_LABEL.to_owned()
+            } else {
+                p.lines.join(" ")
+            };
+            json!({"id": p.id, "label": label})
+        })
         .collect();
     let lineage = model.uses_lineage();
     let has_sources = !sources.is_empty();
@@ -1166,7 +1179,7 @@ pub fn page_with(
         .to_string()
         .replace('<', "\\u003c");
     format!(
-        "<!doctype html><html lang=\"{lang}\"><head><meta http-equiv=\"Content-Security-Policy\" content=\"{CSP}\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>{}</title><style>{STYLE}{STYLE_CONTROLS}{STYLE_A11Y}</style></head><body>\n<div id=\"z\" role=\"toolbar\" aria-label=\"Масштаб, фільтри й контейнери\"><button type=\"button\" id=\"zm\" aria-expanded=\"false\" aria-controls=\"z\">☰ Меню</button><div class=\"grp\"><button type=\"button\" id=\"zo\" aria-label=\"Зменшити\">−</button><button type=\"button\" id=\"zf\" aria-label=\"На всю ширину\" title=\"На всю ширину (W)\">↔</button><button type=\"button\" id=\"za\" aria-label=\"Вмістити на екран\" title=\"Вмістити на екран (F)\">⤢</button><button type=\"button\" id=\"z1\" aria-label=\"Справжній розмір\">1:1</button><button type=\"button\" id=\"zi\" aria-label=\"Збільшити\">+</button><button type=\"button\" id=\"th\" title=\"Тема: авто, світла, темна\">{half} Авто</button><button type=\"button\" id=\"lg\" title=\"Мова / Language\">{globe} UK</button><button type=\"button\" id=\"wth\" title=\"Тема полотна: як у застосунку, світла, темна\">{canvas} {half} Авто</button><button type=\"button\" id=\"wlg\" title=\"Мова полотна: як у застосунку, UK, EN\">{canvas} {globe} =</button></div><div class=\"grp\"><label id=\"fdl\"{fdl}>Джерело <select id=\"fd\"><option value=\"\">усі</option></select></label><label>Пошук <input type=\"search\" id=\"fq\" placeholder=\"назва\"></label><label><input type=\"checkbox\" id=\"fx\"> сховати решту</label><button type=\"button\" id=\"fr\">Скинути</button></div><div class=\"grp\"><button type=\"button\" id=\"fo\">Згорнути все</button><button type=\"button\" id=\"f1\" title=\"Лишити тільки верхній рівень розгорнутим, вкладені згорнути\">Верхній рівень</button><input type=\"search\" id=\"sq\" placeholder=\"Пошук (/)\" aria-label=\"Пошук елемента\" size=\"12\"><button type=\"button\" id=\"sp\" aria-pressed=\"false\" title=\"Лише знайдені рамки та їхній шлях від джерел до споживачів\">Шлях</button><button type=\"button\" id=\"xs\" title=\"Зберегти вигляд як SVG\">SVG</button><button type=\"button\" id=\"xp\" title=\"Зберегти вигляд як PNG\">PNG</button><select id=\"xk\" aria-label=\"Масштаб PNG\" title=\"Масштаб PNG\"><option value=\"1\">1×</option><option value=\"2\" selected>2×</option><option value=\"3\">3×</option></select><button type=\"button\" id=\"mm\" title=\"Мінікарта (M)\">Карта</button><button type=\"button\" id=\"fz\" aria-pressed=\"false\" title=\"Повний екран (Z)\">{expand} Повний екран</button><button type=\"button\" id=\"ob\" hidden title=\"Орієнтація: колонки чи смуги\">Колонки</button><button type=\"button\" id=\"wb\" hidden>⚠</button><button type=\"button\" id=\"tv\" aria-pressed=\"false\" title=\"Показати діаграму як дві таблиці\">Таблиця</button><button type=\"button\" id=\"lk\" title=\"Скопіювати посилання на цей вигляд\">{link} Посилання</button><button type=\"button\" id=\"ud\" hidden title=\"Скасувати останню зміну YAML (Ctrl+Z)\">↶</button><button type=\"button\" id=\"rd\" hidden title=\"Повернути (Ctrl+Y)\">↷</button><button type=\"button\" id=\"ff\"{ffh} aria-pressed=\"false\">{play} Потік</button><button type=\"button\" id=\"fg\" hidden title=\"Скорочення й терміни моделі\">{book} Глосарій</button><button type=\"button\" id=\"fa\" hidden>{clip} Вкладення</button></div><div class=\"grp\"><button type=\"button\" id=\"fe\" aria-pressed=\"false\" title=\"Змінити текст, додати файли й посилання, виправити лінії\">✎ Редагувати</button><button type=\"button\" id=\"fu\" title=\"Скасувати правки, яких ще немає у файлі\">↶ Скасувати</button><button type=\"button\" id=\"fv\" hidden title=\"Прочитати YAML і файли з диска ще раз\">{refresh} Оновити</button><button type=\"button\" id=\"fy\" hidden title=\"Змінити сам YAML моделі й перемалювати\">YAML</button><button type=\"button\" id=\"fad\" hidden title=\"Додати рамку, джерело або контейнер у YAML\">+ Додати</button><button type=\"button\" id=\"fk\" hidden aria-pressed=\"false\" title=\"Натисніть початок, потім кінець лінії\">{link} З'єднати</button><button type=\"button\" id=\"fs\" title=\"Завантажити файл правок\">⬇ Зберегти правки</button><span id=\"fm\" role=\"status\"></span></div><span id=\"fn\" role=\"status\" aria-live=\"polite\"></span><span id=\"live\" class=\"sr\" role=\"status\" aria-live=\"polite\"></span></div>\n<button type=\"button\" id=\"fzx\" hidden title=\"Вийти з повного екрана (Esc)\">⤡ Вийти</button>\n<div id=\"d\" tabindex=\"0\" role=\"region\" aria-label=\"Діаграма\">{body}</div>\n<div id=\"tbl\" hidden></div>\n<div id=\"t\" role=\"tooltip\" hidden></div>\n<div id=\"p\"><b>Натисніть на рамку</b>, щоб закріпити весь її шлях і побачити деталі, частини документа, вкладення та приклад. Наведіть курсор, щоб підсвітити сусідні зв'язки. Кнопка «−» у куті контейнера згортає його. Стрілки на клавіатурі переходять між рамками. Вигляд: {}.</div>\n<button type=\"button\" id=\"pm\" hidden>↓ Ще нижче</button>
+        "<!doctype html><html lang=\"{lang}\"><head><meta http-equiv=\"Content-Security-Policy\" content=\"{CSP}\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>{}</title><style>{STYLE}{STYLE_CONTROLS}{STYLE_A11Y}</style></head><body>\n<div id=\"z\" role=\"toolbar\" aria-label=\"Zoom, filters and containers\"><button type=\"button\" id=\"zm\" aria-expanded=\"false\" aria-controls=\"z\">☰ Menu</button><div class=\"grp\"><button type=\"button\" id=\"zo\" aria-label=\"Zoom out\">−</button><button type=\"button\" id=\"zf\" aria-label=\"Fit width\" title=\"Fit width (W)\">↔</button><button type=\"button\" id=\"za\" aria-label=\"Fit to screen\" title=\"Fit to screen (F)\">⤢</button><button type=\"button\" id=\"z1\" aria-label=\"Actual size\">1:1</button><button type=\"button\" id=\"zi\" aria-label=\"Zoom in\">+</button><button type=\"button\" id=\"th\" title=\"Theme: auto, light, dark\">{half} Auto</button><button type=\"button\" id=\"lg\" title=\"Language / Мова\">{globe} EN</button><button type=\"button\" id=\"wth\" title=\"Canvas theme: as the app, light, dark\">{canvas} {half} Auto</button><button type=\"button\" id=\"wlg\" title=\"Canvas language: as the app, UK, EN\">{canvas} {globe} =</button></div><div class=\"grp\"><label id=\"fdl\"{fdl}>Source <select id=\"fd\"><option value=\"\">all</option></select></label><label>Search <input type=\"search\" id=\"fq\" placeholder=\"name\"></label><label><input type=\"checkbox\" id=\"fx\"> hide the rest</label><button type=\"button\" id=\"fr\">Reset</button></div><div class=\"grp\"><button type=\"button\" id=\"fo\">Collapse all</button><button type=\"button\" id=\"f1\" title=\"Keep only the top level expanded, collapse the nested ones\">Top level</button><input type=\"search\" id=\"sq\" placeholder=\"Search (/)\" aria-label=\"Find an element\" size=\"12\"><button type=\"button\" id=\"sp\" aria-pressed=\"false\" title=\"Only the found boxes and their path from sources to consumers\">Path</button><button type=\"button\" id=\"xs\" title=\"Save the view as SVG\">SVG</button><button type=\"button\" id=\"xp\" title=\"Save the view as PNG\">PNG</button><select id=\"xk\" aria-label=\"PNG scale\" title=\"PNG scale\"><option value=\"1\">1×</option><option value=\"2\" selected>2×</option><option value=\"3\">3×</option></select><button type=\"button\" id=\"mm\" title=\"Minimap (M)\">Map</button><button type=\"button\" id=\"fz\" aria-pressed=\"false\" title=\"Full screen (Z)\">{expand} Full screen</button><button type=\"button\" id=\"ob\" hidden title=\"Layout: columns or bands\">Columns</button><button type=\"button\" id=\"wb\" hidden>⚠</button><button type=\"button\" id=\"tv\" aria-pressed=\"false\" title=\"Show the diagram as two tables\">Table</button><button type=\"button\" id=\"lk\" title=\"Copy a link to this view\">{link} Link</button><button type=\"button\" id=\"ud\" hidden title=\"Undo the last YAML change (Ctrl+Z)\">↶</button><button type=\"button\" id=\"rd\" hidden title=\"Redo (Ctrl+Y)\">↷</button><button type=\"button\" id=\"ff\"{ffh} aria-pressed=\"false\">{play} Flow</button><button type=\"button\" id=\"fg\" hidden title=\"The model's abbreviations and terms\">{book} Glossary</button><button type=\"button\" id=\"fa\" hidden>{clip} Attachments</button></div><div class=\"grp\"><button type=\"button\" id=\"fe\" aria-pressed=\"false\" title=\"Edit text, add files and links, fix lines\">✎ Edit</button><button type=\"button\" id=\"fu\" title=\"Discard edits that are not in the file yet\">↶ Discard</button><button type=\"button\" id=\"fv\" hidden title=\"Read the YAML and the files from disk again\">{refresh} Reload</button><button type=\"button\" id=\"fy\" hidden title=\"Edit the model YAML itself and redraw\">YAML</button><button type=\"button\" id=\"fad\" hidden title=\"Add a box, a source or a container to the YAML\">+ Add</button><button type=\"button\" id=\"fk\" hidden aria-pressed=\"false\" title=\"Click the start, then the end of a line\">{link} Connect</button><button type=\"button\" id=\"fs\" title=\"Download the edits file\">⬇ Download edits</button><span id=\"fm\" role=\"status\"></span></div><span id=\"fn\" role=\"status\" aria-live=\"polite\"></span><span id=\"live\" class=\"sr\" role=\"status\" aria-live=\"polite\"></span></div>\n<button type=\"button\" id=\"fzx\" hidden title=\"Exit full screen (Esc)\">⤡ Exit</button>\n<div id=\"d\" tabindex=\"0\" role=\"region\" aria-label=\"Diagram\">{body}</div>\n<div id=\"tbl\" hidden></div>\n<div id=\"t\" role=\"tooltip\" hidden></div>\n<div id=\"p\"><b>Click a box</b>, to pin its whole path and see details, document parts, attachments and an example. Hover to light up the linked boxes. The «−» button in a container's corner collapses it. Arrow keys move between boxes. View: {}.</div>\n<button type=\"button\" id=\"pm\" hidden>↓ More below</button>
 <script>const I={};const F={sources};const SERVER={server};const EX={ex};const SRC={src};const ICO={icons};{warn}{wasm}{INLINE_MD}{SCRIPT}{I18N}{SHARE}</script></body></html>\n",
         esc(&layout.title),
         esc(&layout.view),
