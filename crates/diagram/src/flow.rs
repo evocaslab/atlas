@@ -16,11 +16,8 @@
 
 #![expect(
     clippy::many_single_char_names,
-    clippy::similar_names,
     clippy::cast_precision_loss,
-    clippy::items_after_statements,
     clippy::manual_midpoint,
-    clippy::too_many_lines,
     reason = "geometry code: x, y, w, h and small closures read better than long names"
 )]
 
@@ -635,6 +632,10 @@ fn pav(desired: &[i32], gaps: &[i32]) -> Vec<i32> {
 /// aligned links, so the pass ends. Frozen slots (notes and the boxes they explain) stay put; bars do not count as
 /// neighbours. A box never moves into the way of a branch that leaves a diamond (`diamond` marks them) by its side
 /// corner. `bands` holds each lane's (lane, x0, x1) when lanes are drawn.
+#[expect(
+    clippy::too_many_lines,
+    reason = "two passes over one fixed-point loop; split in B-261130-flow-draw-long-functions"
+)]
 fn align_links(
     items: &mut [Item],
     order: &[Vec<usize>],
@@ -1152,20 +1153,89 @@ fn merge_parallel(chart: &FlowChart) -> FlowChart {
     }
 }
 
-#[expect(
-    clippy::cognitive_complexity,
-    reason = "one pass through the layout steps reads best in order"
-)]
+/// Lay out one level of the chart: the direct members of `holder` (`None` is the top), composites first from inside.
 fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
     let sideways = matches!(chart.direction, Direction::Lr | Direction::Rl);
+    let g = level_graph(chart, t, holder);
+    let Sizes {
+        boxes,
+        nested,
+        port_off,
+    } = box_sizes(chart, t, &g, sideways);
+    let groups = port_groups(chart, &g.port_list, &port_off);
+    let pairs: Vec<(usize, usize)> = g.edges.iter().map(|&(a, b, _)| (a, b)).collect();
+    let back = back_edges(g.members.len(), &pairs);
+    let laned = holder.is_none() && !chart.lanes.is_empty();
+    let lane_of = lane_index(chart, &g, laned);
+    let layer = layers(&pairs, &back, &g.anchor, groups.iter().any(|p| p.1));
+    let Slots {
+        mut items,
+        chains,
+        links,
+        chain_edge,
+    } = slots(&g, &boxes, &layer, &lane_of, &back, &groups, sideways);
+    let order = order_layers(&items, &links, &layer, &g, &pairs, &back);
+    let (parents, children) = place_x(&mut items, &order, &links, &g.anchor);
+    // A long arrow keeps one track: its pass-through points (dummies) move to one x when every row has room,
+    // so it does not step sideways layer by layer.
+    straighten_chains(&mut items, &order, &chains);
+    span_bars(&mut items, &order, &layer, &g.shapes, &parents, &children);
+    let (lane_titles, band_x) = lane_bands(chart, &mut items, laned, sideways);
+    straighten_jogs(&mut items, &order, &links, &g, &band_x);
+
+    let grid = Grid {
+        chart,
+        g: &g,
+        sideways,
+        items: &items,
+        order: &order,
+        layer: &layer,
+        children: &children,
+        pairs: &pairs,
+        back: &back,
+        chains: &chains,
+        chain_edge: &chain_edge,
+        port_off: &port_off,
+    };
+    let (track_of, mut tracks_in_gap) = channels(&grid);
+    let plan = loop_plan(&grid);
+    belly_tracks(&grid, &plan, &mut tracks_in_gap);
+    let (stub_room, drop_room) = label_room(&grid);
+    let rows = Rows::new(&items, track_of, tracks_in_gap, stub_room, &drop_room);
+
+    let mut out = Routed::default();
+    route_forward(&grid, &rows, &mut out);
+    route_ports(&grid, &rows, &groups, &mut out);
+    route_loops(&grid, &rows, &plan, &mut out);
+    route_notes(&grid, &rows, &mut out);
+    if chart.direction == Direction::Tb {
+        slide_labels(&grid, &rows, &mut out);
+    }
+    into_drawn(&grid, &rows, &boxes, nested, &lane_titles, &band_x, out)
+}
+
+/// One level's graph: its members (chart node indices), their shapes, the arrows between them, the notes attached to
+/// them and the arrows that cross the level's frame.
+struct Graph {
+    members: Vec<usize>,
+    shapes: Vec<Shape>,
+    is_note: Vec<bool>,
+    /// (from, to, chart edge index) between two members.
+    edges: Vec<(usize, usize, usize)>,
+    /// The box an attached note explains.
+    anchor: Vec<Option<usize>>,
+    /// (member, chart edge, enters) for each arrow between a member and a state outside the holder.
+    port_list: Vec<(usize, usize, bool)>,
+}
+
+/// Edges at this level (both ends inside the holder, lifted to its direct members), note attachments and ports.
+fn level_graph(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Graph {
     let members: Vec<usize> = t.children.get(&holder).cloned().unwrap_or_default();
     let n = members.len();
     let local: BTreeMap<usize, usize> = members.iter().enumerate().map(|(i, &v)| (v, i)).collect();
-    let shape = |v: usize| chart.nodes[members[v]].shape;
-    let is_note: Vec<bool> = (0..n).map(|v| shape(v) == Shape::Note).collect();
-
-    // Edges at this level (both ends inside the holder, lifted to its direct members), and note attachments.
-    let mut edges: Vec<(usize, usize, usize)> = Vec::new(); // (from, to, chart edge index)
+    let shapes: Vec<Shape> = members.iter().map(|&m| chart.nodes[m].shape).collect();
+    let is_note: Vec<bool> = shapes.iter().map(|&s| s == Shape::Note).collect();
+    let mut edges: Vec<(usize, usize, usize)> = Vec::new();
     let mut anchor: Vec<Option<usize>> = vec![None; n];
     for (i, e) in chart.edges.iter().enumerate() {
         let (Some(&a), Some(&b)) = (t.index.get(&e.from), t.index.get(&e.to)) else {
@@ -1185,46 +1255,75 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
             _ => {}
         }
     }
+    let port_list = holder.map_or_else(Vec::new, |h| level_ports(chart, t, h, &local, &is_note));
+    Graph {
+        members,
+        shapes,
+        is_note,
+        edges,
+        anchor,
+        port_list,
+    }
+}
 
-    // Ports: an arrow between a state inside this composite and one outside it runs on to the inner state. Its inner
-    // part starts on an extra first row (in) or ends on an extra last row (out), where the outer part meets the frame.
+/// Ports: an arrow between a state inside composite `h` and one outside it runs on to the inner state. Its inner
+/// part starts on an extra first row (in) or ends on an extra last row (out), where the outer part meets the frame.
+fn level_ports(
+    chart: &FlowChart,
+    t: &Tree,
+    h: usize,
+    local: &BTreeMap<usize, usize>,
+    is_note: &[bool],
+) -> Vec<(usize, usize, bool)> {
+    let holder = Some(h);
+    let encloses = |v: usize| {
+        let mut at = Some(h);
+        for _ in 0..=t.parent.len() {
+            let Some(p) = at else { break };
+            if p == v {
+                return true;
+            }
+            at = t.parent[p];
+        }
+        false
+    };
     let mut port_list: Vec<(usize, usize, bool)> = Vec::new(); // (member, chart edge, enters)
-    if let Some(h) = holder {
-        let encloses = |v: usize| {
-            let mut at = Some(h);
-            for _ in 0..=t.parent.len() {
-                let Some(p) = at else { break };
-                if p == v {
-                    return true;
-                }
-                at = t.parent[p];
-            }
-            false
+    for (i, e) in chart.edges.iter().enumerate() {
+        let (Some(&a), Some(&b)) = (t.index.get(&e.from), t.index.get(&e.to)) else {
+            continue;
         };
-        for (i, e) in chart.edges.iter().enumerate() {
-            let (Some(&a), Some(&b)) = (t.index.get(&e.from), t.index.get(&e.to)) else {
-                continue;
-            };
-            let (la, lb) = (t.lift(a, holder), t.lift(b, holder));
-            let (inner, outer, enters) = match (la, lb) {
-                (None, Some(lb)) => (lb, a, true),
-                (Some(la), None) => (la, b, false),
-                _ => continue,
-            };
-            let v = local[&inner];
-            if !is_note[v] && chart.nodes[outer].shape != Shape::Note && !encloses(outer) {
-                port_list.push((v, i, enters));
-            }
+        let (la, lb) = (t.lift(a, holder), t.lift(b, holder));
+        let (inner, outer, enters) = match (la, lb) {
+            (None, Some(lb)) => (lb, a, true),
+            (Some(la), None) => (la, b, false),
+            _ => continue,
+        };
+        let v = local[&inner];
+        if !is_note[v] && chart.nodes[outer].shape != Shape::Note && !encloses(outer) {
+            port_list.push((v, i, enters));
         }
     }
+    port_list
+}
 
-    // Composite boxes: their inside first, then their size from it. Each port of the inside gets its offset from the
-    // box's centre across the layers, so the outer arrow meets the frame where the inner one leaves it.
+/// The offset of a composite's port from the box's centre across the layers, by (member, chart edge, enters).
+type PortOffsets = BTreeMap<(usize, usize, bool), i32>;
+
+/// The boxes of one level: each member's size, the drawing inside each composite and the offsets of its ports.
+struct Sizes {
+    boxes: Vec<Boxed>,
+    nested: BTreeMap<usize, Drawing>,
+    port_off: PortOffsets,
+}
+
+/// Composite boxes: their inside first, then their size from it. Each port of the inside gets its offset from the
+/// box's centre across the layers, so the outer arrow meets the frame where the inner one leaves it.
+fn box_sizes(chart: &FlowChart, t: &Tree, g: &Graph, sideways: bool) -> Sizes {
     let mut nested: BTreeMap<usize, Drawing> = BTreeMap::new();
-    let mut port_off: BTreeMap<(usize, usize, bool), i32> = BTreeMap::new(); // (member, chart edge, enters)
-    let mut sizes: Vec<Boxed> = Vec::with_capacity(n);
-    for (v, &m) in members.iter().enumerate() {
-        let degree = edges.iter().filter(|e| e.0 == v || e.1 == v).count();
+    let mut port_off: PortOffsets = BTreeMap::new();
+    let mut boxes: Vec<Boxed> = Vec::with_capacity(g.members.len());
+    for (v, &m) in g.members.iter().enumerate() {
+        let degree = g.edges.iter().filter(|e| e.0 == v || e.1 == v).count();
         let mut size = size_of(&chart.nodes[m], sideways, degree);
         if t.children.contains_key(&Some(m)) {
             let inner = layout(chart, t, Some(m));
@@ -1251,14 +1350,29 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
             }
             nested.insert(m, inner);
         }
-        sizes.push(size);
+        boxes.push(size);
     }
-    // Arrows that cross the frame to or from one state share one inner line (a bus), so a state with many arrows from
-    // outside does not draw one line each through the frame. A state that is itself a composite shares only between
-    // arrows that meet its own frame at one point.
-    let mut port_groups: Vec<(usize, bool, Vec<usize>)> = Vec::new(); // (member, enters, chart edges)
+    Sizes {
+        boxes,
+        nested,
+        port_off,
+    }
+}
+
+/// Arrows that cross the frame to or from one state, as (member, enters, chart edges).
+type PortGroup = (usize, bool, Vec<usize>);
+
+/// Arrows that cross the frame to or from one state share one inner line (a bus), so a state with many arrows from
+/// outside does not draw one line each through the frame. A state that is itself a composite shares only between
+/// arrows that meet its own frame at one point.
+fn port_groups(
+    chart: &FlowChart,
+    port_list: &[(usize, usize, bool)],
+    port_off: &PortOffsets,
+) -> Vec<PortGroup> {
+    let mut port_groups: Vec<PortGroup> = Vec::new();
     let mut group_key: Vec<(usize, bool, Option<i32>, bool)> = Vec::new();
-    for &(v, ce, enters) in &port_list {
+    for &(v, ce, enters) in port_list {
         let key = (
             v,
             enters,
@@ -1272,32 +1386,44 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
             port_groups.push((v, enters, vec![ce]));
         }
     }
+    port_groups
+}
 
-    let pairs: Vec<(usize, usize)> = edges.iter().map(|&(a, b, _)| (a, b)).collect();
-    let back = back_edges(n, &pairs);
-
-    // Lanes (top level only): the index of each node's partition; nodes without one go to an extra lane at the end.
-    let laned = holder.is_none() && !chart.lanes.is_empty();
+/// Lanes (top level only, `laned`): the index of each member's partition; members without one go to an extra lane at
+/// the end, an attached note to its box's lane.
+fn lane_index(chart: &FlowChart, g: &Graph, laned: bool) -> Vec<usize> {
     let lane_count = chart.lanes.len();
-    let mut lane_of: Vec<usize> = (0..n)
-        .map(|v| {
-            chart.nodes[members[v]]
+    let mut lane_of: Vec<usize> = g
+        .members
+        .iter()
+        .map(|&m| {
+            chart.nodes[m]
                 .lane
                 .as_ref()
                 .and_then(|l| chart.lanes.iter().position(|x| &x.id == l))
                 .unwrap_or(lane_count)
         })
         .collect();
-    for v in 0..n {
-        if let Some(u) = anchor[v] {
+    for (v, a) in g.anchor.iter().enumerate() {
+        if let Some(u) = *a {
             lane_of[v] = lane_of[u];
         }
     }
     if !laned {
         lane_of.fill(0);
     }
+    lane_of
+}
 
-    // Layers by the longest path over the forward edges.
+/// Layers by the longest path over the forward edges; an attached note shares its box's layer. Ports in
+/// (`ports_in`) take a new first row.
+fn layers(
+    pairs: &[(usize, usize)],
+    back: &[bool],
+    anchor: &[Option<usize>],
+    ports_in: bool,
+) -> Vec<usize> {
+    let n = anchor.len();
     let mut layer = vec![0_usize; n];
     let mut indeg = vec![0_usize; n];
     for (k, &(_, b)) in pairs.iter().enumerate() {
@@ -1322,16 +1448,38 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
             layer[v] = layer[u];
         }
     }
-    // Ports in take a new first row, ports out a new last row.
-    if port_groups.iter().any(|p| p.1) {
+    if ports_in {
         for l in &mut layer {
             *l += 1;
         }
     }
-    let out_row = layer.iter().max().map_or(0, |m| m + 1);
+    layer
+}
 
-    // Items: real boxes, then dummies for arrows that cross layers.
-    let mut items: Vec<Item> = (0..n)
+/// The slots of one level and the arrows through them.
+struct Slots {
+    /// Real boxes (one per member, in member order), then dummies where arrows cross layers.
+    items: Vec<Item>,
+    /// The slots each forward edge, then each port group, passes; `None` for a loop-back edge.
+    chains: Vec<Option<Vec<usize>>>,
+    /// Consecutive slots of every chain.
+    links: Vec<(usize, usize)>,
+    /// The chart edge of each chain.
+    chain_edge: Vec<usize>,
+}
+
+/// Items: real boxes, then dummies for arrows that cross layers; ports out take a new last row.
+fn slots(
+    g: &Graph,
+    sizes: &[Boxed],
+    layer: &[usize],
+    lane_of: &[usize],
+    back: &[bool],
+    port_groups: &[PortGroup],
+    sideways: bool,
+) -> Slots {
+    let out_row = layer.iter().max().map_or(0, |m| m + 1);
+    let mut items: Vec<Item> = (0..g.members.len())
         .map(|v| {
             let (bw, bh) = (sizes[v].w, sizes[v].h);
             let (w, h) = if sideways { (bh, bw) } else { (bw, bh) };
@@ -1345,9 +1493,9 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
             }
         })
         .collect();
-    let mut chains: Vec<Option<Vec<usize>>> = vec![None; edges.len()];
+    let mut chains: Vec<Option<Vec<usize>>> = vec![None; g.edges.len()];
     let mut links: Vec<(usize, usize)> = Vec::new();
-    for (k, &(a, b, _)) in edges.iter().enumerate() {
+    for (k, &(a, b, _)) in g.edges.iter().enumerate() {
         if back[k] {
             continue;
         }
@@ -1370,8 +1518,8 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
         chains[k] = Some(chain);
     }
     // The chart edge of each chain: the edges', then one per port (its point on the first or last row, then dummies).
-    let mut chain_edge: Vec<usize> = edges.iter().map(|e| e.2).collect();
-    for (v, enters, ces) in &port_groups {
+    let mut chain_edge: Vec<usize> = g.edges.iter().map(|e| e.2).collect();
+    for (v, enters, ces) in port_groups {
         let (v, enters, ce) = (*v, *enters, ces[0]);
         let (from, to) = if enters {
             (0, layer[v])
@@ -1400,10 +1548,28 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
         chains.push(Some(chain));
         chain_edge.push(ce);
     }
+    Slots {
+        items,
+        chains,
+        links,
+        chain_edge,
+    }
+}
+
+/// The order of the slots in each layer (inside each lane). Attached notes go just before (left of, or above when
+/// sideways) their box.
+fn order_layers(
+    items: &[Item],
+    links: &[(usize, usize)],
+    layer: &[usize],
+    g: &Graph,
+    pairs: &[(usize, usize)],
+    back: &[bool],
+) -> Vec<Vec<usize>> {
     let depth = items.iter().map(|i| i.layer).max().map_or(0, |m| m + 1);
     let mut order: Vec<Vec<usize>> = vec![Vec::new(); depth];
     for (i, it) in items.iter().enumerate() {
-        if it.real.is_some_and(|v| anchor[v].is_some()) {
+        if it.real.is_some_and(|v| g.anchor[v].is_some()) {
             continue; // attached notes are placed beside their box below
         }
         order[it.layer].push(i);
@@ -1412,8 +1578,8 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
         l.sort_by_key(|&i| items[i].lane);
     }
     // Boxes that start a loop-back arrow lean to the right, where the lane runs.
-    // When the target has a neighbour on its right and none on its left, the lane runs on the left (see `plan`
-    // below): the box leans left, so it is the outermost there and the loop leaves it sideways, not from below.
+    // When the target has a neighbour on its right and none on its left, the lane runs on the left (see
+    // `loop_plan`): the box leans left, so it is the outermost there and the loop leaves it sideways, not from below.
     let mut leans = vec![false; items.len()];
     let mut loop_targets: Vec<(usize, usize)> = Vec::new();
     for (k, &(a, b)) in pairs.iter().enumerate() {
@@ -1427,13 +1593,38 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
             let row: Vec<usize> = order[layer[b]]
                 .iter()
                 .copied()
-                .filter(|&i| items[i].real.is_none_or(|v| !is_note[v]))
+                .filter(|&i| items[i].real.is_none_or(|v| !g.is_note[v]))
                 .collect();
             let slot = row.iter().position(|&i| i == b);
             a == it && slot == Some(0) && row.len() > 1
         })
     };
-    // Order: barycenter sweeps (inside each lane), keep the arrangement with the fewest crossings.
+    let lean = |order: &[Vec<usize>], it: usize| -> Option<f64> {
+        leans[it].then(|| if lean_left(order, it) { -0.45 } else { 0.45 })
+    };
+    let mut order = barycenter_sweeps(order, items, links, &lean);
+    for (v, a) in g.anchor.iter().enumerate() {
+        if let Some(u) = *a {
+            let row = &mut order[layer[u]];
+            let at = row.iter().position(|&i| i == u).unwrap_or(0);
+            row.insert(at, v);
+        }
+    }
+    order
+}
+
+/// The pull of a slot to one side during the sweeps, given the current order, if it has one.
+type Lean<'a> = dyn Fn(&[Vec<usize>], usize) -> Option<f64> + 'a;
+
+/// Barycenter sweeps (inside each lane); the arrangement with the fewest crossings is kept. `lean` gives the pull of
+/// a slot to one side, if it has one.
+fn barycenter_sweeps(
+    mut order: Vec<Vec<usize>>,
+    items: &[Item],
+    links: &[(usize, usize)],
+    lean: &Lean<'_>,
+) -> Vec<Vec<usize>> {
+    let depth = order.len();
     let position = |order: &[Vec<usize>], item: usize| -> f64 {
         order
             .iter()
@@ -1441,7 +1632,7 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
             .map_or(0.0, |p| p as f64)
     };
     let mut best = order.clone();
-    let mut best_score = all_crossings(&order, &links);
+    let mut best_score = all_crossings(&order, links);
     for round in 0..8 {
         let down = round % 2 == 0;
         let range: Vec<usize> = if down {
@@ -1466,8 +1657,8 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
                 } else {
                     neighbours.iter().sum::<f64>() / neighbours.len() as f64
                 };
-                if leans[it] {
-                    key += if lean_left(&order, it) { -0.45 } else { 0.45 };
+                if let Some(pull) = lean(&order, it) {
+                    key += pull;
                 }
                 key = (items[it].lane as f64).mul_add(10_000.0, key);
                 keyed.push((key, slot, it));
@@ -1475,24 +1666,28 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
             keyed.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
             order[l] = keyed.into_iter().map(|k| k.2).collect();
         }
-        let score = all_crossings(&order, &links);
+        let score = all_crossings(&order, links);
         if score < best_score {
             best_score = score;
             best.clone_from(&order);
         }
     }
-    let mut order = best;
-    // Attached notes go just before (left of, or above when sideways) their box.
-    for (v, a) in anchor.iter().enumerate() {
-        if let Some(u) = *a {
-            let row = &mut order[layer[u]];
-            let at = row.iter().position(|&i| i == u).unwrap_or(0);
-            row.insert(at, v);
-        }
-    }
+    best
+}
 
-    // x positions: pull each slot toward its neighbours, keep the minimal distances.
-    for l in &order {
+/// The slots each slot links to, upward (parents) and downward (children).
+type Neighbours = (Vec<Vec<usize>>, Vec<Vec<usize>>);
+
+/// x positions: pull each slot toward its neighbours, keep the minimal distances. An attached note stays just before
+/// its box.
+fn place_x(
+    items: &mut [Item],
+    order: &[Vec<usize>],
+    links: &[(usize, usize)],
+    anchor: &[Option<usize>],
+) -> Neighbours {
+    let depth = order.len();
+    for l in order {
         let mut x = 0;
         for &i in l {
             x += items[i].w / 2;
@@ -1502,7 +1697,7 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
     }
     let mut parents: Vec<Vec<usize>> = vec![Vec::new(); items.len()];
     let mut children: Vec<Vec<usize>> = vec![Vec::new(); items.len()];
-    for &(a, b) in &links {
+    for &(a, b) in links {
         children[a].push(b);
         parents[b].push(a);
     }
@@ -1549,14 +1744,20 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
             }
         }
     }
+    (parents, children)
+}
 
-    // A long arrow keeps one track: its pass-through points (dummies) move to one x when every row has room,
-    // so it does not step sideways layer by layer.
-    straighten_chains(&mut items, &order, &chains);
-
-    // A fork or join bar alone in its layer spans the arrows it joins.
-    for v in 0..n {
-        if shape(v) != Shape::Bar || order[layer[v]].len() != 1 {
+/// A fork or join bar alone in its layer spans the arrows it joins.
+fn span_bars(
+    items: &mut [Item],
+    order: &[Vec<usize>],
+    layer: &[usize],
+    shapes: &[Shape],
+    parents: &[Vec<usize>],
+    children: &[Vec<usize>],
+) {
+    for v in 0..shapes.len() {
+        if shapes[v] != Shape::Bar || order[layer[v]].len() != 1 {
             continue;
         }
         let xs: Vec<i32> = parents[v]
@@ -1569,16 +1770,27 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
             items[v].x = (lo + hi) / 2;
         }
     }
+}
 
-    // Lanes: each partition becomes one band; the bands are shifted apart so none overlaps the next.
-    let lane_titles: Vec<Vec<String>> = (0..=lane_count)
+/// Each lane's (lane, x0, x1) in layout space.
+type BandX = Vec<(usize, i32, i32)>;
+
+/// Lanes: each partition becomes one band; the bands are shifted apart so none overlaps the next. Returns the title
+/// lines of every lane (the extra lane last) and the bands drawn (none unless `laned`).
+fn lane_bands(
+    chart: &FlowChart,
+    items: &mut [Item],
+    laned: bool,
+    sideways: bool,
+) -> (Vec<Vec<String>>, BandX) {
+    let lane_titles: Vec<Vec<String>> = (0..=chart.lanes.len())
         .map(|l| {
             chart.lanes.get(l).map_or_else(Vec::new, |x| {
                 wrap(&plain(&x.title), if sideways { 150 } else { 220 })
             })
         })
         .collect();
-    let mut band_x: Vec<(usize, i32, i32)> = Vec::new(); // (lane, x0, x1) in layout space
+    let mut band_x: BandX = Vec::new();
     if laned {
         let mut cursor = 0;
         for (l, title) in lane_titles.iter().enumerate() {
@@ -1610,18 +1822,27 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
             cursor += width + LANE_GAP / 2;
         }
     }
+    (lane_titles, band_x)
+}
 
-    // Arrows that would make a small sideways jog between two boxes run straight where the rows allow it.
+/// Arrows that would make a small sideways jog between two boxes run straight where the rows allow it.
+fn straighten_jogs(
+    items: &mut [Item],
+    order: &[Vec<usize>],
+    links: &[(usize, usize)],
+    g: &Graph,
+    band_x: &[(usize, i32, i32)],
+) {
     let of_shape = |f: &dyn Fn(Shape) -> bool| -> Vec<bool> {
         items
             .iter()
-            .map(|it| it.real.is_some_and(|v| f(shape(v))))
+            .map(|it| it.real.is_some_and(|v| f(g.shapes[v])))
             .collect()
     };
     let bar = of_shape(&|s| s == Shape::Bar);
     let diamond = of_shape(&Shape::diamond);
     let mut frozen = of_shape(&|s| s == Shape::Note);
-    for u in anchor.iter().flatten() {
+    for u in g.anchor.iter().flatten() {
         frozen[*u] = true;
     }
     let fixed = Fixed {
@@ -1629,61 +1850,82 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
         bar: &bar,
         diamond: &diamond,
     };
-    align_links(&mut items, &order, &links, &fixed, &band_x);
+    align_links(items, order, links, &fixed, band_x);
+}
 
-    // A box's port toward `toward`: its centre, or for a bar the nearest point along it.
-    let port = |i: usize, toward: i32| -> i32 {
-        let it = &items[i];
-        if it.real.is_some_and(|v| shape(v) == Shape::Bar) {
+/// One level with its slots placed across the layers: what the routing steps read.
+struct Grid<'a> {
+    chart: &'a FlowChart,
+    g: &'a Graph,
+    sideways: bool,
+    items: &'a [Item],
+    order: &'a [Vec<usize>],
+    /// The layer of each member.
+    layer: &'a [usize],
+    children: &'a [Vec<usize>],
+    /// The ends of each edge of `g`, and whether it is a loop-back edge.
+    pairs: &'a [(usize, usize)],
+    back: &'a [bool],
+    chains: &'a [Option<Vec<usize>>],
+    chain_edge: &'a [usize],
+    port_off: &'a PortOffsets,
+}
+
+impl Grid<'_> {
+    /// A box's port toward `toward`: its centre, or for a bar the nearest point along it.
+    fn port(&self, i: usize, toward: i32) -> i32 {
+        let it = &self.items[i];
+        if it.real.is_some_and(|v| self.g.shapes[v] == Shape::Bar) {
             toward.clamp(it.x - it.w / 2 + 6, it.x + it.w / 2 - 6)
         } else {
             it.x
         }
-    };
-    let ports = |a: usize, b: usize| -> (i32, i32) {
-        let ax = port(a, items[b].x);
-        (ax, port(b, ax))
-    };
-    // The offset of a composite's port for an edge, if the edge runs on inside it.
-    let port_at = |i: usize, ce: usize, enters: bool| -> Option<i32> {
-        port_off.get(&(items[i].real?, ce, enters)).copied()
-    };
-    // The ports of piece `s` of chain `k`: a chain that leaves or enters a composite does so at that edge's port.
-    let chain_ports = |k: usize, s: usize, chain: &[usize]| -> (i32, i32) {
+    }
+
+    /// The ports of an arrow from slot `a` to slot `b`.
+    fn ports(&self, a: usize, b: usize) -> (i32, i32) {
+        let ax = self.port(a, self.items[b].x);
+        (ax, self.port(b, ax))
+    }
+
+    /// The offset of a composite's port for an edge, if the edge runs on inside it.
+    fn port_at(&self, i: usize, ce: usize, enters: bool) -> Option<i32> {
+        self.port_off
+            .get(&(self.items[i].real?, ce, enters))
+            .copied()
+    }
+
+    /// The ports of piece `s` of chain `k`: a chain that leaves or enters a composite does so at that edge's port.
+    fn chain_ports(&self, k: usize, s: usize, chain: &[usize]) -> (i32, i32) {
         let (a, b) = (chain[s], chain[s + 1]);
-        let (mut ax, mut bx) = ports(a, b);
-        let ce = chain_edge[k];
-        if let Some(o) = port_at(a, ce, false).filter(|_| s == 0) {
-            ax = items[a].x + o;
+        let (mut ax, mut bx) = self.ports(a, b);
+        let ce = self.chain_edge[k];
+        if let Some(o) = self.port_at(a, ce, false).filter(|_| s == 0) {
+            ax = self.items[a].x + o;
         }
-        if let Some(o) = port_at(b, ce, true).filter(|_| s + 2 == chain.len()) {
-            bx = items[b].x + o;
+        if let Some(o) = self.port_at(b, ce, true).filter(|_| s + 2 == chain.len()) {
+            bx = self.items[b].x + o;
         }
         (ax, bx)
-    };
-
-    // Channels: the horizontal pieces between two layers, spread over tracks so none lie on each other.
-    struct Piece {
-        gap: usize,
-        x1: i32,
-        x2: i32,
-        chain: usize,
-        step: usize,
-        src: usize,
-        dst: usize,
     }
-    let shape_of = |item: &Item| item.real.map_or(Shape::Step, shape);
-    // A diamond's branch (from `from` to the next slot `to`) leaves by its side corner, unless a box of the same layer is
-    // in the way. Of two branches toward one side only the farther one takes the corner; the nearer one leaves from
-    // below and turns on a track, so the two lines do not share a stretch.
-    let side_exit = |from: usize, to: usize| -> Option<i32> {
+
+    /// The shape of a slot; a dummy counts as a step.
+    fn shape_of(&self, item: &Item) -> Shape {
+        item.real.map_or(Shape::Step, |v| self.g.shapes[v])
+    }
+
+    /// A diamond's branch (from `from` to the next slot `to`) leaves by its side corner, unless a box of the same layer
+    /// is in the way. Of two branches toward one side only the farther one takes the corner; the nearer one leaves
+    /// from below and turns on a track, so the two lines do not share a stretch.
+    fn side_exit(&self, from: usize, to: usize) -> Option<i32> {
+        let items = self.items;
         let (item, target_x) = (&items[from], items[to].x);
         let half = item.w / 2;
-        if !shape_of(item).diamond() || (target_x - item.x).abs() <= half + 4 {
+        if !self.shape_of(item).diamond() || (target_x - item.x).abs() <= half + 4 {
             return None;
         }
         let dir = (target_x - item.x).signum();
-        let farther = children[from]
+        let farther = self.children[from]
             .iter()
             .any(|&c| c != to && dir * items[c].x > dir * target_x);
         let cx = item.x + half * dir;
@@ -1696,16 +1938,92 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
                 && o.x - o.w / 2 < hi
         });
         (!blocked && !farther).then_some(cx)
-    };
+    }
+
+    /// Whether edge `k` is one branch of a fan: it leaves a diamond, or a box with three arrows or more.
+    fn fan(&self, k: usize) -> bool {
+        let from = self.g.edges[k].0;
+        self.shape_of(&self.items[from]).diamond()
+            || self.g.edges.iter().filter(|x| x.0 == from).count() >= 3
+    }
+
+    /// The slots of member `a`'s row, notes left out.
+    fn row_of(&self, a: usize) -> Vec<usize> {
+        self.order[self.layer[a]]
+            .iter()
+            .copied()
+            .filter(|&i| self.items[i].real.is_none_or(|v| !self.g.is_note[v]))
+            .collect()
+    }
+
+    /// The side a loop-back lane from box `a` runs on: right (1) or left (-1) where the box is the outermost of its
+    /// layer, 0 for a box in the middle. Notes do not count as neighbours.
+    fn side_of(&self, a: usize) -> i32 {
+        let row = self.row_of(a);
+        let slot = row.iter().position(|&i| i == a).unwrap_or(0);
+        if slot + 1 == row.len() {
+            1
+        } else if slot == 0 {
+            -1
+        } else {
+            0
+        }
+    }
+
+    /// A box of the target's row on side `s`: a loop entering the target from there would have to go over it.
+    fn blocked(&self, target: usize, s: i32) -> bool {
+        let items = self.items;
+        self.order[self.layer[target]].iter().any(|&v| {
+            v != target
+                && items[v].real.is_none_or(|r| !self.g.is_note[r])
+                && s * items[v].x > s * items[target].x
+        })
+    }
+
+    /// Whether box `a` is the outermost of its row on side `s`.
+    fn outermost_on(&self, a: usize, s: i32) -> bool {
+        let row = self.row_of(a);
+        let slot = row.iter().position(|&i| i == a).unwrap_or(0);
+        if s > 0 {
+            slot + 1 == row.len()
+        } else {
+            slot == 0
+        }
+    }
+
+    /// The outer side of member `v`'s box on side `s`.
+    fn edge_of(&self, v: usize, s: i32) -> i32 {
+        self.items[v].x + s * self.items[v].w / 2
+    }
+}
+
+/// One horizontal piece of an arrow in the gap below layer `gap`, from `x1` to `x2`.
+struct Piece {
+    gap: usize,
+    x1: i32,
+    x2: i32,
+    chain: usize,
+    step: usize,
+    src: usize,
+    dst: usize,
+}
+
+/// The track of each horizontal piece, by (chain, step).
+type TrackOf = BTreeMap<(usize, usize), usize>;
+
+/// Channels: the horizontal pieces between two layers, spread over tracks so none lie on each other. Returns the
+/// track of each piece and the number of tracks in each gap.
+fn channels(grid: &Grid<'_>) -> (TrackOf, Vec<usize>) {
+    let items = grid.items;
     let mut pieces: Vec<Piece> = Vec::new();
-    for (k, chain) in chains.iter().enumerate() {
+    for (k, chain) in grid.chains.iter().enumerate() {
         let Some(chain) = chain else { continue };
         for (s, w) in chain.windows(2).enumerate() {
             let a = &items[w[0]];
-            if s == 0 && side_exit(w[0], w[1]).is_some() {
+            if s == 0 && grid.side_exit(w[0], w[1]).is_some() {
                 continue;
             }
-            let (ax, bx) = chain_ports(k, s, chain);
+            let (ax, bx) = grid.chain_ports(k, s, chain);
             if ax != bx {
                 pieces.push(Piece {
                     gap: a.layer,
@@ -1719,8 +2037,8 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
             }
         }
     }
-    let mut track_of: BTreeMap<(usize, usize), usize> = BTreeMap::new();
-    let mut tracks_in_gap = vec![0_usize; depth];
+    let mut track_of: TrackOf = BTreeMap::new();
+    let mut tracks_in_gap = vec![0_usize; grid.order.len()];
     for (g, tracks) in tracks_in_gap.iter_mut().enumerate() {
         let mut mine: Vec<&Piece> = pieces.iter().filter(|p| p.gap == g).collect();
         mine.sort_by_key(|p| (p.x1, p.x2));
@@ -1742,93 +2060,73 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
         }
         *tracks = ends.len();
     }
-    // A loop-back arrow whose box has a neighbour on its right would cross it: it leaves from below, on one more track.
-    // The lane runs on the side where the box is the outermost of its layer; a box in the middle goes round below.
-    // Notes do not count as neighbours.
-    let side_of = |a: usize| -> i32 {
-        let row: Vec<usize> = order[layer[a]]
-            .iter()
-            .copied()
-            .filter(|&i| items[i].real.is_none_or(|v| !is_note[v]))
-            .collect();
-        let slot = row.iter().position(|&i| i == a).unwrap_or(0);
-        if slot + 1 == row.len() {
-            1
-        } else if slot == 0 {
-            -1
-        } else {
-            0
-        }
-    };
-    // A box of the target's row on the lane's side: a loop entering the target from there would have to go over it.
-    let blocked = |target: usize, s: i32| {
-        order[layer[target]].iter().any(|&v| {
-            v != target
-                && items[v].real.is_none_or(|r| !is_note[r])
-                && s * items[v].x > s * items[target].x
-        })
-    };
-    let outermost_on = |a: usize, s: i32| {
-        let row: Vec<usize> = order[layer[a]]
-            .iter()
-            .copied()
-            .filter(|&i| items[i].real.is_none_or(|v| !is_note[v]))
-            .collect();
-        let slot = row.iter().position(|&i| i == a).unwrap_or(0);
-        if s > 0 {
-            slot + 1 == row.len()
-        } else {
-            slot == 0
-        }
-    };
-    // Per loop-back edge: the side its lane runs on, and whether it leaves from below (a box in the middle of its row,
-    // or a box with a neighbour on the lane's side). When the target is boxed in on that side and free on the other,
-    // the lane runs on the free side, so the loop never goes over a neighbour of its target.
-    let mut plan: Vec<(i32, bool)> = pairs
+    (track_of, tracks_in_gap)
+}
+
+/// Per loop-back edge: the side its lane runs on, and whether it leaves from below (a box in the middle of its row,
+/// or a box with a neighbour on the lane's side). When the target is boxed in on that side and free on the other,
+/// the lane runs on the free side, so the loop never goes over a neighbour of its target. A loop-back arrow whose box
+/// has a neighbour on its right would cross it: it leaves from below, on one more track.
+fn loop_plan(grid: &Grid<'_>) -> Vec<(i32, bool)> {
+    let mut plan: Vec<(i32, bool)> = grid
+        .pairs
         .iter()
         .enumerate()
         .map(|(k, &(a, b))| {
-            if !back[k] {
+            if !grid.back[k] {
                 return (1, false);
             }
-            let base = side_of(a);
+            let base = grid.side_of(a);
             let side = if base == 0 { 1 } else { base };
-            if blocked(b, side) && !blocked(b, -side) {
-                (-side, !outermost_on(a, -side))
+            if grid.blocked(b, side) && !grid.blocked(b, -side) {
+                (-side, !grid.outermost_on(a, -side))
             } else {
                 (side, base == 0)
             }
         })
         .collect();
     // A loop that leaves a composite leaves it where its inner part meets the frame: from below.
-    for (k, &(a, _, ce)) in edges.iter().enumerate() {
-        if back[k] && port_at(a, ce, false).is_some() {
+    for (k, &(a, _, ce)) in grid.g.edges.iter().enumerate() {
+        if grid.back[k] && grid.port_at(a, ce, false).is_some() {
             plan[k].1 = true;
         }
     }
-    let mut belly_gap = vec![false; depth];
-    for (k, &(a, _)) in pairs.iter().enumerate() {
-        if back[k] && plan[k].1 && !belly_gap[layer[a]] {
-            belly_gap[layer[a]] = true;
-            tracks_in_gap[layer[a]] += 1;
+    plan
+}
+
+/// A gap that a loop leaves from below gets one more track for it.
+fn belly_tracks(grid: &Grid<'_>, plan: &[(i32, bool)], tracks_in_gap: &mut [usize]) {
+    let mut belly_gap = vec![false; tracks_in_gap.len()];
+    for (k, &(a, _)) in grid.pairs.iter().enumerate() {
+        if grid.back[k] && plan[k].1 && !belly_gap[grid.layer[a]] {
+            belly_gap[grid.layer[a]] = true;
+            tracks_in_gap[grid.layer[a]] += 1;
         }
     }
+}
 
-    // Labels: wrapped, and the room each gap needs for the ones that sit on a short vertical stub.
-    let label_lines = |e: &FlowEdge, width: i32| wrap(&plain(&e.label), width);
+/// An edge's label, wrapped to `width`.
+fn label_lines(e: &FlowEdge, width: i32) -> Vec<String> {
+    wrap(&plain(&e.label), width)
+}
+
+/// Labels: the room each gap needs for the ones that sit on a short vertical stub (first), and for the ones beside
+/// the drop of a fan branch (second).
+fn label_room(grid: &Grid<'_>) -> (Vec<i32>, Vec<i32>) {
+    let depth = grid.order.len();
     let mut stub_room = vec![0; depth];
     let mut drop_room = vec![0; depth];
-    for (k, &(_, _, ce)) in edges.iter().enumerate() {
-        let (Some(chain), e) = (&chains[k], &chart.edges[ce]) else {
+    for (k, &(_, _, ce)) in grid.g.edges.iter().enumerate() {
+        let (Some(chain), e) = (&grid.chains[k], &grid.chart.edges[ce]) else {
             continue;
         };
         if e.label.is_empty() {
             continue;
         }
-        let a = &items[chain[0]];
-        if side_exit(chain[0], chain[1]).is_none() {
+        let a = &grid.items[chain[0]];
+        if grid.side_exit(chain[0], chain[1]).is_none() {
             let lines = label_lines(e, LABEL_WRAP);
-            let room = if sideways {
+            let room = if grid.sideways {
                 widest(&lines) + 14
             } else {
                 count(lines.len()) * LINE + 6
@@ -1836,201 +2134,279 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
             stub_room[a.layer] = stub_room[a.layer].max(room);
             // A fan branch whose track is too short for its text puts the label beside the drop that follows: the
             // gap grows until that drop is as tall as the text.
-            let fan =
-                shape_of(a).diamond() || edges.iter().filter(|x| x.0 == edges[k].0).count() >= 3;
-            if fan {
+            if grid.fan(k) {
                 let text_h = count(label_lines(e, 90).len()) * LINE + 10;
                 drop_room[a.layer] = drop_room[a.layer].max(text_h - (LAYER_GAP - 12));
             }
         }
     }
+    (stub_room, drop_room)
+}
 
-    // y positions of the layers.
-    let mut layer_top = vec![0; depth];
-    let mut layer_h = vec![0; depth];
-    for it in &items {
-        layer_h[it.layer] = layer_h[it.layer].max(it.h);
-    }
-    let mut gap_top = vec![0; depth];
-    let mut y = 0;
-    for l in 0..depth {
-        layer_top[l] = y;
-        y += layer_h[l];
-        gap_top[l] = y;
-        let tracks = count(tracks_in_gap[l]);
-        y += LAYER_GAP + stub_room[l] + tracks * TRACK + drop_room[l].max(0);
-    }
-    let track_y = |g: usize, t: usize| gap_top[g] + stub_room[g] + 12 + count(t) * TRACK;
+/// The rows of one level along the layers (layout y) and the tracks in the gaps between them.
+struct Rows {
+    layer_top: Vec<i32>,
+    layer_h: Vec<i32>,
+    gap_top: Vec<i32>,
+    stub_room: Vec<i32>,
+    /// The length of the level along the layers.
+    total: i32,
+    track_of: TrackOf,
+    tracks_in_gap: Vec<usize>,
+}
 
-    // Routes of forward edges, in layout space (x across the layer, y along the layers).
-    let mut routes: Vec<(Line, Vec<(i32, i32)>)> = Vec::new();
-    let mut route_edge: Vec<Option<usize>> = Vec::new();
-    let mut holders: Vec<LabelHolder> = Vec::new();
-    let longest_free = |pts: &[(i32, i32)], held: &[LabelHolder]| -> Option<(usize, i32)> {
-        (0..pts.len().saturating_sub(1))
-            .filter(|&i| !held.iter().any(|h| h.0 == (pts[i], pts[i + 1])))
-            .map(|i| {
-                (
-                    i,
-                    (pts[i].0 - pts[i + 1].0).abs() + (pts[i].1 - pts[i + 1].1).abs(),
-                )
-            })
-            .max_by_key(|&(_, l)| l)
+impl Rows {
+    /// y positions of the layers.
+    fn new(
+        items: &[Item],
+        track_of: TrackOf,
+        tracks_in_gap: Vec<usize>,
+        stub_room: Vec<i32>,
+        drop_room: &[i32],
+    ) -> Self {
+        let depth = tracks_in_gap.len();
+        let mut layer_top = vec![0; depth];
+        let mut layer_h = vec![0; depth];
+        for it in items {
+            layer_h[it.layer] = layer_h[it.layer].max(it.h);
+        }
+        let mut gap_top = vec![0; depth];
+        let mut y = 0;
+        for l in 0..depth {
+            layer_top[l] = y;
+            y += layer_h[l];
+            gap_top[l] = y;
+            let tracks = count(tracks_in_gap[l]);
+            y += LAYER_GAP + stub_room[l] + tracks * TRACK + drop_room[l].max(0);
+        }
+        Self {
+            layer_top,
+            layer_h,
+            gap_top,
+            stub_room,
+            total: y,
+            track_of,
+            tracks_in_gap,
+        }
+    }
+
+    /// The y of track `t` in the gap below layer `g`.
+    fn track_y(&self, g: usize, t: usize) -> i32 {
+        self.gap_top[g] + self.stub_room[g] + 12 + count(t) * TRACK
+    }
+
+    /// The middle of layer `l`.
+    fn centre(&self, l: usize) -> i32 {
+        self.layer_top[l] + self.layer_h[l] / 2
+    }
+}
+
+/// Routes and labels of one level in layout space (x across the layer, y along the layers), as the routing steps add
+/// them.
+#[derive(Default)]
+struct Routed {
+    routes: Vec<(Line, Vec<(i32, i32)>)>,
+    route_edge: Vec<Option<usize>>,
+    holders: Vec<LabelHolder>,
+    /// Labels; true = on a vertical piece.
+    labels: Vec<Label>,
+    label_edge: Vec<usize>,
+    headless: Vec<usize>,
+    port_routes: Vec<(usize, bool, usize)>,
+}
+
+/// The longest piece of `pts` that holds no label yet, as (index, length).
+fn longest_free(pts: &[(i32, i32)], held: &[LabelHolder]) -> Option<(usize, i32)> {
+    (0..pts.len().saturating_sub(1))
+        .filter(|&i| !held.iter().any(|h| h.0 == (pts[i], pts[i + 1])))
+        .map(|i| {
+            (
+                i,
+                (pts[i].0 - pts[i + 1].0).abs() + (pts[i].1 - pts[i + 1].1).abs(),
+            )
+        })
+        .max_by_key(|&(_, l)| l)
+}
+
+/// The label of `e` in the middle of piece `at` of `pts`, wrapped to fit the piece.
+fn label_at(e: &FlowEdge, pts: &[(i32, i32)], at: usize) -> Label {
+    let (p, q) = (pts[at], pts[at + 1]);
+    let vertical = p.0 == q.0;
+    let width = if vertical {
+        LABEL_WRAP
+    } else {
+        ((p.0 - q.0).abs() - 8).clamp(60, 150)
     };
-    let label_at = |e: &FlowEdge, pts: &[(i32, i32)], at: usize| -> Label {
-        let (p, q) = (pts[at], pts[at + 1]);
-        let vertical = p.0 == q.0;
-        let width = if vertical {
-            LABEL_WRAP
-        } else {
-            ((p.0 - q.0).abs() - 8).clamp(60, 150)
-        };
-        (
-            (p.0 + q.0) / 2,
-            (p.1 + q.1) / 2,
-            vertical,
-            label_lines(e, width),
-        )
-    };
-    let line_of = |e: &FlowEdge| if e.dashed { Line::Dashed } else { Line::Arrow };
-    let mut labels: Vec<Label> = Vec::new(); // layout space; true = on a vertical piece
-    let mut label_edge: Vec<usize> = Vec::new();
-    let mut headless: Vec<usize> = Vec::new();
-    let mut port_routes: Vec<(usize, bool, usize)> = Vec::new();
-    let chain_points = |k: usize, chain: &[usize]| -> Vec<(i32, i32)> {
-        let mut pts: Vec<(i32, i32)> = Vec::new();
-        for (s, w) in chain.windows(2).enumerate() {
-            let (a, b) = (&items[w[0]], &items[w[1]]);
-            let (ax, bx) = chain_ports(k, s, chain);
-            let top_b = layer_top[b.layer];
-            let bottom_a = layer_top[a.layer] + layer_h[a.layer];
-            let centre_a = layer_top[a.layer] + layer_h[a.layer] / 2;
-            if s == 0 {
-                if let Some(cx) = side_exit(w[0], w[1]) {
-                    pts.push((cx, centre_a));
-                    pts.push((bx, centre_a));
-                } else {
-                    pts.push((ax, bottom_a - (layer_h[a.layer] - a.h) / 2));
-                    if let Some(&tr) = track_of.get(&(k, s)) {
-                        let ty = track_y(a.layer, tr);
-                        pts.push((ax, ty));
-                        pts.push((bx, ty));
-                    }
-                }
+    (
+        (p.0 + q.0) / 2,
+        (p.1 + q.1) / 2,
+        vertical,
+        label_lines(e, width),
+    )
+}
+
+/// The line an edge is drawn with.
+const fn line_of(e: &FlowEdge) -> Line {
+    if e.dashed { Line::Dashed } else { Line::Arrow }
+}
+
+/// The points of chain `k`, in layout space.
+fn chain_points(grid: &Grid<'_>, rows: &Rows, k: usize, chain: &[usize]) -> Vec<(i32, i32)> {
+    let (items, layer_top, layer_h) = (grid.items, &rows.layer_top, &rows.layer_h);
+    let mut pts: Vec<(i32, i32)> = Vec::new();
+    for (s, w) in chain.windows(2).enumerate() {
+        let (a, b) = (&items[w[0]], &items[w[1]]);
+        let (ax, bx) = grid.chain_ports(k, s, chain);
+        let top_b = layer_top[b.layer];
+        let bottom_a = layer_top[a.layer] + layer_h[a.layer];
+        let centre_a = layer_top[a.layer] + layer_h[a.layer] / 2;
+        if s == 0 {
+            if let Some(cx) = grid.side_exit(w[0], w[1]) {
+                pts.push((cx, centre_a));
+                pts.push((bx, centre_a));
             } else {
-                pts.push((ax, layer_top[a.layer]));
-                pts.push((ax, bottom_a));
-                if let Some(&tr) = track_of.get(&(k, s)) {
-                    let ty = track_y(a.layer, tr);
+                pts.push((ax, bottom_a - (layer_h[a.layer] - a.h) / 2));
+                if let Some(&tr) = rows.track_of.get(&(k, s)) {
+                    let ty = rows.track_y(a.layer, tr);
                     pts.push((ax, ty));
                     pts.push((bx, ty));
                 }
             }
-            if w[1] == chain[chain.len() - 1] {
-                pts.push((bx, top_b + (layer_h[b.layer] - b.h) / 2));
+        } else {
+            pts.push((ax, layer_top[a.layer]));
+            pts.push((ax, bottom_a));
+            if let Some(&tr) = rows.track_of.get(&(k, s)) {
+                let ty = rows.track_y(a.layer, tr);
+                pts.push((ax, ty));
+                pts.push((bx, ty));
             }
         }
-        pts
-    };
-    for (k, &(_, _, ce)) in edges.iter().enumerate() {
-        let Some(chain) = &chains[k] else { continue };
-        let first = &items[chain[0]];
-        let pts = chain_points(k, chain);
-        if port_at(chain[chain.len() - 1], ce, true).is_some() {
-            headless.push(routes.len());
+        if w[1] == chain[chain.len() - 1] {
+            pts.push((bx, top_b + (layer_h[b.layer] - b.h) / 2));
         }
-        // Put the label on the first piece. Where a piece is shared (a bus) the label goes to the route that has no
-        // roomy piece of its own: a later route with one of at least 70 units moves there, else the earlier holder does.
-        let e = &chart.edges[ce];
-        if !e.label.is_empty() && pts.len() >= 2 {
-            // A side exit that is shorter than its label would put the text on the box it leaves: the next piece holds it.
-            let short_exit = pts.len() >= 3
-                && pts[0].1 == pts[1].1
-                && (pts[0].0 - pts[1].0).abs() - 8 < widest(&label_lines(e, 60));
-            let mut at = usize::from(short_exit);
-            if let Some(h) = holders
-                .iter()
-                .position(|(piece, ..)| *piece == (pts[0], pts[1]))
-            {
-                let own = longest_free(&pts, &holders);
-                if own.is_some_and(|(_, l)| l >= 70) {
-                    at = own.map_or(0, |(i, _)| i);
-                } else {
-                    let (_, li, old, ei) = holders[h].clone();
-                    if let Some((i, _)) = longest_free(&old, &holders) {
-                        labels[li] = label_at(&chart.edges[ei], &old, i);
-                        holders[h] = ((old[i], old[i + 1]), li, old, ei);
-                    }
-                }
-            }
-            holders.push(((pts[at], pts[at + 1]), labels.len(), pts.clone(), ce));
-            let mut label = label_at(e, &pts, at);
-            // A decision's branch that leaves from below and turns on a track: the label goes on the track, just
-            // outside the stub, on its own side, so two branches never share a label spot.
-            let fan = shape_of(first).diamond()
-                || edges.iter().filter(|x| x.0 == edges[k].0).count() >= 3;
-            if at == 0
-                && fan
-                && pts.len() >= 3
-                && pts[0].0 == pts[1].0
-                && pts[1].1 == pts[2].1
-                && pts[2].0 != pts[1].0
-            {
-                let lines = label_lines(e, 90);
-                let dir = (pts[2].0 - pts[1].0).signum();
-                let w = widest(&lines);
-                if (pts[2].0 - pts[1].0).abs() >= w + 26 {
-                    label = (pts[1].0 + dir * (w / 2 + 14), pts[1].1, false, lines);
-                    let last = holders.len() - 1;
-                    holders[last].0 = (pts[1], pts[2]);
-                } else if pts.len() >= 4 && pts[2].0 == pts[3].0 && pts[3].1 - pts[2].1 >= 26 {
-                    // The track is too short for the text: it goes beside the drop that follows.
-                    label = label_at(e, &pts, 2);
-                    let last = holders.len() - 1;
-                    holders[last].0 = (pts[2], pts[3]);
-                }
-            }
-            // A branch that drops straight onto its target keeps the label where a stub's would be, above the tracks
-            // other lines run along in that gap.
-            if at == 0 && label.2 && !track_of.contains_key(&(k, 0)) {
-                label.1 = (pts[0].1 + track_y(first.layer, 0)) / 2;
-            }
-            labels.push(label);
-            label_edge.push(ce);
-        }
-        routes.push((line_of(e), pts));
-        route_edge.push(Some(ce));
     }
-    // The inner parts of the arrows that cross this frame: no label (the outer part holds it); a part that leaves
-    // has no head (the outer part ends at the target).
+    pts
+}
+
+/// Routes of forward edges.
+fn route_forward(grid: &Grid<'_>, rows: &Rows, out: &mut Routed) {
+    for (k, &(_, _, ce)) in grid.g.edges.iter().enumerate() {
+        let Some(chain) = &grid.chains[k] else {
+            continue;
+        };
+        let pts = chain_points(grid, rows, k, chain);
+        if grid.port_at(chain[chain.len() - 1], ce, true).is_some() {
+            out.headless.push(out.routes.len());
+        }
+        let e = &grid.chart.edges[ce];
+        if !e.label.is_empty() && pts.len() >= 2 {
+            forward_label(grid, rows, k, &pts, out);
+        }
+        out.routes.push((line_of(e), pts));
+        out.route_edge.push(Some(ce));
+    }
+}
+
+/// The label of forward edge `k` on route `pts`. It goes on the first piece. Where a piece is shared (a bus) the label
+/// goes to the route that has no roomy piece of its own: a later route with one of at least 70 units moves there, else
+/// the earlier holder does.
+fn forward_label(grid: &Grid<'_>, rows: &Rows, k: usize, pts: &[(i32, i32)], out: &mut Routed) {
+    let (from, _, ce) = grid.g.edges[k];
+    let first = &grid.items[from];
+    let e = &grid.chart.edges[ce];
+    let holders = &mut out.holders;
+    // A side exit that is shorter than its label would put the text on the box it leaves: the next piece holds it.
+    let short_exit = pts.len() >= 3
+        && pts[0].1 == pts[1].1
+        && (pts[0].0 - pts[1].0).abs() - 8 < widest(&label_lines(e, 60));
+    let mut at = usize::from(short_exit);
+    if let Some(h) = holders
+        .iter()
+        .position(|(piece, ..)| *piece == (pts[0], pts[1]))
+    {
+        let own = longest_free(pts, holders);
+        if own.is_some_and(|(_, l)| l >= 70) {
+            at = own.map_or(0, |(i, _)| i);
+        } else {
+            let (_, li, old, ei) = holders[h].clone();
+            if let Some((i, _)) = longest_free(&old, holders) {
+                out.labels[li] = label_at(&grid.chart.edges[ei], &old, i);
+                holders[h] = ((old[i], old[i + 1]), li, old, ei);
+            }
+        }
+    }
+    holders.push(((pts[at], pts[at + 1]), out.labels.len(), pts.to_vec(), ce));
+    let mut label = label_at(e, pts, at);
+    // A decision's branch that leaves from below and turns on a track: the label goes on the track, just
+    // outside the stub, on its own side, so two branches never share a label spot.
+    if at == 0
+        && grid.fan(k)
+        && pts.len() >= 3
+        && pts[0].0 == pts[1].0
+        && pts[1].1 == pts[2].1
+        && pts[2].0 != pts[1].0
+    {
+        let lines = label_lines(e, 90);
+        let dir = (pts[2].0 - pts[1].0).signum();
+        let w = widest(&lines);
+        if (pts[2].0 - pts[1].0).abs() >= w + 26 {
+            label = (pts[1].0 + dir * (w / 2 + 14), pts[1].1, false, lines);
+            let last = holders.len() - 1;
+            holders[last].0 = (pts[1], pts[2]);
+        } else if pts.len() >= 4 && pts[2].0 == pts[3].0 && pts[3].1 - pts[2].1 >= 26 {
+            // The track is too short for the text: it goes beside the drop that follows.
+            label = label_at(e, pts, 2);
+            let last = holders.len() - 1;
+            holders[last].0 = (pts[2], pts[3]);
+        }
+    }
+    // A branch that drops straight onto its target keeps the label where a stub's would be, above the tracks
+    // other lines run along in that gap.
+    if at == 0 && label.2 && !rows.track_of.contains_key(&(k, 0)) {
+        label.1 = (pts[0].1 + rows.track_y(first.layer, 0)) / 2;
+    }
+    out.labels.push(label);
+    out.label_edge.push(ce);
+}
+
+/// The inner parts of the arrows that cross this frame: no label (the outer part holds it); a part that leaves
+/// has no head (the outer part ends at the target).
+fn route_ports(grid: &Grid<'_>, rows: &Rows, port_groups: &[PortGroup], out: &mut Routed) {
     for (pi, (_, enters, ces)) in port_groups.iter().enumerate() {
         let (enters, ce) = (*enters, ces[0]);
-        let k = edges.len() + pi;
-        let Some(chain) = &chains[k] else { continue };
-        let pts = chain_points(k, chain);
+        let k = grid.g.edges.len() + pi;
+        let Some(chain) = &grid.chains[k] else {
+            continue;
+        };
+        let pts = chain_points(grid, rows, k, chain);
         let last = chain[chain.len() - 1];
-        if !enters || port_at(last, ce, true).is_some() {
-            headless.push(routes.len());
+        if !enters || grid.port_at(last, ce, true).is_some() {
+            out.headless.push(out.routes.len());
         }
         for &c in ces {
-            port_routes.push((c, enters, routes.len()));
+            out.port_routes.push((c, enters, out.routes.len()));
         }
-        routes.push((line_of(&chart.edges[ce]), pts));
-        route_edge.push(Some(ce));
+        out.routes.push((line_of(&grid.chart.edges[ce]), pts));
+        out.route_edge.push(Some(ce));
     }
+}
 
-    // Loop-back lanes: one per target and side, outside everything in the rows it spans.
-    struct Lane {
-        target: usize,
-        side: i32,
-        top: i32,
-        bottom: i32,
-        sources: Vec<(usize, usize, bool)>,
-    }
-    let centre = |v: usize| layer_top[layer[v]] + layer_h[layer[v]] / 2;
+/// A loop-back lane: one per target and side, outside everything in the rows it spans.
+struct Lane {
+    target: usize,
+    side: i32,
+    top: i32,
+    bottom: i32,
+    /// (box, chart edge, leaves from below) of each loop that runs in it.
+    sources: Vec<(usize, usize, bool)>,
+}
+
+/// Loop-back lanes, top to bottom, each with its track on its side.
+fn loop_lanes(grid: &Grid<'_>, rows: &Rows, plan: &[(i32, bool)]) -> Vec<(Lane, usize)> {
+    let centre = |v: usize| rows.centre(grid.layer[v]);
     let mut lanes: Vec<Lane> = Vec::new();
-    for (k, &(a, b, ce)) in edges.iter().enumerate() {
-        if !back[k] {
+    for (k, &(a, b, ce)) in grid.g.edges.iter().enumerate() {
+        if !grid.back[k] {
             continue;
         }
         let (side, from_below) = plan[k];
@@ -2050,250 +2426,249 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
     }
     lanes.sort_by_key(|l| (l.top, l.bottom));
     let mut lane_ends: [Vec<i32>; 2] = [Vec::new(), Vec::new()];
-    let mut lane_track = Vec::new();
-    for l in &lanes {
+    let mut tracked = Vec::with_capacity(lanes.len());
+    for l in lanes {
         let ends = &mut lane_ends[usize::from(l.side > 0)];
         let tr = ends.iter().position(|&e| e < l.top - 4).unwrap_or_else(|| {
             ends.push(i32::MIN);
             ends.len() - 1
         });
         ends[tr] = l.bottom;
-        lane_track.push(tr);
+        tracked.push((l, tr));
     }
-    for (l, &tr) in lanes.iter().zip(&lane_track) {
-        let s = l.side;
-        let edge_of = |v: usize| items[v].x + s * items[v].w / 2;
-        let outermost = (0..n)
-            .filter(|&v| {
-                centre(v) >= l.top - layer_h[layer[v]] / 2
-                    && centre(v) <= l.bottom + layer_h[layer[v]] / 2
-            })
-            .map(edge_of)
-            .fold(None, |acc: Option<i32>, e| {
-                Some(acc.map_or(e, |a| if s > 0 { a.max(e) } else { a.min(e) }))
-            })
-            .unwrap_or(0);
-        // The lane clears every box in the rows it spans. The label lies on the piece that leaves its box: that piece
-        // is long enough to hold it, measured from the box it leaves, not from the outermost box.
-        let lane_x = l
-            .sources
-            .iter()
-            .filter(|&&(_, ce, below)| !below && !chart.edges[ce].label.is_empty())
-            .map(|&(a, ce, _)| edge_of(a) + s * (widest(&label_lines(&chart.edges[ce], 150)) + 16))
-            .chain(std::iter::once(outermost + s * 26))
-            .map(|x| x + s * count(tr) * LANE)
-            .fold(
-                outermost,
-                |acc, x| if s > 0 { acc.max(x) } else { acc.min(x) },
-            );
-        // The loop enters its target on the upper outer side, apart from the corner a branch may leave by.
-        let tv = &items[l.target];
-        let enter_x = tv.x
-            + s * match shape(l.target) {
-                Shape::Decision | Shape::Merge => tv.w / 4,
-                Shape::Initial | Shape::Final => tv.w / 3,
-                _ => tv.w / 2,
-            };
-        let enter_y = l.top - tv.h / 4;
-        let boxed_in = blocked(l.target, s);
+    tracked
+}
+
+/// Loop-back lanes: one per target and side, outside everything in the rows it spans.
+fn route_loops(grid: &Grid<'_>, rows: &Rows, plan: &[(i32, bool)], out: &mut Routed) {
+    for (l, tr) in loop_lanes(grid, rows, plan) {
+        let lane_x = lane_x(grid, rows, &l, tr);
         for &(a, ce, below) in &l.sources {
-            let ya = centre(a);
+            let ya = rows.centre(grid.layer[a]);
             let mut pts = if below {
-                let gy = track_y(layer[a], tracks_in_gap[layer[a]] - 1);
-                let ax = items[a].x + port_at(a, ce, false).unwrap_or(0);
-                vec![(ax, ya + items[a].h / 2), (ax, gy), (lane_x, gy)]
+                let gy = rows.track_y(grid.layer[a], rows.tracks_in_gap[grid.layer[a]] - 1);
+                let ax = grid.items[a].x + grid.port_at(a, ce, false).unwrap_or(0);
+                vec![(ax, ya + grid.items[a].h / 2), (ax, gy), (lane_x, gy)]
             } else {
-                vec![(edge_of(a), ya), (lane_x, ya)]
+                vec![(grid.edge_of(a, l.side), ya), (lane_x, ya)]
             };
-            if let Some(o) = port_at(l.target, ce, true) {
-                // Into a composite: over its row and down onto the frame, where the inner part goes on.
-                let over = layer_top[layer[l.target]] - 10;
-                let x = tv.x + o;
-                pts.push((lane_x, over));
-                pts.push((x, over));
-                pts.push((
-                    x,
-                    layer_top[layer[l.target]] + (layer_h[layer[l.target]] - tv.h) / 2,
-                ));
-                headless.push(routes.len());
-            } else if boxed_in {
-                // A box stands between the target and the lane: the loop goes over it and drops onto the target.
-                let over = layer_top[layer[l.target]] - 10;
-                let (drop, drop_x) = match shape(l.target) {
-                    Shape::Decision | Shape::Merge => (enter_y, enter_x),
-                    // A box's top, inside its rounded corner: a head on the corner reads as pointing beside the box.
-                    other => (
-                        layer_top[layer[l.target]] + (layer_h[layer[l.target]] - tv.h) / 2,
-                        if matches!(other, Shape::Initial | Shape::Final) {
-                            enter_x
-                        } else {
-                            tv.x + s * (tv.w / 2 - 16).max(0)
-                        },
-                    ),
-                };
-                pts.push((lane_x, over));
-                pts.push((drop_x, over));
-                pts.push((drop_x, drop));
-            } else {
-                pts.push((lane_x, enter_y));
-                pts.push((enter_x, enter_y));
+            if loop_entry(grid, rows, &l, lane_x, ce, &mut pts) {
+                out.headless.push(out.routes.len());
             }
-            let e = &chart.edges[ce];
+            let e = &grid.chart.edges[ce];
             if !e.label.is_empty() {
-                let (p, q) = (pts[0], pts[1]);
-                let vertical = p.0 == q.0;
-                let width = if vertical {
-                    LABEL_WRAP
-                } else {
-                    ((p.0 - q.0).abs() + 30).clamp(60, 150)
-                };
-                let lines = label_lines(e, width);
-                let mid = if vertical {
-                    ((p.0 + q.0) / 2, (p.1 + q.1) / 2)
-                } else {
-                    ((p.0 + q.0) / 2, ya)
-                };
-                // A loop's label joins the others in `spread_labels`, so two loops leaving one row do not print
-                // their labels on top of each other.
-                holders.push(((p, q), labels.len(), pts.clone(), ce));
-                labels.push((mid.0, mid.1, vertical, lines));
-                label_edge.push(ce);
+                loop_label(e, ce, &pts, ya, out);
             }
-            routes.push((line_of(e), pts));
-            route_edge.push(Some(ce));
+            out.routes.push((line_of(e), pts));
+            out.route_edge.push(Some(ce));
         }
     }
+}
 
-    // Notes: a dotted line from the note's side to the box it explains.
-    for v in 0..n {
-        if let Some(u) = anchor[v] {
-            let cy = centre(v);
-            routes.push((
+/// The x of lane `l` on track `tr`. The lane clears every box in the rows it spans. The label lies on the piece that
+/// leaves its box: that piece is long enough to hold it, measured from the box it leaves, not from the outermost box.
+fn lane_x(grid: &Grid<'_>, rows: &Rows, l: &Lane, tr: usize) -> i32 {
+    let s = l.side;
+    let centre = |v: usize| rows.centre(grid.layer[v]);
+    let outermost = (0..grid.g.members.len())
+        .filter(|&v| {
+            centre(v) >= l.top - rows.layer_h[grid.layer[v]] / 2
+                && centre(v) <= l.bottom + rows.layer_h[grid.layer[v]] / 2
+        })
+        .map(|v| grid.edge_of(v, s))
+        .fold(None, |acc: Option<i32>, e| {
+            Some(acc.map_or(e, |a| if s > 0 { a.max(e) } else { a.min(e) }))
+        })
+        .unwrap_or(0);
+    l.sources
+        .iter()
+        .filter(|&&(_, ce, below)| !below && !grid.chart.edges[ce].label.is_empty())
+        .map(|&(a, ce, _)| {
+            grid.edge_of(a, s) + s * (widest(&label_lines(&grid.chart.edges[ce], 150)) + 16)
+        })
+        .chain(std::iter::once(outermost + s * 26))
+        .map(|x| x + s * count(tr) * LANE)
+        .fold(
+            outermost,
+            |acc, x| if s > 0 { acc.max(x) } else { acc.min(x) },
+        )
+}
+
+/// The end of a loop of lane `l` with chart edge `ce`, added to `pts`: it enters its target on the upper outer side,
+/// apart from the corner a branch may leave by. Returns whether the route has no head (it runs on inside a composite).
+fn loop_entry(
+    grid: &Grid<'_>,
+    rows: &Rows,
+    l: &Lane,
+    lane_x: i32,
+    ce: usize,
+    pts: &mut Vec<(i32, i32)>,
+) -> bool {
+    let s = l.side;
+    let tv = &grid.items[l.target];
+    let target_layer = grid.layer[l.target];
+    let enter_x = tv.x
+        + s * match grid.g.shapes[l.target] {
+            Shape::Decision | Shape::Merge => tv.w / 4,
+            Shape::Initial | Shape::Final => tv.w / 3,
+            _ => tv.w / 2,
+        };
+    let enter_y = l.top - tv.h / 4;
+    if let Some(o) = grid.port_at(l.target, ce, true) {
+        // Into a composite: over its row and down onto the frame, where the inner part goes on.
+        let over = rows.layer_top[target_layer] - 10;
+        let x = tv.x + o;
+        pts.push((lane_x, over));
+        pts.push((x, over));
+        pts.push((
+            x,
+            rows.layer_top[target_layer] + (rows.layer_h[target_layer] - tv.h) / 2,
+        ));
+        return true;
+    }
+    if grid.blocked(l.target, s) {
+        // A box stands between the target and the lane: the loop goes over it and drops onto the target.
+        let over = rows.layer_top[target_layer] - 10;
+        let (drop, drop_x) = match grid.g.shapes[l.target] {
+            Shape::Decision | Shape::Merge => (enter_y, enter_x),
+            // A box's top, inside its rounded corner: a head on the corner reads as pointing beside the box.
+            other => (
+                rows.layer_top[target_layer] + (rows.layer_h[target_layer] - tv.h) / 2,
+                if matches!(other, Shape::Initial | Shape::Final) {
+                    enter_x
+                } else {
+                    tv.x + s * (tv.w / 2 - 16).max(0)
+                },
+            ),
+        };
+        pts.push((lane_x, over));
+        pts.push((drop_x, over));
+        pts.push((drop_x, drop));
+    } else {
+        pts.push((lane_x, enter_y));
+        pts.push((enter_x, enter_y));
+    }
+    false
+}
+
+/// The label of a loop on the piece that leaves its box (at height `ya`). It joins the others in `spread_labels`,
+/// so two loops leaving one row do not print their labels on top of each other.
+fn loop_label(e: &FlowEdge, ce: usize, pts: &[(i32, i32)], ya: i32, out: &mut Routed) {
+    let (p, q) = (pts[0], pts[1]);
+    let vertical = p.0 == q.0;
+    let width = if vertical {
+        LABEL_WRAP
+    } else {
+        ((p.0 - q.0).abs() + 30).clamp(60, 150)
+    };
+    let lines = label_lines(e, width);
+    let mid = if vertical {
+        ((p.0 + q.0) / 2, (p.1 + q.1) / 2)
+    } else {
+        ((p.0 + q.0) / 2, ya)
+    };
+    out.holders
+        .push(((p, q), out.labels.len(), pts.to_vec(), ce));
+    out.labels.push((mid.0, mid.1, vertical, lines));
+    out.label_edge.push(ce);
+}
+
+/// Notes: a dotted line from the note's side to the box it explains.
+fn route_notes(grid: &Grid<'_>, rows: &Rows, out: &mut Routed) {
+    let items = grid.items;
+    for (v, a) in grid.g.anchor.iter().enumerate() {
+        if let Some(u) = *a {
+            let cy = rows.centre(grid.layer[v]);
+            out.routes.push((
                 Line::Note,
                 vec![
                     (items[v].x + items[v].w / 2, cy),
                     (items[u].x - items[u].w / 2, cy),
                 ],
             ));
-            route_edge.push(None);
+            out.route_edge.push(None);
         }
     }
+}
 
-    // A label on a long horizontal piece slides along it, off any other line that would run through the text.
-    if chart.direction == Direction::Tb {
-        for &(piece, li, ..) in &holders {
-            let (p, q) = piece;
-            if p.1 != q.1 || labels[li].2 {
-                continue;
-            }
-            let (lo, hi) = (p.0.min(q.0), p.0.max(q.0));
-            let hit = |x: i32| {
-                let r = label_place(x, p.1, false, &labels[li].3).3;
-                routes.iter().any(|(_, pts)| {
-                    pts.windows(2).any(|w| {
-                        if w[0].1 == w[1].1 {
-                            r[1] - 1 < w[0].1
-                                && w[0].1 < r[3] + 1
-                                && w[0].0.min(w[1].0) < r[2] + 1
-                                && r[0] - 1 < w[0].0.max(w[1].0)
-                        } else {
-                            r[0] - 1 < w[0].0
-                                && w[0].0 < r[2] + 1
-                                && w[0].1.min(w[1].1) < r[3] + 1
-                                && r[1] - 1 < w[0].1.max(w[1].1)
-                        }
-                    })
+/// A label on a long horizontal piece slides along it, off any other line that would run through the text; then the
+/// labels spread apart from each other, the lines and the boxes.
+fn slide_labels(grid: &Grid<'_>, rows: &Rows, out: &mut Routed) {
+    for &(piece, li, ..) in &out.holders {
+        let (p, q) = piece;
+        if p.1 != q.1 || out.labels[li].2 {
+            continue;
+        }
+        let (lo, hi) = (p.0.min(q.0), p.0.max(q.0));
+        let hit = |x: i32| {
+            let r = label_place(x, p.1, false, &out.labels[li].3).3;
+            out.routes.iter().any(|(_, pts)| {
+                pts.windows(2).any(|w| {
+                    if w[0].1 == w[1].1 {
+                        r[1] - 1 < w[0].1
+                            && w[0].1 < r[3] + 1
+                            && w[0].0.min(w[1].0) < r[2] + 1
+                            && r[0] - 1 < w[0].0.max(w[1].0)
+                    } else {
+                        r[0] - 1 < w[0].0
+                            && w[0].0 < r[2] + 1
+                            && w[0].1.min(w[1].1) < r[3] + 1
+                            && r[1] - 1 < w[0].1.max(w[1].1)
+                    }
                 })
-            };
-            for f in [50, 35, 65, 20, 80] {
-                let x = lo + (hi - lo) * f / 100;
-                if !hit(x) {
-                    labels[li].0 = x;
-                    break;
-                }
+            })
+        };
+        for f in [50, 35, 65, 20, 80] {
+            let x = lo + (hi - lo) * f / 100;
+            if !hit(x) {
+                out.labels[li].0 = x;
+                break;
             }
         }
-        let boxes: Vec<[i32; 4]> = items
-            .iter()
-            .filter(|it| it.real.is_some())
-            .map(|it| {
-                let top = layer_top[it.layer] + (layer_h[it.layer] - it.h) / 2;
-                [it.x - it.w / 2, top, it.x + it.w / 2, top + it.h]
-            })
-            .collect();
-        spread_labels(&holders, &mut labels, &routes, &boxes);
     }
+    let boxes: Vec<[i32; 4]> = grid
+        .items
+        .iter()
+        .filter(|it| it.real.is_some())
+        .map(|it| {
+            let top = rows.layer_top[it.layer] + (rows.layer_h[it.layer] - it.h) / 2;
+            [it.x - it.w / 2, top, it.x + it.w / 2, top + it.h]
+        })
+        .collect();
+    spread_labels(&out.holders, &mut out.labels, &out.routes, &boxes);
+}
 
-    // Into drawn space.
-    let total = y;
-    let map = |(x, y): (i32, i32)| -> (i32, i32) {
-        match chart.direction {
-            Direction::Tb => (x, y),
-            Direction::Bt => (x, total - y),
-            Direction::Lr => (y, x),
-            Direction::Rl => (total - y, x),
-        }
-    };
-    let rect = |a: (i32, i32), b: (i32, i32)| {
-        let (p, q) = (map(a), map(b));
-        (p.0.min(q.0), p.1.min(q.1), p.0.max(q.0), p.1.max(q.1))
-    };
-    let mut bands = Vec::new();
-    if !band_x.is_empty() {
-        // The bands reach from the header to below the last box and out to every loop lane at the sides.
-        let head = band_x
-            .iter()
-            .map(|&(l, ..)| {
-                if sideways {
-                    widest(&lane_titles[l]) + 20
-                } else {
-                    count(lane_titles[l].len()) * LINE + 12
-                }
-            })
-            .max()
-            .unwrap_or(0);
-        let mut lo = band_x.first().map_or(0, |b| b.1);
-        let mut hi = band_x.last().map_or(0, |b| b.2);
-        let mut bottom = 0;
-        for (_, pts) in &routes {
-            for &(x, y) in pts {
-                lo = lo.min(x - 12);
-                hi = hi.max(x + 12);
-                bottom = bottom.max(y + 12);
-            }
-        }
-        for it in &items {
-            bottom = bottom.max(layer_top[it.layer] + layer_h[it.layer] + 16);
-        }
-        for (x, y, vertical, lines) in &labels {
-            // Labels are in layout space: a vertical label is wide across the layer.
-            let w = widest(lines) + 10;
-            if *vertical != sideways || !sideways {
-                lo = lo.min(x - w);
-                hi = hi.max(x + w);
-            }
-            bottom = bottom.max(y + 12);
-        }
-        let last = band_x.len() - 1;
-        for (k, &(l, x0, x1)) in band_x.iter().enumerate() {
-            let x0 = if k == 0 { lo } else { x0 - LANE_GAP / 4 };
-            let x1 = if k == last { hi } else { x1 + LANE_GAP / 4 };
-            bands.push(Band {
-                id: chart.lanes.get(l).map(|x| x.id.clone()),
-                body: rect((x0, -head - 10), (x1, bottom)),
-                head: rect((x0, -head - 10), (x1, -10)),
-                title: lane_titles[l].clone(),
-            });
-        }
+/// A point of layout space (x across the layer, y along the layers) in drawn space, for a level `total` long.
+const fn to_drawn(direction: Direction, total: i32, (x, y): (i32, i32)) -> (i32, i32) {
+    match direction {
+        Direction::Tb => (x, y),
+        Direction::Bt => (x, total - y),
+        Direction::Lr => (y, x),
+        Direction::Rl => (total - y, x),
     }
+}
+
+/// Into drawn space.
+fn into_drawn(
+    grid: &Grid<'_>,
+    rows: &Rows,
+    sizes: &[Boxed],
+    nested: BTreeMap<usize, Drawing>,
+    lane_titles: &[Vec<String>],
+    band_x: &[(usize, i32, i32)],
+    out: Routed,
+) -> Drawing {
+    let (direction, total, sideways) = (grid.chart.direction, rows.total, grid.sideways);
+    let map = |p: (i32, i32)| to_drawn(direction, total, p);
+    let bands = bands(grid, rows, lane_titles, band_x, &out);
     let mut boxes = Vec::new();
-    for it in &items {
+    for it in grid.items {
         if let Some(v) = it.real {
-            let cy = layer_top[it.layer] + layer_h[it.layer] / 2;
+            let cy = rows.centre(it.layer);
             let (px, py) = map((it.x, cy));
             let (w, h) = if sideways { (it.h, it.w) } else { (it.w, it.h) };
             boxes.push(Placed {
-                node: members[v],
+                node: grid.g.members[v],
                 x: px,
                 y: py,
                 w,
@@ -2302,11 +2677,13 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
             });
         }
     }
-    let routes = routes
+    let routes = out
+        .routes
         .into_iter()
         .map(|(kind, pts)| (kind, pts.into_iter().map(map).collect()))
         .collect();
-    let labels = labels
+    let labels = out
+        .labels
         .into_iter()
         .map(|(x, y, vertical, lines)| {
             let (px, py) = map((x, y));
@@ -2316,14 +2693,82 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
     Drawing {
         boxes,
         routes,
-        route_edge,
+        route_edge: out.route_edge,
         labels,
-        label_edge,
+        label_edge: out.label_edge,
         bands,
         nested,
-        ports: port_routes,
-        headless,
+        ports: out.port_routes,
+        headless: out.headless,
     }
+}
+
+/// The lanes' bands in drawn space. The bands reach from the header to below the last box and out to every loop lane
+/// at the sides.
+fn bands(
+    grid: &Grid<'_>,
+    rows: &Rows,
+    lane_titles: &[Vec<String>],
+    band_x: &[(usize, i32, i32)],
+    out: &Routed,
+) -> Vec<Band> {
+    let (chart, sideways) = (grid.chart, grid.sideways);
+    let mut bands = Vec::new();
+    if band_x.is_empty() {
+        return bands;
+    }
+    let rect = |a: (i32, i32), b: (i32, i32)| {
+        let (p, q) = (
+            to_drawn(chart.direction, rows.total, a),
+            to_drawn(chart.direction, rows.total, b),
+        );
+        (p.0.min(q.0), p.1.min(q.1), p.0.max(q.0), p.1.max(q.1))
+    };
+    let head = band_x
+        .iter()
+        .map(|&(l, ..)| {
+            if sideways {
+                widest(&lane_titles[l]) + 20
+            } else {
+                count(lane_titles[l].len()) * LINE + 12
+            }
+        })
+        .max()
+        .unwrap_or(0);
+    let mut lo = band_x.first().map_or(0, |b| b.1);
+    let mut hi = band_x.last().map_or(0, |b| b.2);
+    let mut bottom = 0;
+    for (_, pts) in &out.routes {
+        for &(x, y) in pts {
+            lo = lo.min(x - 12);
+            hi = hi.max(x + 12);
+            bottom = bottom.max(y + 12);
+        }
+    }
+    for it in grid.items {
+        bottom = bottom.max(rows.layer_top[it.layer] + rows.layer_h[it.layer] + 16);
+    }
+    for (x, y, vertical, lines) in &out.labels {
+        // Labels are in layout space: a vertical label is wide across the layer.
+        let w = widest(lines) + 10;
+        if *vertical != sideways || !sideways {
+            lo = lo.min(x - w);
+            hi = hi.max(x + w);
+        }
+        bottom = bottom.max(y + 12);
+    }
+    let last = band_x.len() - 1;
+    for (k, &(l, x0, x1)) in band_x.iter().enumerate() {
+        let x0 = if k == 0 { lo } else { x0 - LANE_GAP / 4 };
+        let x1 = if k == last { hi } else { x1 + LANE_GAP / 4 };
+        bands.push(Band {
+            id: chart.lanes.get(l).map(|x| x.id.clone()),
+            body: rect((x0, -head - 10), (x1, bottom)),
+            head: rect((x0, -head - 10), (x1, -10)),
+            title: lane_titles[l].clone(),
+        });
+    }
+    bands
 }
 
 #[cfg(test)]
@@ -3074,7 +3519,26 @@ mod tests {
         for d in [Direction::Tb, Direction::Bt, Direction::Lr, Direction::Rl] {
             charts.push((format!("loop {d:?}"), loop_chart(d)));
         }
-        let activity = |direction: Direction| FlowChart {
+        charts.push(("activity Tb".into(), activity_chart(Direction::Tb)));
+        charts.push(("activity Lr".into(), activity_chart(Direction::Lr)));
+        for d in [Direction::Tb, Direction::Lr] {
+            charts.push((format!("lanes {d:?}"), lanes_chart(d)));
+        }
+        for d in [Direction::Tb, Direction::Rl] {
+            charts.push((format!("composite {d:?}"), composite_chart(d)));
+        }
+        for k in [2, 3] {
+            let mut chart = decision(k);
+            chart.direction = Direction::Bt;
+            charts.push((format!("decision {k}"), chart));
+        }
+        charts.push(("fan".into(), fan_chart()));
+        charts
+    }
+
+    /// An activity: fork and join bars, a step that calls another activity, a merge with a loop back.
+    fn activity_chart(direction: Direction) -> FlowChart {
+        FlowChart {
             direction,
             nodes: vec![
                 node("i", Shape::Initial),
@@ -3100,90 +3564,86 @@ mod tests {
             ],
             legend: true,
             ..FlowChart::default()
-        };
-        charts.push(("activity Tb".into(), activity(Direction::Tb)));
-        charts.push(("activity Lr".into(), activity(Direction::Lr)));
-        for d in [Direction::Tb, Direction::Lr] {
-            let mut chart = loop_chart(d);
-            chart.lanes = vec![
-                FlowLane {
-                    id: "red".into(),
-                    title: "Red side".into(),
-                },
-                FlowLane {
-                    id: "blue".into(),
-                    title: "Blue side with a longer title".into(),
-                },
-            ];
-            chart.nodes[0].lane = Some("red".into());
-            chart.nodes[1].lane = Some("red".into());
-            chart.nodes[2].lane = Some("blue".into());
-            chart.nodes.push(FlowNode {
-                id: "n".into(),
-                text: "Runs once per agent".into(),
-                shape: Shape::Note,
-                ..FlowNode::default()
-            });
-            chart.edges.push(edge("n", "work", ""));
-            charts.push((format!("lanes {d:?}"), chart));
         }
+    }
+
+    /// The loop chart in two lanes, with a note attached to one box.
+    fn lanes_chart(d: Direction) -> FlowChart {
+        let mut chart = loop_chart(d);
+        chart.lanes = vec![
+            FlowLane {
+                id: "red".into(),
+                title: "Red side".into(),
+            },
+            FlowLane {
+                id: "blue".into(),
+                title: "Blue side with a longer title".into(),
+            },
+        ];
+        chart.nodes[0].lane = Some("red".into());
+        chart.nodes[1].lane = Some("red".into());
+        chart.nodes[2].lane = Some("blue".into());
+        chart.nodes.push(FlowNode {
+            id: "n".into(),
+            text: "Runs once per agent".into(),
+            shape: Shape::Note,
+            ..FlowNode::default()
+        });
+        chart.edges.push(edge("n", "work", ""));
+        chart
+    }
+
+    /// Composites two deep, with arrows into, out of and back through their frames.
+    fn composite_chart(d: Direction) -> FlowChart {
         let n = |id: &str, shape: Shape, parent: Option<&str>| FlowNode {
             parent: parent.map(Into::into),
             ..node(id, shape)
         };
-        for d in [Direction::Tb, Direction::Rl] {
-            let chart = FlowChart {
-                direction: d,
-                nodes: vec![
-                    n("i", Shape::Initial, None),
-                    n("alive", Shape::State, None),
-                    n("i2", Shape::Initial, Some("alive")),
-                    n("active", Shape::State, Some("alive")),
-                    n("inactive", Shape::State, Some("alive")),
-                    n("deep", Shape::State, Some("inactive")),
-                    n("dead", Shape::State, None),
-                    n("f", Shape::Final, None),
-                ],
-                edges: vec![
-                    edge("i", "alive", ""),
-                    edge("i2", "active", ""),
-                    edge("active", "inactive", "hit [suppress]"),
-                    edge("inactive", "active", "wake / restore"),
-                    edge("deep", "dead", "hit [destroy]"),
-                    edge("inactive", "dead", "timeout"),
-                    edge("dead", "active", "revive"),
-                    edge("dead", "deep", "sink"),
-                    edge("dead", "f", ""),
-                ],
-                ..FlowChart::default()
-            };
-            charts.push((format!("composite {d:?}"), chart));
+        FlowChart {
+            direction: d,
+            nodes: vec![
+                n("i", Shape::Initial, None),
+                n("alive", Shape::State, None),
+                n("i2", Shape::Initial, Some("alive")),
+                n("active", Shape::State, Some("alive")),
+                n("inactive", Shape::State, Some("alive")),
+                n("deep", Shape::State, Some("inactive")),
+                n("dead", Shape::State, None),
+                n("f", Shape::Final, None),
+            ],
+            edges: vec![
+                edge("i", "alive", ""),
+                edge("i2", "active", ""),
+                edge("active", "inactive", "hit [suppress]"),
+                edge("inactive", "active", "wake / restore"),
+                edge("deep", "dead", "hit [destroy]"),
+                edge("inactive", "dead", "timeout"),
+                edge("dead", "active", "revive"),
+                edge("dead", "deep", "sink"),
+                edge("dead", "f", ""),
+            ],
+            ..FlowChart::default()
         }
-        for k in [2, 3] {
-            let mut chart = decision(k);
-            chart.direction = Direction::Bt;
-            charts.push((format!("decision {k}"), chart));
-        }
+    }
+
+    /// A box with a fan of three labelled branches and loops back from them.
+    fn fan_chart() -> FlowChart {
         let ids = ["draft", "review", "ok", "no", "back", "end"];
-        charts.push((
-            "fan".into(),
-            FlowChart {
-                nodes: ids.iter().map(|id| node(id, Shape::State)).collect(),
-                edges: vec![
-                    edge("draft", "review", "submit"),
-                    edge("review", "ok", "approve (not the maker)"),
-                    edge("review", "no", "reject (remark required)"),
-                    edge("review", "back", "return (remark required)"),
-                    edge("ok", "review", "edit voids approval"),
-                    edge("no", "draft", "rework"),
-                    edge("back", "end", "archive"),
-                    edge("ok", "end", "archive"),
-                    edge("no", "end", "archive"),
-                ],
-                ..FlowChart::default()
-            },
-        ));
-        charts
+        FlowChart {
+            nodes: ids.iter().map(|id| node(id, Shape::State)).collect(),
+            edges: vec![
+                edge("draft", "review", "submit"),
+                edge("review", "ok", "approve (not the maker)"),
+                edge("review", "no", "reject (remark required)"),
+                edge("review", "back", "return (remark required)"),
+                edge("ok", "review", "edit voids approval"),
+                edge("no", "draft", "rework"),
+                edge("back", "end", "archive"),
+                edge("ok", "end", "archive"),
+                edge("no", "end", "archive"),
+            ],
+            ..FlowChart::default()
+        }
     }
 
     /// Characterization of `layout`: the SVG of every chart in [`layout_charts`] stays byte-identical
