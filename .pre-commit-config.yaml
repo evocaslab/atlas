@@ -64,3 +64,11 @@ repos:
         language: system
         pass_filenames: false
         files: ^(needs\.yaml|README\.md|scripts/needs\.py)$
+  - repo: local
+    hooks:
+      - id: no-backlog-files
+        # Items live in the backlog hub: no docs/backlog item file in a commit (vendored by HQ).
+        name: no backlog item files
+        entry: uv run --script scripts/no_backlog_files.py
+        language: system
+        files: ^docs/backlog/B-[^/]*\.md$

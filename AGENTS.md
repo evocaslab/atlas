@@ -26,3 +26,11 @@ Seed repo for the architecture-model tool (name `atlas` for now, R-2611251529-8a
 - Refactoring ([HQ page](https://github.com/evocaslab/hq/blob/main/practices/refactoring-and-smells.md)): a refactor is its own commit ("refactor: <technique>"), tests and golden files stay byte-identical, and code without a test gets a characterization test first. A real smell the lints do not count is a backlog item here, not a drive-by edit.
 - TDD ([HQ page](https://github.com/evocaslab/hq/blob/main/practices/tdd.md)): an item's Done-when lines are the test list; a behaviour change names one test per line in the hand-back. Output of the model, exporters and renderer is pinned by golden files; a changed golden needs a behaviour commit with its own reason.
 - Boundaries ([HQ page](https://github.com/evocaslab/hq/blob/main/practices/service-boundaries.md)): [docs/boundaries.md](docs/boundaries.md) says what a word means in the model vs the renderer; a word with two meanings gets a row there in the commit that adds it. The two stay one workspace until a reason from the HQ page holds.
+
+## Tasks live in HQ
+
+This repo keeps no `docs/backlog/B-*.md` files: its tasks live in HQ's backlog (`backlog_repo.source = hub`,
+exported at `b39e45cc49fc6fc4a389b400862be0b13c9bdff2`). Pick, claim, note, file and close them with the `hq` MCP (`backlog_next`,
+`backlog_file`, `backlog_done`) or `hq backlog`; the `no-backlog-files` hook refuses an item file. The old
+text of an item: `git show b39e45cc49fc6fc4a389b400862be0b13c9bdff2:docs/backlog/<id>.md`. Practice:
+[tasks-in-hq](https://github.com/evocaslab/hq/blob/main/practices/tasks-in-hq.md).
