@@ -1,0 +1,132 @@
+//! Box sizes: the size of one box from its text and shape, and of a composite box from the level laid out inside it.
+//!
+//! A composite box runs the whole layout on its inside first (`super::layout`), so sizes and layout call each other.
+
+use std::collections::BTreeMap;
+
+use super::{
+    COMPOSITE_PAD, Drawing, FlowChart, FlowNode, Graph, LINE, PortOffsets, Shape, Tree, bounds,
+    count, layout, plain, widest, wrap,
+};
+
+/// A box with its wrapped text and size, in the real (drawn) orientation.
+#[derive(Debug, Clone)]
+pub(super) struct Boxed {
+    pub(super) lines: Vec<String>,
+    pub(super) w: i32,
+    pub(super) h: i32,
+}
+
+fn size_of(node: &FlowNode, sideways: bool, degree: usize) -> Boxed {
+    let text = plain(&node.text);
+    let rake = if node.calls { 16 } else { 0 };
+    match node.shape {
+        Shape::Step | Shape::Terminal | Shape::State | Shape::Note => {
+            let lines = wrap(&text, if node.shape == Shape::Note { 180 } else { 200 });
+            let pad = match node.shape {
+                Shape::Terminal => 44,
+                Shape::State => 32,
+                _ => 28,
+            };
+            let min = if node.shape == Shape::Note { 60 } else { 84 };
+            let w = (widest(&lines) + pad + rake).max(min);
+            let h = (count(lines.len()) * LINE + 18).max(36);
+            Boxed { lines, w, h }
+        }
+        Shape::Decision => {
+            // The text rectangle has to fit in the diamond: tw / w + th / h <= 1. Try a few wraps, keep the smallest.
+            let mut best: Option<Boxed> = None;
+            for max in [110, 140, 170, 210, 260] {
+                let lines = wrap(&text, max);
+                let tw = widest(&lines);
+                let th = count(lines.len()) * LINE;
+                let w = (tw * 5 / 3 + 24).max(110);
+                let h = (th * 5 / 2 + 8).max(64);
+                let better = best.as_ref().is_none_or(|b| w * h < b.w * b.h);
+                if better && w <= h * 3 {
+                    best = Some(Boxed { lines, w, h });
+                }
+            }
+            best.unwrap_or_else(|| {
+                let lines = wrap(&text, 140);
+                let w = widest(&lines) * 5 / 3 + 24;
+                let h = count(lines.len()) * LINE * 5 / 2 + 8;
+                Boxed { lines, w, h }
+            })
+        }
+        Shape::Merge => Boxed {
+            lines: Vec::new(),
+            w: 30,
+            h: 30,
+        },
+        Shape::Initial => Boxed {
+            lines: Vec::new(),
+            w: 22,
+            h: 22,
+        },
+        Shape::Final => Boxed {
+            lines: Vec::new(),
+            w: 26,
+            h: 26,
+        },
+        Shape::Bar => {
+            let long = count(degree.max(2)).saturating_mul(44).max(64);
+            let (w, h) = if sideways { (6, long) } else { (long, 6) };
+            Boxed {
+                lines: Vec::new(),
+                w,
+                h,
+            }
+        }
+    }
+}
+
+/// The boxes of one level: each member's size, the drawing inside each composite and the offsets of its ports.
+pub(super) struct Sizes {
+    pub(super) boxes: Vec<Boxed>,
+    pub(super) nested: BTreeMap<usize, Drawing>,
+    pub(super) port_off: PortOffsets,
+}
+
+/// Composite boxes: their inside first, then their size from it. Each port of the inside gets its offset from the
+/// box's centre across the layers, so the outer arrow meets the frame where the inner one leaves it.
+pub(super) fn box_sizes(chart: &FlowChart, t: &Tree, g: &Graph, sideways: bool) -> Sizes {
+    let mut nested: BTreeMap<usize, Drawing> = BTreeMap::new();
+    let mut port_off: PortOffsets = BTreeMap::new();
+    let mut boxes: Vec<Boxed> = Vec::with_capacity(g.members.len());
+    for (v, &m) in g.members.iter().enumerate() {
+        let degree = g.edges.iter().filter(|e| e.0 == v || e.1 == v).count();
+        let mut size = size_of(&chart.nodes[m], sideways, degree);
+        if t.children.contains_key(&Some(m)) {
+            let inner = layout(chart, t, Some(m));
+            let (x0, y0, x1, y1) = bounds(&inner);
+            let title = wrap(&plain(&chart.nodes[m].text), 240);
+            let head = count(title.len()) * LINE + 14;
+            size = Boxed {
+                w: (x1 - x0 + 2 * COMPOSITE_PAD).max(widest(&title) + 32),
+                h: head + COMPOSITE_PAD + (y1 - y0) + COMPOSITE_PAD,
+                lines: title,
+            };
+            // The same arithmetic as `draw` uses to place the inside in the frame.
+            for &(ce, enters, ri) in &inner.ports {
+                let pts = &inner.routes[ri].1;
+                let Some(&(px, py)) = (if enters { pts.first() } else { pts.last() }) else {
+                    continue;
+                };
+                let off = if sideways {
+                    py - size.h / 2 + head + COMPOSITE_PAD - y0
+                } else {
+                    px - size.w / 2 + (size.w - (x1 - x0)) / 2 - x0
+                };
+                port_off.insert((v, ce, enters), off);
+            }
+            nested.insert(m, inner);
+        }
+        boxes.push(size);
+    }
+    Sizes {
+        boxes,
+        nested,
+        port_off,
+    }
+}
