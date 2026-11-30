@@ -153,26 +153,30 @@ fn fit_all_leaves_room_for_the_bottom_panel() {
 }
 
 #[test]
-fn english_mode_translates_the_panel_strings() {
+fn ukrainian_mode_translates_the_panel_strings() {
     let p = page(STRUCTURE);
     // A heading with a count keeps the count in its own text node, so the plain key translates.
     assert!(
         p.contains("const h=el(\"b\",title);h.append(\" (\"+list.length+\")\")"),
         "link list heading"
     );
-    assert!(p.contains("\"Отримує від\":\"Receives from\""));
-    for (uk, en) in [
-        ("результат", "result"),
-        ("збір і зберігання", "collection and storage"),
-        ("споживач", "consumer"),
+    assert!(p.contains("\"Receives from\":\"Отримує від\""));
+    assert!(
+        p.contains("\"role\":\"collection and storage\""),
+        "the panel data is English too"
+    );
+    for (en, uk) in [
+        ("result", "результат"),
+        ("collection and storage", "збір і зберігання"),
+        ("consumer", "споживач"),
     ] {
-        assert!(p.contains(&format!("\"{uk}\":\"{en}\"")), "role {uk}");
+        assert!(p.contains(&format!("\"{en}\":\"{uk}\"")), "role {en}");
     }
     assert!(
-        p.contains("el(\"span\",\"у:\"),\" \"+i.path.join(\" › \")"),
+        p.contains("el(\"span\",\"in:\"),\" \"+i.path.join(\" › \")"),
         "the path note keeps its label apart"
     );
-    assert!(p.contains("\"у:\":\"in:\""));
+    assert!(p.contains("\"in:\":\"у:\""));
 }
 
 #[test]
