@@ -43,6 +43,7 @@ macro_rules! put {
 mod align;
 mod draw;
 mod drawn;
+mod graph;
 mod labels;
 mod lanes;
 mod order;
@@ -53,6 +54,7 @@ mod style;
 use align::{pav, straighten_chains, straighten_jogs};
 use draw::write_svg;
 use drawn::into_drawn;
+use graph::{level_graph, port_groups};
 use labels::{LabelHolder, label_place, spread_labels};
 use lanes::{lane_bands, lane_index};
 use order::{Slots, back_edges, layers, order_layers, place_x, slots, span_bars};
@@ -585,116 +587,11 @@ struct Graph {
     port_list: Vec<(usize, usize, bool)>,
 }
 
-/// Edges at this level (both ends inside the holder, lifted to its direct members), note attachments and ports.
-fn level_graph(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Graph {
-    let members: Vec<usize> = t.children.get(&holder).cloned().unwrap_or_default();
-    let n = members.len();
-    let local: BTreeMap<usize, usize> = members.iter().enumerate().map(|(i, &v)| (v, i)).collect();
-    let shapes: Vec<Shape> = members.iter().map(|&m| chart.nodes[m].shape).collect();
-    let is_note: Vec<bool> = shapes.iter().map(|&s| s == Shape::Note).collect();
-    let mut edges: Vec<(usize, usize, usize)> = Vec::new();
-    let mut anchor: Vec<Option<usize>> = vec![None; n];
-    for (i, e) in chart.edges.iter().enumerate() {
-        let (Some(&a), Some(&b)) = (t.index.get(&e.from), t.index.get(&e.to)) else {
-            continue;
-        };
-        let (Some(la), Some(lb)) = (t.lift(a, holder), t.lift(b, holder)) else {
-            continue;
-        };
-        if la == lb {
-            continue;
-        }
-        let (la, lb) = (local[&la], local[&lb]);
-        match (is_note[la], is_note[lb]) {
-            (false, false) => edges.push((la, lb, i)),
-            (true, false) if anchor[la].is_none() => anchor[la] = Some(lb),
-            (false, true) if anchor[lb].is_none() => anchor[lb] = Some(la),
-            _ => {}
-        }
-    }
-    let port_list = holder.map_or_else(Vec::new, |h| level_ports(chart, t, h, &local, &is_note));
-    Graph {
-        members,
-        shapes,
-        is_note,
-        edges,
-        anchor,
-        port_list,
-    }
-}
-
-/// Ports: an arrow between a state inside composite `h` and one outside it runs on to the inner state. Its inner
-/// part starts on an extra first row (in) or ends on an extra last row (out), where the outer part meets the frame.
-fn level_ports(
-    chart: &FlowChart,
-    t: &Tree,
-    h: usize,
-    local: &BTreeMap<usize, usize>,
-    is_note: &[bool],
-) -> Vec<(usize, usize, bool)> {
-    let holder = Some(h);
-    let encloses = |v: usize| {
-        let mut at = Some(h);
-        for _ in 0..=t.parent.len() {
-            let Some(p) = at else { break };
-            if p == v {
-                return true;
-            }
-            at = t.parent[p];
-        }
-        false
-    };
-    let mut port_list: Vec<(usize, usize, bool)> = Vec::new(); // (member, chart edge, enters)
-    for (i, e) in chart.edges.iter().enumerate() {
-        let (Some(&a), Some(&b)) = (t.index.get(&e.from), t.index.get(&e.to)) else {
-            continue;
-        };
-        let (la, lb) = (t.lift(a, holder), t.lift(b, holder));
-        let (inner, outer, enters) = match (la, lb) {
-            (None, Some(lb)) => (lb, a, true),
-            (Some(la), None) => (la, b, false),
-            _ => continue,
-        };
-        let v = local[&inner];
-        if !is_note[v] && chart.nodes[outer].shape != Shape::Note && !encloses(outer) {
-            port_list.push((v, i, enters));
-        }
-    }
-    port_list
-}
-
 /// The offset of a composite's port from the box's centre across the layers, by (member, chart edge, enters).
 type PortOffsets = BTreeMap<(usize, usize, bool), i32>;
 
 /// Arrows that cross the frame to or from one state, as (member, enters, chart edges).
 type PortGroup = (usize, bool, Vec<usize>);
-
-/// Arrows that cross the frame to or from one state share one inner line (a bus), so a state with many arrows from
-/// outside does not draw one line each through the frame. A state that is itself a composite shares only between
-/// arrows that meet its own frame at one point.
-fn port_groups(
-    chart: &FlowChart,
-    port_list: &[(usize, usize, bool)],
-    port_off: &PortOffsets,
-) -> Vec<PortGroup> {
-    let mut port_groups: Vec<PortGroup> = Vec::new();
-    let mut group_key: Vec<(usize, bool, Option<i32>, bool)> = Vec::new();
-    for &(v, ce, enters) in port_list {
-        let key = (
-            v,
-            enters,
-            port_off.get(&(v, ce, enters)).copied(),
-            chart.edges[ce].dashed,
-        );
-        if let Some(g) = group_key.iter().position(|k| *k == key) {
-            port_groups[g].2.push(ce);
-        } else {
-            group_key.push(key);
-            port_groups.push((v, enters, vec![ce]));
-        }
-    }
-    port_groups
-}
 
 #[cfg(test)]
 mod tests {
