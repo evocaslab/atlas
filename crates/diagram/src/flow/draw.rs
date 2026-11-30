@@ -148,6 +148,10 @@ fn shape_svg(out: &mut String, s: Shape, (x, y, w, h): (i32, i32, i32, i32), the
 /// Draw one level at the offset (dx, dy), its composite boxes with their inside, then its labels.
 /// Draw one level at offset (dx, dy); `frame` is the composite box (x0, y0, x1, y1) a nested level sits in, where the
 /// inner parts of crossing arrows are carried on to its border.
+#[expect(
+    clippy::too_many_lines,
+    reason = "boxes, routes and labels of one level in drawing order; split in B-261130-flow-draw-long-functions"
+)]
 fn draw(
     out: &mut String,
     chart: &FlowChart,
@@ -567,6 +571,10 @@ fn description(chart: &FlowChart) -> String {
     text
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "the SVG document from head to legend in order; split in B-261130-flow-draw-long-functions"
+)]
 pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
     let theme = chart.theme;
     let (lo_x, lo_y, hi_x, hi_y) = bounds(d);
