@@ -606,23 +606,10 @@ fn description(chart: &FlowChart) -> String {
     text
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the SVG document from head to legend in order; split in B-261130-flow-draw-long-functions"
-)]
-pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
+/// The legend for a page of size (w, h): entries in rows below the picture, as wide as the picture (at least 280).
+/// Returns the SVG and the page size grown to hold it; empty and unchanged when the chart has no legend.
+fn legend_svg(chart: &FlowChart, t: &Tree, (mut w, mut h): (i32, i32)) -> (String, i32, i32) {
     let theme = chart.theme;
-    let (lo_x, lo_y, hi_x, hi_y) = bounds(d);
-    let title_h = chart.title.as_ref().map_or(0, |_| 30);
-    let title_w = chart
-        .title
-        .as_ref()
-        .map_or(0, |t| metrics::width(&plain(t), 16, true) + 2 * MARGIN);
-    let (dx, dy) = (MARGIN - lo_x, MARGIN - lo_y + title_h);
-    let mut w = (hi_x - lo_x + 2 * MARGIN).max(title_w);
-    let mut h = hi_y - lo_y + 2 * MARGIN + title_h;
-
-    // The legend: entries in rows below the picture, as wide as the picture (at least 280).
     let mut legend = String::new();
     if chart.legend {
         let uk = chart.lang.as_deref() == Some("uk");
@@ -672,7 +659,13 @@ pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
         w = w.max(legend_w + 2 * MARGIN);
         h = top + legend_h + MARGIN;
     }
-    // The play button: its own row below the picture (hidden until the script runs).
+    (legend, w, h)
+}
+
+/// The play button for a page of size (w, h): its own row below the picture (hidden until the script runs). Returns
+/// the SVG and the page size grown to hold it; empty and unchanged when the chart is not interactive.
+fn play_svg(chart: &FlowChart, (mut w, mut h): (i32, i32)) -> (String, i32, i32) {
+    let theme = chart.theme;
     let mut play = String::new();
     if chart.interactive {
         let uk = chart.lang.as_deref() == Some("uk");
@@ -703,6 +696,23 @@ pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
         w = w.max(bw + 2 * MARGIN);
         h = top + 32 + MARGIN;
     }
+    (play, w, h)
+}
+
+/// The whole SVG document: head, title, the drawing, then the legend and the play button below it.
+pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
+    let theme = chart.theme;
+    let (lo_x, lo_y, hi_x, hi_y) = bounds(d);
+    let title_h = chart.title.as_ref().map_or(0, |_| 30);
+    let title_w = chart
+        .title
+        .as_ref()
+        .map_or(0, |t| metrics::width(&plain(t), 16, true) + 2 * MARGIN);
+    let (dx, dy) = (MARGIN - lo_x, MARGIN - lo_y + title_h);
+    let w = (hi_x - lo_x + 2 * MARGIN).max(title_w);
+    let h = hi_y - lo_y + 2 * MARGIN + title_h;
+    let (legend, w, h) = legend_svg(chart, t, (w, h));
+    let (play, w, h) = play_svg(chart, (w, h));
 
     let alt = chart
         .alt
