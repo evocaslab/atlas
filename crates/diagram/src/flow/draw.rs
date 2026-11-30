@@ -145,13 +145,9 @@ fn shape_svg(out: &mut String, s: Shape, (x, y, w, h): (i32, i32, i32, i32), the
     }
 }
 
-/// Draw one level at the offset (dx, dy), its composite boxes with their inside, then its labels.
-/// Draw one level at offset (dx, dy); `frame` is the composite box (x0, y0, x1, y1) a nested level sits in, where the
-/// inner parts of crossing arrows are carried on to its border.
-#[expect(
-    clippy::too_many_lines,
-    reason = "boxes, routes and labels of one level in drawing order; split in B-261130-flow-draw-long-functions"
-)]
+/// Draw one level at the offset (dx, dy): its lanes, arrows, boxes (composite ones with their inside) and labels.
+/// `frame` is the composite box (x0, y0, x1, y1) a nested level sits in, where the inner parts of crossing arrows are
+/// carried on to its border.
 fn draw(
     out: &mut String,
     chart: &FlowChart,
@@ -159,6 +155,15 @@ fn draw(
     (dx, dy): (i32, i32),
     frame: Option<(i32, i32, i32, i32)>,
 ) {
+    draw_bands(out, chart, d, (dx, dy));
+    // Arrows first, so the boxes sit on top of any line end.
+    draw_routes(out, chart, d, (dx, dy), frame);
+    draw_boxes(out, chart, d, (dx, dy));
+    draw_labels(out, chart, d, (dx, dy));
+}
+
+/// The lanes of one level: each body, then its head with the title.
+fn draw_bands(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, i32)) {
     let theme = chart.theme;
     for band in &d.bands {
         let (x0, y0, x1, y1) = band.body;
@@ -207,32 +212,52 @@ fn draw(
             out.push_str("</g>");
         }
     }
-    // Arrows first, so the boxes sit on top of any line end.
+}
+
+/// Carry the inner part of an arrow that crosses `frame` on to the frame's border: its first point when it `enters`,
+/// else its last one.
+fn clip_to_frame(
+    pts: &mut [(i32, i32)],
+    direction: Direction,
+    f: (i32, i32, i32, i32),
+    enters: bool,
+) {
+    let start_side = match direction {
+        Direction::Tb => (None, Some(f.1)),
+        Direction::Bt => (None, Some(f.3)),
+        Direction::Lr => (Some(f.0), None),
+        Direction::Rl => (Some(f.2), None),
+    };
+    let end_side = match direction {
+        Direction::Tb => (None, Some(f.3)),
+        Direction::Bt => (None, Some(f.1)),
+        Direction::Lr => (Some(f.2), None),
+        Direction::Rl => (Some(f.0), None),
+    };
+    let (end, (sx, sy)) = if enters {
+        (0, start_side)
+    } else {
+        (pts.len().saturating_sub(1), end_side)
+    };
+    if let Some(p) = pts.get_mut(end) {
+        *p = (sx.unwrap_or(p.0), sy.unwrap_or(p.1));
+    }
+}
+
+/// The arrows of one level with their heads, bridges where they cross, and edge marks.
+fn draw_routes(
+    out: &mut String,
+    chart: &FlowChart,
+    d: &Drawing,
+    (dx, dy): (i32, i32),
+    frame: Option<(i32, i32, i32, i32)>,
+) {
+    let theme = chart.theme;
     let hops = lines::crossings(&d.routes);
     for (ri, (kind, pts)) in d.routes.iter().enumerate() {
         let mut pts: Vec<(i32, i32)> = pts.iter().map(|&(x, y)| (x + dx, y + dy)).collect();
         if let (Some(f), Some(&(_, enters, _))) = (frame, d.ports.iter().find(|p| p.2 == ri)) {
-            // The inner part of an arrow that crosses the frame starts (or ends) on the frame's border.
-            let start_side = match chart.direction {
-                Direction::Tb => (None, Some(f.1)),
-                Direction::Bt => (None, Some(f.3)),
-                Direction::Lr => (Some(f.0), None),
-                Direction::Rl => (Some(f.2), None),
-            };
-            let end_side = match chart.direction {
-                Direction::Tb => (None, Some(f.3)),
-                Direction::Bt => (None, Some(f.1)),
-                Direction::Lr => (Some(f.2), None),
-                Direction::Rl => (Some(f.0), None),
-            };
-            let (end, (sx, sy)) = if enters {
-                (0, start_side)
-            } else {
-                (pts.len().saturating_sub(1), end_side)
-            };
-            if let Some(p) = pts.get_mut(end) {
-                *p = (sx.unwrap_or(p.0), sy.unwrap_or(p.1));
-            }
+            clip_to_frame(&mut pts, chart.direction, f, enters);
         }
         pts.dedup();
         if pts.len() < 2 {
@@ -287,6 +312,11 @@ fn draw(
             out.push_str("</g>");
         }
     }
+}
+
+/// The boxes of one level, each in a group with its tooltip; a composite box draws its inner level inside it.
+fn draw_boxes(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, i32)) {
+    let theme = chart.theme;
     for b in &d.boxes {
         let (x, y) = (b.x + dx, b.y + dy);
         let node = &chart.nodes[b.node];
@@ -370,6 +400,11 @@ fn draw(
         }
         out.push_str("</g>");
     }
+}
+
+/// The edge labels of one level, each on a plate in the page colour.
+fn draw_labels(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, i32)) {
+    let theme = chart.theme;
     for (i, (x, y, vertical, lines)) in d.labels.iter().enumerate() {
         let (anchor, tx, ty, r) = label_place(*x, *y, *vertical, lines);
         let edge = d
