@@ -191,6 +191,9 @@ containers.
   - Limit: a box sits level with its predecessors, so a frame spanning two layers can leave empty room inside.
 - **Canvas theme and language:** the toolbar has a second theme button (🖼️) and a second language button for the drawing
   alone; both default to the app's setting (`=`) and are remembered in the browser.
+- **Page text:** the controls are written in English in the HTML; `src/i18n.js` holds the English-to-Ukrainian
+  dictionary, applied only when the page language is Ukrainian. `tests/i18n.rs` checks that every control text has an
+  entry.
 
 ## File name, JSON Schema and editors
 
