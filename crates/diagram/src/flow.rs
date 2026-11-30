@@ -3066,4 +3066,146 @@ mod tests {
         let placed = pav(&[100, 100, 100], &[20, 20]);
         assert_eq!(placed, vec![80, 100, 120]);
     }
+
+    /// Charts that reach every step of `layout`: loops on both sides, fork and join bars, notes, lanes, composites
+    /// with arrows through the frame (in, out and a loop), fans of labels, in all four directions.
+    fn layout_charts() -> Vec<(String, FlowChart)> {
+        let mut charts = Vec::new();
+        for d in [Direction::Tb, Direction::Bt, Direction::Lr, Direction::Rl] {
+            charts.push((format!("loop {d:?}"), loop_chart(d)));
+        }
+        let activity = |direction: Direction| FlowChart {
+            direction,
+            nodes: vec![
+                node("i", Shape::Initial),
+                node("fork", Shape::Bar),
+                node("a", Shape::Step),
+                FlowNode {
+                    calls: true,
+                    ..node("b", Shape::Step)
+                },
+                node("join", Shape::Bar),
+                node("m", Shape::Merge),
+                node("f", Shape::Final),
+            ],
+            edges: vec![
+                edge("i", "fork", ""),
+                edge("fork", "a", ""),
+                edge("fork", "b", ""),
+                edge("a", "join", ""),
+                edge("b", "join", ""),
+                edge("join", "m", ""),
+                edge("m", "f", "[done]"),
+                edge("m", "a", "[again]"),
+            ],
+            legend: true,
+            ..FlowChart::default()
+        };
+        charts.push(("activity Tb".into(), activity(Direction::Tb)));
+        charts.push(("activity Lr".into(), activity(Direction::Lr)));
+        for d in [Direction::Tb, Direction::Lr] {
+            let mut chart = loop_chart(d);
+            chart.lanes = vec![
+                FlowLane {
+                    id: "red".into(),
+                    title: "Red side".into(),
+                },
+                FlowLane {
+                    id: "blue".into(),
+                    title: "Blue side with a longer title".into(),
+                },
+            ];
+            chart.nodes[0].lane = Some("red".into());
+            chart.nodes[1].lane = Some("red".into());
+            chart.nodes[2].lane = Some("blue".into());
+            chart.nodes.push(FlowNode {
+                id: "n".into(),
+                text: "Runs once per agent".into(),
+                shape: Shape::Note,
+                ..FlowNode::default()
+            });
+            chart.edges.push(edge("n", "work", ""));
+            charts.push((format!("lanes {d:?}"), chart));
+        }
+        let n = |id: &str, shape: Shape, parent: Option<&str>| FlowNode {
+            parent: parent.map(Into::into),
+            ..node(id, shape)
+        };
+        for d in [Direction::Tb, Direction::Rl] {
+            let chart = FlowChart {
+                direction: d,
+                nodes: vec![
+                    n("i", Shape::Initial, None),
+                    n("alive", Shape::State, None),
+                    n("i2", Shape::Initial, Some("alive")),
+                    n("active", Shape::State, Some("alive")),
+                    n("inactive", Shape::State, Some("alive")),
+                    n("deep", Shape::State, Some("inactive")),
+                    n("dead", Shape::State, None),
+                    n("f", Shape::Final, None),
+                ],
+                edges: vec![
+                    edge("i", "alive", ""),
+                    edge("i2", "active", ""),
+                    edge("active", "inactive", "hit [suppress]"),
+                    edge("inactive", "active", "wake / restore"),
+                    edge("deep", "dead", "hit [destroy]"),
+                    edge("inactive", "dead", "timeout"),
+                    edge("dead", "active", "revive"),
+                    edge("dead", "deep", "sink"),
+                    edge("dead", "f", ""),
+                ],
+                ..FlowChart::default()
+            };
+            charts.push((format!("composite {d:?}"), chart));
+        }
+        for k in [2, 3] {
+            let mut chart = decision(k);
+            chart.direction = Direction::Bt;
+            charts.push((format!("decision {k}"), chart));
+        }
+        let ids = ["draft", "review", "ok", "no", "back", "end"];
+        charts.push((
+            "fan".into(),
+            FlowChart {
+                nodes: ids.iter().map(|id| node(id, Shape::State)).collect(),
+                edges: vec![
+                    edge("draft", "review", "submit"),
+                    edge("review", "ok", "approve (not the maker)"),
+                    edge("review", "no", "reject (remark required)"),
+                    edge("review", "back", "return (remark required)"),
+                    edge("ok", "review", "edit voids approval"),
+                    edge("no", "draft", "rework"),
+                    edge("back", "end", "archive"),
+                    edge("ok", "end", "archive"),
+                    edge("no", "end", "archive"),
+                ],
+                ..FlowChart::default()
+            },
+        ));
+        charts
+    }
+
+    /// Characterization of `layout`: the SVG of every chart in [`layout_charts`] stays byte-identical
+    /// (`UPDATE_GOLDEN=1` rewrites `tests/fixtures/golden-flow-layout.txt`).
+    #[test]
+    fn layout_output_is_pinned_by_a_golden() {
+        let mut got = String::new();
+        for (name, chart) in layout_charts() {
+            // One newline after each picture, as the end-of-file hook keeps the file.
+            for part in ["== ", &name, "\n", render(&chart).trim_end(), "\n"] {
+                got.push_str(part);
+            }
+        }
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/golden-flow-layout.txt");
+        if std::env::var_os("UPDATE_GOLDEN").is_some() {
+            std::fs::write(&path, &got).unwrap();
+        }
+        let want = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            got == want,
+            "flow layout changed; rerun with UPDATE_GOLDEN=1 and read the diff"
+        );
+    }
 }
