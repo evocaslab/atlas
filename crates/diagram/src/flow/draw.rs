@@ -145,13 +145,9 @@ fn shape_svg(out: &mut String, s: Shape, (x, y, w, h): (i32, i32, i32, i32), the
     }
 }
 
-/// Draw one level at the offset (dx, dy), its composite boxes with their inside, then its labels.
-/// Draw one level at offset (dx, dy); `frame` is the composite box (x0, y0, x1, y1) a nested level sits in, where the
-/// inner parts of crossing arrows are carried on to its border.
-#[expect(
-    clippy::too_many_lines,
-    reason = "boxes, routes and labels of one level in drawing order; split in B-261130-flow-draw-long-functions"
-)]
+/// Draw one level at the offset (dx, dy): its lanes, arrows, boxes (composite ones with their inside) and labels.
+/// `frame` is the composite box (x0, y0, x1, y1) a nested level sits in, where the inner parts of crossing arrows are
+/// carried on to its border.
 fn draw(
     out: &mut String,
     chart: &FlowChart,
@@ -159,6 +155,15 @@ fn draw(
     (dx, dy): (i32, i32),
     frame: Option<(i32, i32, i32, i32)>,
 ) {
+    draw_bands(out, chart, d, (dx, dy));
+    // Arrows first, so the boxes sit on top of any line end.
+    draw_routes(out, chart, d, (dx, dy), frame);
+    draw_boxes(out, chart, d, (dx, dy));
+    draw_labels(out, chart, d, (dx, dy));
+}
+
+/// The lanes of one level: each body, then its head with the title.
+fn draw_bands(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, i32)) {
     let theme = chart.theme;
     for band in &d.bands {
         let (x0, y0, x1, y1) = band.body;
@@ -207,32 +212,52 @@ fn draw(
             out.push_str("</g>");
         }
     }
-    // Arrows first, so the boxes sit on top of any line end.
+}
+
+/// Carry the inner part of an arrow that crosses `frame` on to the frame's border: its first point when it `enters`,
+/// else its last one.
+fn clip_to_frame(
+    pts: &mut [(i32, i32)],
+    direction: Direction,
+    f: (i32, i32, i32, i32),
+    enters: bool,
+) {
+    let start_side = match direction {
+        Direction::Tb => (None, Some(f.1)),
+        Direction::Bt => (None, Some(f.3)),
+        Direction::Lr => (Some(f.0), None),
+        Direction::Rl => (Some(f.2), None),
+    };
+    let end_side = match direction {
+        Direction::Tb => (None, Some(f.3)),
+        Direction::Bt => (None, Some(f.1)),
+        Direction::Lr => (Some(f.2), None),
+        Direction::Rl => (Some(f.0), None),
+    };
+    let (end, (sx, sy)) = if enters {
+        (0, start_side)
+    } else {
+        (pts.len().saturating_sub(1), end_side)
+    };
+    if let Some(p) = pts.get_mut(end) {
+        *p = (sx.unwrap_or(p.0), sy.unwrap_or(p.1));
+    }
+}
+
+/// The arrows of one level with their heads, bridges where they cross, and edge marks.
+fn draw_routes(
+    out: &mut String,
+    chart: &FlowChart,
+    d: &Drawing,
+    (dx, dy): (i32, i32),
+    frame: Option<(i32, i32, i32, i32)>,
+) {
+    let theme = chart.theme;
     let hops = lines::crossings(&d.routes);
     for (ri, (kind, pts)) in d.routes.iter().enumerate() {
         let mut pts: Vec<(i32, i32)> = pts.iter().map(|&(x, y)| (x + dx, y + dy)).collect();
         if let (Some(f), Some(&(_, enters, _))) = (frame, d.ports.iter().find(|p| p.2 == ri)) {
-            // The inner part of an arrow that crosses the frame starts (or ends) on the frame's border.
-            let start_side = match chart.direction {
-                Direction::Tb => (None, Some(f.1)),
-                Direction::Bt => (None, Some(f.3)),
-                Direction::Lr => (Some(f.0), None),
-                Direction::Rl => (Some(f.2), None),
-            };
-            let end_side = match chart.direction {
-                Direction::Tb => (None, Some(f.3)),
-                Direction::Bt => (None, Some(f.1)),
-                Direction::Lr => (Some(f.2), None),
-                Direction::Rl => (Some(f.0), None),
-            };
-            let (end, (sx, sy)) = if enters {
-                (0, start_side)
-            } else {
-                (pts.len().saturating_sub(1), end_side)
-            };
-            if let Some(p) = pts.get_mut(end) {
-                *p = (sx.unwrap_or(p.0), sy.unwrap_or(p.1));
-            }
+            clip_to_frame(&mut pts, chart.direction, f, enters);
         }
         pts.dedup();
         if pts.len() < 2 {
@@ -287,6 +312,11 @@ fn draw(
             out.push_str("</g>");
         }
     }
+}
+
+/// The boxes of one level, each in a group with its tooltip; a composite box draws its inner level inside it.
+fn draw_boxes(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, i32)) {
+    let theme = chart.theme;
     for b in &d.boxes {
         let (x, y) = (b.x + dx, b.y + dy);
         let node = &chart.nodes[b.node];
@@ -370,6 +400,11 @@ fn draw(
         }
         out.push_str("</g>");
     }
+}
+
+/// The edge labels of one level, each on a plate in the page colour.
+fn draw_labels(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, i32)) {
+    let theme = chart.theme;
     for (i, (x, y, vertical, lines)) in d.labels.iter().enumerate() {
         let (anchor, tx, ty, r) = label_place(*x, *y, *vertical, lines);
         let edge = d
@@ -571,23 +606,10 @@ fn description(chart: &FlowChart) -> String {
     text
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the SVG document from head to legend in order; split in B-261130-flow-draw-long-functions"
-)]
-pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
+/// The legend for a page of size (w, h): entries in rows below the picture, as wide as the picture (at least 280).
+/// Returns the SVG and the page size grown to hold it; empty and unchanged when the chart has no legend.
+fn legend_svg(chart: &FlowChart, t: &Tree, (mut w, mut h): (i32, i32)) -> (String, i32, i32) {
     let theme = chart.theme;
-    let (lo_x, lo_y, hi_x, hi_y) = bounds(d);
-    let title_h = chart.title.as_ref().map_or(0, |_| 30);
-    let title_w = chart
-        .title
-        .as_ref()
-        .map_or(0, |t| metrics::width(&plain(t), 16, true) + 2 * MARGIN);
-    let (dx, dy) = (MARGIN - lo_x, MARGIN - lo_y + title_h);
-    let mut w = (hi_x - lo_x + 2 * MARGIN).max(title_w);
-    let mut h = hi_y - lo_y + 2 * MARGIN + title_h;
-
-    // The legend: entries in rows below the picture, as wide as the picture (at least 280).
     let mut legend = String::new();
     if chart.legend {
         let uk = chart.lang.as_deref() == Some("uk");
@@ -637,7 +659,13 @@ pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
         w = w.max(legend_w + 2 * MARGIN);
         h = top + legend_h + MARGIN;
     }
-    // The play button: its own row below the picture (hidden until the script runs).
+    (legend, w, h)
+}
+
+/// The play button for a page of size (w, h): its own row below the picture (hidden until the script runs). Returns
+/// the SVG and the page size grown to hold it; empty and unchanged when the chart is not interactive.
+fn play_svg(chart: &FlowChart, (mut w, mut h): (i32, i32)) -> (String, i32, i32) {
+    let theme = chart.theme;
     let mut play = String::new();
     if chart.interactive {
         let uk = chart.lang.as_deref() == Some("uk");
@@ -668,6 +696,23 @@ pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
         w = w.max(bw + 2 * MARGIN);
         h = top + 32 + MARGIN;
     }
+    (play, w, h)
+}
+
+/// The whole SVG document: head, title, the drawing, then the legend and the play button below it.
+pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
+    let theme = chart.theme;
+    let (lo_x, lo_y, hi_x, hi_y) = bounds(d);
+    let title_h = chart.title.as_ref().map_or(0, |_| 30);
+    let title_w = chart
+        .title
+        .as_ref()
+        .map_or(0, |t| metrics::width(&plain(t), 16, true) + 2 * MARGIN);
+    let (dx, dy) = (MARGIN - lo_x, MARGIN - lo_y + title_h);
+    let w = (hi_x - lo_x + 2 * MARGIN).max(title_w);
+    let h = hi_y - lo_y + 2 * MARGIN + title_h;
+    let (legend, w, h) = legend_svg(chart, t, (w, h));
+    let (play, w, h) = play_svg(chart, (w, h));
 
     let alt = chart
         .alt
