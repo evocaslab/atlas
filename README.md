@@ -1,9 +1,14 @@
 # atlas
 
-Architecture, checked against the code: a text model of elements and relations kept as YAML files next to the code, validated against the
-real repo, and exported to diagrams. Built for AI-assisted development: an agent reads the model before it changes the code, and a
-check is meant to fail when the model and the code drift apart (not wired into a gate yet; see
-[docs/format.md](docs/format.md#not-done)).
+atlas keeps a repo's architecture as YAML files next to the code, checks them against the code and draws diagrams,
+for teams that develop with AI agents.
+
+- **What.** A text model of elements and relations (format `atlas/0`), validated against the real repo and exported to
+  diagrams (SVG, one-file HTML, Mermaid, LikeC4).
+- **Why.** An agent reads the model before it changes the code, and a check is meant to fail when the model and the
+  code drift apart (not wired into a gate yet; see [docs/format.md](docs/format.md#not-done)).
+- **How.** `cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas`, then
+  `evocaslab-atlas validate docs/atlas`.
 
 Status: early, format `atlas/0`, no release yet. The code is in `crates/`: `crates/atlas` (the CLI and library),
 `crates/diagram` (the diagram model, layout and renderer) and `crates/diagram-wasm` (the layout engine for the
