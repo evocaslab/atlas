@@ -16,7 +16,7 @@ layout/<view-id>.yaml            positions of one view (coordinates only)
 ```
 
 Ids use only `a-z 0-9 . -`; the file name is the id. Every struct denies unknown keys, so a typo is an error naming the
-file. Samples: `docs/research/architecture-workbench-samples/` (`hq`, `report-bot`, `optiomni`); copies are the test
+file. Samples: `docs/research/architecture-workbench-samples/` (`hq` and other apps); copies are the test
 fixtures in `crates/atlas/tests/samples/`.
 
 - Element: `id`, `kind` (`system`, `container`, `component`, `person`, `external-system`, `store`), `name`, optional
