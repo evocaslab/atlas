@@ -1289,6 +1289,34 @@ mod tests {
     }
 
     #[test]
+    fn a_decision_label_has_an_inline_fill_and_no_outline_and_the_borders_are_thin() {
+        let svg = render(&decision(2));
+        let diamond = svg
+            .lines()
+            .find(|l| l.contains("f-decision"))
+            .expect("a decision shape");
+        assert!(diamond.contains(r#"stroke-width="1.5""#), "{diamond}");
+        let at = svg.find("ask</tspan>").expect("the decision label");
+        let (before, _) = svg.split_at(at);
+        let (_, label) = before.rsplit_once("<text").expect("its text element");
+        assert!(label.contains(r##"fill="#1A202C""##), "{label}");
+        assert!(
+            !label.contains("stroke"),
+            "no outline on the label: {label}"
+        );
+        for w in svg.split("stroke-width=\"").skip(1) {
+            let n: f32 = w.split('"').next().unwrap_or("0").parse().unwrap_or(0.0);
+            assert!(n <= 4.0, "a border or halo is too heavy: {n}");
+        }
+    }
+
+    #[test]
+    fn the_border_scale_is_one_palette_entry() {
+        assert_eq!(crate::svg::BORDER, "1");
+        assert_eq!(crate::svg::BORDER_STRONG, "1.5");
+    }
+
+    #[test]
     fn the_halo_is_repainted_in_dark_so_no_white_outline_stays() {
         let svg = render(&decision(2));
         assert!(svg.contains(".f-halo{fill:#0F141A;stroke:#0F141A;}"));
