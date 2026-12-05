@@ -13,6 +13,12 @@ const FONT: &str = "DejaVu Sans, Arial, Helvetica, sans-serif";
 const INK: &str = "#1B1F24";
 const GREY: &str = "#444444";
 
+/// The border scale of the static picture: the default outline and the emphasised one (a source, a decision, the
+/// selected element). The interactive page reads the same numbers.
+pub const BORDER: &str = "1";
+/// See [`BORDER`].
+pub const BORDER_STRONG: &str = "1.5";
+
 /// Escape text for XML.
 #[must_use]
 pub fn esc(s: &str) -> String {
@@ -473,15 +479,15 @@ fn shape(p: &PlacedNode) -> String {
     let Rect { x, y, w, h } = p.rect;
     let owned;
     let (stroke_w, fill) = match p.shape {
-        Shape::Source => (3, "#FFFFFF"),
-        Shape::Document => (2, "#F2F2F2"),
-        Shape::Datum => (2, "#FFF6DD"),
+        Shape::Source => (BORDER_STRONG, "#FFFFFF"),
+        Shape::Document => (BORDER, "#F2F2F2"),
+        Shape::Datum => (BORDER, "#FFF6DD"),
         Shape::Program | Shape::Operation if p.color != DEFAULT_BOX_COLOR && !p.dotted => {
             owned = tint(&p.color, 14);
-            (2, owned.as_str())
+            (BORDER, owned.as_str())
         }
-        Shape::Program => (2, "#E6F0FA"),
-        Shape::Operation => (2, "#EEF7EA"),
+        Shape::Program => (BORDER, "#E6F0FA"),
+        Shape::Operation => (BORDER, "#EEF7EA"),
     };
     let d = dash(p.dotted);
     let common = format!(
@@ -653,7 +659,7 @@ fn node(p: &PlacedNode, l: &Layout) -> String {
     let shift = if p.icon.is_some() { ICON_W } else { 0 };
     if let Some(st) = &p.stereotype {
         // Small «kind» text above the title; a white halo keeps it readable over a cylinder's rim.
-        let extra = r##" fill="#555555" stroke="#FFFFFF" stroke-width="2" paint-order="stroke""##;
+        let extra = r##" fill="#555555" stroke="#FFFFFF" stroke-width="1" paint-order="stroke""##;
         if centered {
             let extra = format!(r#"{extra} text-anchor="middle""#);
             let cx = p.rect.x + p.rect.w / 2 + shift / 2;
@@ -1096,7 +1102,7 @@ fn cardinalities(e: &PlacedEdge, dir: Dir) -> String {
         return out;
     };
     let ink =
-        r##" fill="#24292F" stroke="#FFFFFF" stroke-width="3" paint-order="stroke" class="card""##;
+        r##" fill="#24292F" stroke="#FFFFFF" stroke-width="1" paint-order="stroke" class="card""##;
     if !e.from_card.is_empty() {
         let left = e.points.get(1).is_some_and(|p| p.0 < sx);
         let (x, anchor) = if left {
