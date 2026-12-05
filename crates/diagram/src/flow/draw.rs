@@ -107,7 +107,7 @@ fn note_shape(x0: i32, y0: i32, x1: i32, y1: i32, theme: Theme) -> String {
 fn shape_svg(out: &mut String, s: Shape, (x, y, w, h): (i32, i32, i32, i32), theme: Theme) {
     let rect = |rx: i32, role: Role| {
         format!(
-            r#"<rect x="{}" y="{}" width="{w}" height="{h}" rx="{rx}"{} stroke-width="1.5"/>"#,
+            r#"<rect x="{}" y="{}" width="{w}" height="{h}" rx="{rx}"{} stroke-width="1"/>"#,
             x - w / 2,
             y - h / 2,
             paint(role, theme)
@@ -129,7 +129,7 @@ fn shape_svg(out: &mut String, s: Shape, (x, y, w, h): (i32, i32, i32, i32), the
         ),
         Shape::Final => put!(
             out,
-            r#"<circle cx="{x}" cy="{y}" r="{}"{} stroke-width="1.5"/><circle cx="{x}" cy="{y}" r="{}"{}/>"#,
+            r#"<circle cx="{x}" cy="{y}" r="{}"{} stroke-width="1"/><circle cx="{x}" cy="{y}" r="{}"{}/>"#,
             w / 2 - 1,
             paint(Role::Ring, theme),
             (w / 2 - 6).max(2),
@@ -356,7 +356,7 @@ fn draw_boxes(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, 
             };
             put!(
                 out,
-                r#"<rect x="{left}" y="{top}" width="{}" height="{}" rx="14"{} stroke-width="1.5"/>"#,
+                r#"<rect x="{left}" y="{top}" width="{}" height="{}" rx="14"{} stroke-width="1"/>"#,
                 b.w,
                 b.h,
                 paint(role, theme)
