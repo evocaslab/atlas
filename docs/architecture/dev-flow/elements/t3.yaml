@@ -1,0 +1,7 @@
+id: t3
+kind: container
+name: "T3 main: the same gate on push to main (no heavy e2e exists)"
+parent: atlas
+tech: "GitHub Actions"
+sources:
+  - {kind: file, ref: .github/workflows/check.yml}

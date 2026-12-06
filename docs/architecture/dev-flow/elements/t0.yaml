@@ -1,0 +1,7 @@
+id: t0
+kind: container
+name: "T0 commit: prek hooks (fmt, clippy, test, doc, wasm, needs)"
+parent: atlas
+tech: "prek"
+sources:
+  - {kind: file, ref: .pre-commit-config.yaml}
