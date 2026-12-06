@@ -3,7 +3,8 @@
 //! and runs one.
 //!
 //! Exit codes: 0 clean, 1 findings (errors; warnings too with `--strict`) or an unreadable workspace, 2 bad arguments.
-//! Every `--json` object carries `schema_version` ([`JSON_SCHEMA_VERSION`]).
+//! Every `--json` object carries `schema_version` ([`JSON_SCHEMA_VERSION`]); `validate`, `check-tags` and `check`
+//! put their findings in it as `diagnostics`.
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -16,7 +17,7 @@ use crate::drift;
 use crate::export;
 use crate::failures;
 use crate::init;
-use crate::load::{self, Finding, Severity, Workspace};
+use crate::load::{self, Code, Finding, Severity, Workspace};
 use crate::render;
 use crate::tags::{self, TagOptions};
 use crate::validate;
@@ -35,10 +36,10 @@ const AGENT_HELP: &str = "\
 evocaslab-atlas: the architecture model as files (atlas.yaml plus element, relation, view and layout files).
 
 Commands (the workspace argument defaults to docs/atlas):
-  validate [WS] [--strict]                 parse and check the model; one summary line on stdout, findings on stderr
-  check-tags [WS] [--repo-root R] [--services F] [--strict]
+  validate [WS] [--strict] [--json]        parse and check the model; one summary line on stdout, findings on stderr
+  check-tags [WS] [--repo-root R] [--services F] [--strict] [--json]
                                            resolve source tags against the repo; report code no element covers
-  check [WS] [--repo-root R] [--services F] [--strict]
+  check [WS] [--repo-root R] [--services F] [--strict] [--json]
                                            validate + check-tags + the cross-context drift check
   query QUESTION ID [WS] [--json] [--repo-root R] [--strict]
                                            QUESTION: depends-on, used-by, impact, drift (ID: context or all), where (ID: path)
@@ -62,10 +63,13 @@ Exit codes:
      or an unreadable workspace
   2  bad arguments
 
-JSON contract (`query ... --json`, `diff ... --json`):
-  stdout holds one JSON object and a newline; messages and findings go to stderr.
+JSON contract (every `--json`):
+  stdout holds one JSON object and a newline; messages go to stderr. `query` and `diff` also send findings there.
   Every object has \"schema_version\" (an integer, now 1). An added key keeps the version; a removed or renamed key
   raises it. Read the keys you need and ignore the rest.
+  `validate`, `check-tags` and `check` answer: command, ok (false exactly when the exit code is 1), workspace (null
+  when atlas.yaml is unreadable), summary {errors, warnings, notes} and diagnostics, a list of
+  {severity (error, warning, note), code (a stable rule name), file, line (null when unknown), message, fix}.
 ";
 
 /// Architecture model as files: validate it, check it against the code, export it.
@@ -230,6 +234,9 @@ struct CheckArgs {
     /// Exit 1 on warnings too.
     #[arg(long)]
     strict: bool,
+    /// Print one JSON object with the findings as `diagnostics` instead of text.
+    #[arg(long)]
+    json: bool,
 }
 
 #[derive(Debug, Args)]
@@ -340,7 +347,10 @@ pub fn main() -> ExitCode {
 fn run(command: Command, out: &mut dyn Write, err: &mut dyn Write) -> Result<ExitCode, String> {
     match command {
         Command::Validate(args) => {
-            let (ws, mut findings) = load_ws(&args.workspace)?;
+            let (ws, mut findings) = match load_reported(&args, "validate", out)? {
+                Ok(loaded) => loaded,
+                Err(code) => return Ok(code),
+            };
             findings.extend(validate::validate(&ws));
             let summary = format!(
                 "{} elements, {} relations, {} views, {} layouts",
@@ -349,10 +359,13 @@ fn run(command: Command, out: &mut dyn Write, err: &mut dyn Write) -> Result<Exi
                 ws.views.len(),
                 ws.layouts.len()
             );
-            report(&ws, "validate", &summary, &findings, args.strict, out, err)
+            report(&ws, "validate", &summary, &findings, args.mode(), out, err)
         }
         Command::CheckTags(args) => {
-            let (ws, load_findings) = load_ws(&args.check.workspace)?;
+            let (ws, load_findings) = match load_reported(&args.check, "check-tags", out)? {
+                Ok(loaded) => loaded,
+                Err(code) => return Ok(code),
+            };
             let root = match args.repo_root {
                 Some(r) => r,
                 None => find_repo_root(&args.check.workspace),
@@ -377,7 +390,7 @@ fn run(command: Command, out: &mut dyn Write, err: &mut dyn Write) -> Result<Exi
                 "check-tags",
                 &summary,
                 &findings,
-                args.check.strict,
+                args.check.mode(),
                 out,
                 err,
             )
@@ -417,7 +430,10 @@ fn run(command: Command, out: &mut dyn Write, err: &mut dyn Write) -> Result<Exi
 }
 
 fn run_check(args: &TagArgs, out: &mut dyn Write, err: &mut dyn Write) -> Result<ExitCode, String> {
-    let (ws, mut findings) = load_ws(&args.check.workspace)?;
+    let (ws, mut findings) = match load_reported(&args.check, "check", out)? {
+        Ok(loaded) => loaded,
+        Err(code) => return Ok(code),
+    };
     findings.extend(validate::validate(&ws));
     let root = args
         .repo_root
@@ -449,7 +465,7 @@ fn run_check(args: &TagArgs, out: &mut dyn Write, err: &mut dyn Write) -> Result
         "check",
         &summary,
         &findings,
-        args.check.strict,
+        args.check.mode(),
         out,
         err,
     )
@@ -501,7 +517,7 @@ fn owned_share_text(ws: &Workspace, root: &Path, findings: &mut Vec<Finding>) ->
     }
     let percent = owned * 100 / total;
     if percent < MIN_OWNED_PERCENT {
-        findings.push(Finding::error(
+        findings.push(Finding::error(Code::LowOwnership,
             "contexts",
             format!(
                 "only {percent} % of the {total} tracked code files are owned by a context (minimum {MIN_OWNED_PERCENT} %); add the missing folders to a context's `paths:`"
@@ -700,7 +716,7 @@ fn run_context_map(
         "context-map",
         "page vs model",
         &findings,
-        false,
+        Mode::default(),
         out,
         err,
     )
@@ -724,7 +740,15 @@ fn run_failures(
         return Ok(ExitCode::SUCCESS);
     }
     let findings = failures::check_doc(&ws, &page.display().to_string(), &text);
-    report(&ws, "failures", "page vs model", &findings, false, out, err)
+    report(
+        &ws,
+        "failures",
+        "page vs model",
+        &findings,
+        Mode::default(),
+        out,
+        err,
+    )
 }
 
 fn run_drift(args: &QueryArgs, ws: &Workspace, out: &mut dyn Write) -> Result<ExitCode, String> {
@@ -829,25 +853,103 @@ fn find_repo_root(workspace: &Path) -> PathBuf {
         .map_or_else(|| start.clone(), Path::to_path_buf)
 }
 
+/// How a check reports and when it fails.
+#[derive(Debug, Clone, Copy, Default)]
+struct Mode {
+    strict: bool,
+    json: bool,
+}
+
+impl CheckArgs {
+    fn mode(&self) -> Mode {
+        Mode {
+            strict: self.strict,
+            json: self.json,
+        }
+    }
+}
+
+/// Load for a check command. With `--json` an unreadable `atlas.yaml` is a diagnostic too; the inner `Err` is then
+/// the exit code to return.
+fn load_reported(
+    args: &CheckArgs,
+    what: &str,
+    out: &mut dyn Write,
+) -> Result<Result<(Workspace, Vec<Finding>), ExitCode>, String> {
+    match load::load(&args.workspace) {
+        Ok(loaded) => Ok(Ok(loaded)),
+        Err(e) if args.json => {
+            let finding = Finding::error(Code::ManifestUnreadable, load::MANIFEST, e.to_string())
+                .with_parser_line();
+            let text = diagnostics_line(what, None, &[finding], false);
+            out.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
+            Ok(Err(ExitCode::FAILURE))
+        }
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+fn count(findings: &[Finding], severity: Severity) -> usize {
+    findings.iter().filter(|f| f.severity == severity).count()
+}
+
+/// The `--json` line of `validate`, `check-tags` and `check`.
+fn diagnostics_line(what: &str, workspace: Option<&str>, findings: &[Finding], ok: bool) -> String {
+    let diagnostics: Vec<serde_json::Value> = findings
+        .iter()
+        .map(|f| {
+            serde_json::json!({
+                "severity": f.severity.to_string(),
+                "code": f.code.as_str(),
+                "file": f.file,
+                "line": f.line,
+                "message": f.message,
+                "fix": f.code.fix(),
+            })
+        })
+        .collect();
+    json_line(serde_json::json!({
+        "command": what,
+        "ok": ok,
+        "workspace": workspace,
+        "summary": {
+            "errors": count(findings, Severity::Error),
+            "warnings": count(findings, Severity::Warning),
+            "notes": count(findings, Severity::Note),
+        },
+        "diagnostics": diagnostics,
+    }))
+}
+
 fn report(
     ws: &Workspace,
     what: &str,
     summary: &str,
     findings: &[Finding],
-    strict: bool,
+    mode: Mode,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> Result<ExitCode, String> {
-    let count = |s: Severity| findings.iter().filter(|f| f.severity == s).count();
     let (errors, warnings, notes) = (
-        count(Severity::Error),
-        count(Severity::Warning),
-        count(Severity::Note),
+        count(findings, Severity::Error),
+        count(findings, Severity::Warning),
+        count(findings, Severity::Note),
     );
+    let failed = errors > 0 || (mode.strict && warnings > 0);
+    let code = if failed {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    };
+    let workspace = &ws.manifest.value.workspace;
+    if mode.json {
+        let text = diagnostics_line(what, Some(workspace), findings, !failed);
+        out.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
+        return Ok(code);
+    }
     for f in findings {
         writeln!(err, "{f}").map_err(|e| e.to_string())?;
     }
-    let failed = errors > 0 || (strict && warnings > 0);
     let verdict = if failed { "FAILED" } else { "ok" };
     let notes = if notes > 0 {
         format!(", {notes} notes")
@@ -856,13 +958,8 @@ fn report(
     };
     writeln!(
         out,
-        "atlas {what} {verdict}: workspace {}: {summary}; {errors} errors, {warnings} warnings{notes}",
-        ws.manifest.value.workspace
+        "atlas {what} {verdict}: workspace {workspace}: {summary}; {errors} errors, {warnings} warnings{notes}"
     )
     .map_err(|e| e.to_string())?;
-    Ok(if failed {
-        ExitCode::FAILURE
-    } else {
-        ExitCode::SUCCESS
-    })
+    Ok(code)
 }

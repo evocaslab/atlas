@@ -46,13 +46,13 @@ rule. Compose and `infra/services.yaml` files that `check-tags` reads keep the l
 
 | Command | What it does |
 | --- | --- |
-| `evocaslab-atlas check [dir] [--strict] [--repo-root p] [--services f]` | the drift hook in one command: `validate`, `check-tags` and the cross-context drift check (every undeclared coupling is an error); one exit code, so one hook line in any repo |
+| `evocaslab-atlas check [dir] [--strict] [--json] [--repo-root p] [--services f]` | the drift hook in one command: `validate`, `check-tags` and the cross-context drift check (every undeclared coupling is an error); one exit code, so one hook line in any repo |
 | `evocaslab-atlas init [repo] [-o dir] [--name n] [--force]` | drafts a first model of a repo (see "Draft a first model"); writes `<repo>/docs/atlas` with `draft: true` |
 | `evocaslab-atlas query depends-on\|used-by\|impact <id> [dir] [--json]` | what `<id>` reaches through relations, what reaches it, or what a change to it (and its children) can break; transitive, sorted by id, `id (kind, name)` per line |
 | `evocaslab-atlas summary <view> [dir]` | a short text for one view: title, members with kind, tech and parent, and the relations among them; read it before changing the code a view covers |
 | `evocaslab-atlas diff <rev-a> <rev-b> [dir] [--json] [--render <out-dir>]` | added, removed and changed elements, relations and views between two git revisions of the workspace folder (blobs read from git, no checkout); `changed views` are the views whose definition, members or relations differ; `--render` writes only those, from `rev-b`, as `<out-dir>/<view>.svg` |
-| `evocaslab-atlas validate [dir] [--strict]` | ids, file names, duplicates, references, parent cycles, relation id shape, view predicates, layouts, import aliases, exports |
-| `evocaslab-atlas check-tags [dir] [--strict] [--repo-root p] [--services f]` | resolves source tags against the real repo; warns for code a view `covers` that has no element |
+| `evocaslab-atlas validate [dir] [--strict] [--json]` | ids, file names, duplicates, references, parent cycles, relation id shape, view predicates, layouts, import aliases, exports |
+| `evocaslab-atlas check-tags [dir] [--strict] [--json] [--repo-root p] [--services f]` | resolves source tags against the real repo; warns for code a view `covers` that has no element |
 | `evocaslab-atlas export mermaid [dir] [--view id]` | one flowchart per view (the repo's colour classes) |
 | `evocaslab-atlas export likec4 [dir] [--view id]` | one `.c4` file: specification, model, relations, views |
 | `evocaslab-atlas export diagram <view> [dir] [-o file]` | one view as a diagram model YAML (render it with `evocaslab-atlas-diagram render`) |
@@ -75,6 +75,25 @@ the manifest sources only.
 ```yaml
 repo-registry: [checkouts, docs/repos.txt]
 ```
+
+## Findings as JSON
+
+`validate`, `check-tags` and `check` take `--json`: one object and a newline on stdout, nothing on stderr, the same exit
+code as text mode. The command is `evocaslab-atlas validate [dir] [--strict] [--json]`; the object holds:
+
+| Key | Value |
+| --- | --- |
+| `schema_version` | `1` |
+| `command` | `validate`, `check-tags` or `check` |
+| `ok` | `false` exactly when the exit code is 1 |
+| `workspace` | the name from `atlas.yaml`; `null` when that file is unreadable |
+| `summary` | `errors`, `warnings`, `notes` (counts) |
+| `diagnostics` | a list of `severity`, `code`, `file`, `line`, `message`, `fix` |
+
+`code` is a stable rule name such as `unknown-reference` or `dangling-source` (a code is never renamed or reused; the
+list is `Code` in `crates/atlas/src/load.rs`). `line` is `null` unless the rule knows it (YAML parse errors). `message`
+is the text mode's message; `fix` is the rule's general remedy. An unreadable `atlas.yaml` is one diagnostic with code
+`manifest-unreadable`.
 
 ## Agent queries and diff
 

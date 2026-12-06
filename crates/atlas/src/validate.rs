@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::load::{Finding, Workspace};
+use crate::load::{Code, Finding, Workspace};
 use crate::model::{FORMAT, MAX_CORNER_RADIUS, ViewStyle};
 use crate::query::{Index, Predicate, is_valid_id};
 
@@ -42,7 +42,7 @@ pub fn validate(ws: &Workspace) -> Vec<Finding> {
     for ex in &ws.manifest.value.exports {
         for id in &ex.elements {
             if !ids.contains(id.as_str()) {
-                out.push(Finding::error(
+                out.push(Finding::error(Code::UnknownReference,
                     "atlas.yaml",
                     format!("export `{}` lists unknown element `{id}`; add elements/{id}.yaml or remove it", ex.package),
                 ));
@@ -57,6 +57,7 @@ fn manifest(ws: &Workspace, out: &mut Vec<Finding>) {
     let m = &ws.manifest.value;
     if m.format != FORMAT {
         out.push(Finding::error(
+            Code::FormatVersion,
             "atlas.yaml",
             format!("format is `{}`; this atlas reads `{FORMAT}`", m.format),
         ));
@@ -65,12 +66,13 @@ fn manifest(ws: &Workspace, out: &mut Vec<Finding>) {
         && !(0..=MAX_CORNER_RADIUS).contains(&r)
     {
         out.push(Finding::error(
+            Code::CornerRadius,
             "atlas.yaml",
             format!("corner_radius {r} is out of range; use 0 to {MAX_CORNER_RADIUS}"),
         ));
     }
     if m.draft {
-        out.push(Finding::note(
+        out.push(Finding::note(Code::DraftModel,
             "atlas.yaml",
             "draft: true; this model was drafted by `atlas init` from the code, so check it and remove `draft: true` once a human confirms it",
         ));
@@ -79,6 +81,7 @@ fn manifest(ws: &Workspace, out: &mut Vec<Finding>) {
     for i in &m.imports {
         if !is_valid_id(&i.alias) {
             out.push(Finding::error(
+                Code::BadId,
                 "atlas.yaml",
                 format!(
                     "import alias `{}` must use only a-z, 0-9, `.` and `-`",
@@ -88,6 +91,7 @@ fn manifest(ws: &Workspace, out: &mut Vec<Finding>) {
         }
         if !seen.insert(i.alias.as_str()) {
             out.push(Finding::error(
+                Code::DuplicateId,
                 "atlas.yaml",
                 format!("import alias `{}` is used twice; rename one", i.alias),
             ));
@@ -101,7 +105,7 @@ fn elements<'a>(ws: &'a Workspace, out: &mut Vec<Finding>) -> BTreeSet<&'a str> 
     for e in &ws.elements {
         let id = e.value.id.as_str();
         if !is_valid_id(id) {
-            out.push(Finding::error(
+            out.push(Finding::error(Code::BadId,
                 &e.file,
                 format!(
                     "id `{id}` must use only a-z, 0-9, `.` and `-` and not be a bool-like word (yes, no, on, off, null ...); rename the id and the file"
@@ -109,13 +113,14 @@ fn elements<'a>(ws: &'a Workspace, out: &mut Vec<Finding>) -> BTreeSet<&'a str> 
             ));
         }
         if stem(&e.file) != id {
-            out.push(Finding::error(
+            out.push(Finding::error(Code::IdFileMismatch,
                 &e.file,
                 format!("id `{id}` does not match the file name; rename the file to elements/{id}.yaml or fix the id"),
             ));
         }
         if let Some(first) = by_id.insert(id, e.file.as_str()) {
             out.push(Finding::error(
+                Code::DuplicateId,
                 &e.file,
                 format!(
                     "duplicate element id `{id}` (also in {first}); ids are unique, rename one"
@@ -136,13 +141,13 @@ fn check_ref(
 ) {
     if let Some((alias, _)) = reference.split_once(':') {
         if !aliases.contains(alias) {
-            out.push(Finding::error(
+            out.push(Finding::error(Code::UnknownReference,
                 file,
                 format!("{what} `{reference}` uses import alias `{alias}`, which atlas.yaml does not declare; add it under `imports`"),
             ));
         }
     } else if !ids.contains(reference) {
-        out.push(Finding::error(
+        out.push(Finding::error(Code::UnknownReference,
             file,
             format!("{what} `{reference}` is not an element; add elements/{reference}.yaml or fix the id"),
         ));
@@ -163,6 +168,7 @@ fn parent_cycles(ws: &Workspace, out: &mut Vec<Finding>) {
             steps += 1;
             if next == start || steps > parent.len() {
                 out.push(Finding::error(
+                    Code::ParentCycle,
                     &e.file,
                     format!(
                         "`{start}` is its own ancestor through `parent`; remove one parent link"
@@ -186,6 +192,7 @@ fn relations(ws: &Workspace, end: &RefCheck<'_>, out: &mut Vec<Finding>) {
         end(&r.file, "to", &v.to, out);
         if stem(&r.file) != v.id {
             out.push(Finding::error(
+                Code::IdFileMismatch,
                 &r.file,
                 format!(
                     "id `{}` does not match the file name; rename the file to relations/{}.yaml",
@@ -195,12 +202,14 @@ fn relations(ws: &Workspace, end: &RefCheck<'_>, out: &mut Vec<Finding>) {
         }
         if let Some(first) = seen.insert(v.id.as_str(), r.file.as_str()) {
             out.push(Finding::error(
+                Code::DuplicateId,
                 &r.file,
                 format!("duplicate relation id `{}` (also in {first})", v.id),
             ));
         }
         if v.from == v.to {
             out.push(Finding::warning(
+                Code::SelfRelation,
                 &r.file,
                 format!("`{}` relates to itself; remove it or fix `to`", v.from),
             ));
@@ -211,6 +220,7 @@ fn relations(ws: &Workspace, end: &RefCheck<'_>, out: &mut Vec<Finding>) {
                     .and_then(|rest| rest.strip_suffix(&format!("--{}", v.to)));
             if verb.is_none_or(|x| !is_valid_id(x)) {
                 out.push(Finding::error(
+                    Code::RelationId,
                     &r.file,
                     format!(
                         "id `{}` must be `{}--<verb>--{}`; fix the id and the file name",
@@ -228,12 +238,14 @@ fn views(ws: &Workspace, ids: &BTreeSet<&str>, out: &mut Vec<Finding>) {
         let view = &v.value;
         if !is_valid_id(&view.id) {
             out.push(Finding::error(
+                Code::BadId,
                 &v.file,
                 format!("view id `{}` must use only a-z, 0-9, `.` and `-`", view.id),
             ));
         }
         if stem(&v.file) != view.id {
             out.push(Finding::error(
+                Code::IdFileMismatch,
                 &v.file,
                 format!(
                     "id `{}` does not match the file name; rename the file to views/{}.yaml",
@@ -243,6 +255,7 @@ fn views(ws: &Workspace, ids: &BTreeSet<&str>, out: &mut Vec<Finding>) {
         }
         if let Some(first) = seen.insert(view.id.as_str(), v.file.as_str()) {
             out.push(Finding::error(
+                Code::DuplicateId,
                 &v.file,
                 format!("duplicate view id `{}` (also in {first})", view.id),
             ));
@@ -251,6 +264,7 @@ fn views(ws: &Workspace, ids: &BTreeSet<&str>, out: &mut Vec<Finding>) {
             && !(0..=MAX_CORNER_RADIUS).contains(&r)
         {
             out.push(Finding::error(
+                Code::CornerRadius,
                 &v.file,
                 format!(
                     "view `{}`: corner_radius {r} is out of range; use 0 to {MAX_CORNER_RADIUS}",
@@ -259,7 +273,7 @@ fn views(ws: &Workspace, ids: &BTreeSet<&str>, out: &mut Vec<Finding>) {
             ));
         }
         if view.include.is_empty() {
-            out.push(Finding::error(&v.file, "`include` is empty, so the view shows nothing; add a predicate such as `parent = <id>`"));
+            out.push(Finding::error(Code::ViewPredicate, &v.file, "`include` is empty, so the view shows nothing; add a predicate such as `parent = <id>`"));
         }
         for (list, label) in [(&view.include, "include"), (&view.exclude, "exclude")] {
             for text in list {
@@ -268,6 +282,7 @@ fn views(ws: &Workspace, ids: &BTreeSet<&str>, out: &mut Vec<Finding>) {
                         for id in p.referenced_ids() {
                             if !ids.contains(id) {
                                 out.push(Finding::error(
+                                    Code::UnknownReference,
                                     &v.file,
                                     format!(
                                         "{label} `{text}` names unknown element `{id}`; fix the id"
@@ -277,7 +292,11 @@ fn views(ws: &Workspace, ids: &BTreeSet<&str>, out: &mut Vec<Finding>) {
                         }
                     }
                     Err(message) => {
-                        out.push(Finding::error(&v.file, format!("{label}: {message}")));
+                        out.push(Finding::error(
+                            Code::ViewPredicate,
+                            &v.file,
+                            format!("{label}: {message}"),
+                        ));
                     }
                 }
             }
@@ -291,6 +310,7 @@ fn views(ws: &Workspace, ids: &BTreeSet<&str>, out: &mut Vec<Finding>) {
             && !v.value.include.is_empty()
         {
             out.push(Finding::warning(
+                Code::EmptyView,
                 &v.file,
                 "the view matches no element; check its predicates",
             ));
@@ -304,6 +324,7 @@ fn views(ws: &Workspace, ids: &BTreeSet<&str>, out: &mut Vec<Finding>) {
             && !view_ids.contains(c.as_str())
         {
             out.push(Finding::error(
+                Code::UnknownReference,
                 &e.file,
                 format!("`calls: {c}` names no view; add views/{c}.yaml or fix the id"),
             ));
@@ -345,7 +366,7 @@ fn guard_like_labels(ws: &Workspace, index: &Index<'_>, out: &mut Vec<Finding>) 
                 && members.contains(rel.to.as_str())
                 && warned.insert(rel.id.as_str())
             {
-                out.push(Finding::warning(
+                out.push(Finding::warning(Code::GuardInLabel,
                     &r.file,
                     format!(
                         "label `{label}` looks like a guard in {kind} view `{}`; put the condition in `guard:` (drawn `[guard]`, exported as the edge text) and keep `label` for the event",
@@ -364,6 +385,7 @@ fn layouts(ws: &Workspace, out: &mut Vec<Finding>) {
         let layout = &l.value;
         if stem(&l.file) != layout.view {
             out.push(Finding::error(
+                Code::IdFileMismatch,
                 &l.file,
                 format!(
                     "view `{}` does not match the file name; rename the file to layout/{}.yaml",
@@ -373,6 +395,7 @@ fn layouts(ws: &Workspace, out: &mut Vec<Finding>) {
         }
         if !view_ids.contains(layout.view.as_str()) {
             out.push(Finding::error(
+                Code::UnknownReference,
                 &l.file,
                 format!(
                     "view `{}` does not exist; add views/{}.yaml or delete this sidecar",
@@ -382,7 +405,7 @@ fn layouts(ws: &Workspace, out: &mut Vec<Finding>) {
         }
         for id in layout.nodes.keys() {
             if !ids.contains(id.as_str()) {
-                out.push(Finding::warning(
+                out.push(Finding::warning(Code::StaleLayout,
                     &l.file,
                     format!("position for unknown element `{id}`; delete the entry (the element was renamed or removed)"),
                 ));
@@ -405,7 +428,7 @@ fn missing_languages(ws: &Workspace, index: &Index<'_>, out: &mut Vec<Finding>) 
     }
     let default = m.default_language.as_deref().unwrap_or(DEFAULT_LANGUAGE);
     if !m.languages.iter().any(|l| l == default) {
-        out.push(Finding::warning(
+        out.push(Finding::warning(Code::DefaultLanguage,
             "atlas.yaml",
             format!("`default-language: {default}` is not in `languages`; add it or name the language of the plain texts"),
         ));
@@ -486,7 +509,7 @@ fn missing_languages(ws: &Workspace, index: &Index<'_>, out: &mut Vec<Finding>) 
         }
     }
     for ((file, lang), what) in gaps {
-        out.push(Finding::warning(
+        out.push(Finding::warning(Code::MissingTranslation,
             &file,
             format!(
                 "no `{lang}` text for {}; add it under `labels`, `description-labels`, `guard-labels`, `action-labels` or `lane-labels` (`languages` lists `{lang}`)",

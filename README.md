@@ -46,7 +46,9 @@ agent's skills directory (for Claude Code, `.claude/skills/`) to use it. This re
 [AGENTS.md](AGENTS.md).
 
 `evocaslab-atlas agent-help` prints the commands, flags, exit codes and the JSON contract as plain text. Every `--json`
-output (`query`, `diff`) is one object with a `schema_version` key (now `1`; a removed or renamed key raises it).
+output (`query`, `diff`, `validate`, `check-tags`, `check`) is one object with a `schema_version` key (now `1`; a removed
+or renamed key raises it). The three checks list their findings in it as `diagnostics`
+([format](docs/format.md#findings-as-json)).
 
 ## Needs
 
