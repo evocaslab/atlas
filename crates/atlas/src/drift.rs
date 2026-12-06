@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 use crate::context;
-use crate::load::{Finding, Workspace};
+use crate::load::{Code, Finding, Workspace};
 use crate::model::SourceKind;
 use crate::tags::glob_match;
 
@@ -366,7 +366,7 @@ pub fn findings(found: &[Coupling]) -> Vec<Finding> {
     undeclared(found, "all")
         .into_iter()
         .map(|c| {
-            Finding::error(
+            Finding::error(Code::UndeclaredCoupling,
                 "drift",
                 format!(
                     "{} -> {} ({} place(s)): {}; declare a relation {}--<verb>--{} with a pattern, or remove the reference",

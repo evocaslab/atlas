@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format follows
 
 - The crates live in this repo: `evocaslab-atlas` (model, CLI), `evocaslab-atlas-diagram` (renderer, CLI behind the
   `cli` feature) and `evocaslab-atlas-diagram-wasm` (the page's layout engine).
+- `validate`, `check-tags` and `check` take `--json`: one object with a `diagnostics` list (severity, rule code, file,
+  line, message, fix). In the library, `Finding` gained `code` and `line`, and its constructors take a `Code` first.
 - `evocaslab-atlas agent-help`: the commands, flags, exit codes and the JSON contract as plain text.
 - `schema_version` (now `1`) in every `--json` output.
 - `docs/architecture/dev-flow`: the path from commit to release as an atlas model, and the dev-flow section in AGENTS.md.

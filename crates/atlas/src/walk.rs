@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use evocaslab_atlas_diagram::flow::{FlowChart, Shape};
 
 use crate::export::flow_chart;
-use crate::load::{Finding, Workspace};
+use crate::load::{Code, Finding, Workspace};
 use crate::model::ViewStyle;
 
 /// Most nodes a walk visits before it stops (a loop with answers that never leave it).
@@ -229,7 +229,7 @@ fn lint_chart(file: &str, view: &str, chart: &FlowChart, out: &mut Vec<Finding>)
     for n in &flow_nodes {
         match n.shape {
             Shape::Final | Shape::Terminal if degree(&n.id) == 0 => {}
-            Shape::Decision if degree(&n.id) < 2 => out.push(Finding::error(
+            Shape::Decision if degree(&n.id) < 2 => out.push(Finding::error(Code::DecisionOutcomes,
                 file,
                 format!(
                     "view `{view}`: decision \"{}\" draws {} outcome(s); a decision needs at least two arrows, one per outcome",
@@ -238,7 +238,7 @@ fn lint_chart(file: &str, view: &str, chart: &FlowChart, out: &mut Vec<Finding>)
                 ),
             )),
             _ if degree(&n.id) == 0 && n.shape != Shape::Final && n.shape != Shape::Terminal => {
-                out.push(Finding::error(
+                out.push(Finding::error(Code::DeadEnd,
                     file,
                     format!(
                         "view `{view}`: \"{}\" has no outgoing arrow and is not a `final` node; add the next step or tag it `final`",
@@ -258,7 +258,7 @@ fn lint_chart(file: &str, view: &str, chart: &FlowChart, out: &mut Vec<Finding>)
             .filter_map(|id| chart.nodes.iter().find(|n| n.id == *id))
             .map(|n| n.text.as_str())
             .collect();
-        out.push(Finding::error(
+        out.push(Finding::error(Code::ClosedCycle,
             file,
             format!(
                 "view `{view}`: cycle with no arrow leaving it: {}; add an exit or a decision that leads out",
