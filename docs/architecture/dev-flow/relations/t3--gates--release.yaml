@@ -1,0 +1,4 @@
+id: t3--gates--release
+from: t3
+to: release
+label: "green main, then a tag"
