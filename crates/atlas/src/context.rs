@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-use crate::load::{Doc, Finding, Workspace};
+use crate::load::{Code, Doc, Finding, Workspace};
 use crate::model::Element;
 
 /// `writeln!` into a `String` (which cannot fail).
@@ -51,13 +51,13 @@ pub fn validate(ws: &Workspace, out: &mut Vec<Finding>) {
         let v = &e.value;
         if is_context(v) {
             if v.sources.is_empty() {
-                out.push(Finding::error(
+                out.push(Finding::error(Code::ContextWithoutSource,
                     &e.file,
                     format!("context `{}` has no `sources:` entry; add the crate, folder or file it lives in", v.id),
                 ));
             }
             if v.paths.is_empty() {
-                out.push(Finding::warning(
+                out.push(Finding::warning(Code::ContextWithoutPaths,
                     &e.file,
                     format!("context `{}` has no `paths:`, so the drift check cannot see its code; list the files and folders it owns", v.id),
                 ));
@@ -67,6 +67,7 @@ pub fn validate(ws: &Workspace, out: &mut Vec<Finding>) {
         for t in &v.glossary {
             if t.term.trim().is_empty() || t.meaning.trim().is_empty() {
                 out.push(Finding::error(
+                    Code::Glossary,
                     &e.file,
                     format!(
                         "glossary of `{}` has an entry with an empty term or meaning; fill both",
@@ -76,6 +77,7 @@ pub fn validate(ws: &Workspace, out: &mut Vec<Finding>) {
             }
             if !seen.insert(t.term.trim().to_lowercase()) {
                 out.push(Finding::error(
+                    Code::Glossary,
                     &e.file,
                     format!(
                         "glossary of `{}` lists `{}` twice; one meaning per word in a context",
@@ -89,13 +91,13 @@ pub fn validate(ws: &Workspace, out: &mut Vec<Finding>) {
         let v = &r.value;
         let between = ctx_ids.contains(v.from.as_str()) && ctx_ids.contains(v.to.as_str());
         if v.pattern.is_some() && !between {
-            out.push(Finding::error(
+            out.push(Finding::error(Code::PatternMisplaced,
                 &r.file,
                 format!("`pattern` is for a relation between two contexts, but `{}` or `{}` is not tagged `{CONTEXT_TAG}`; drop the pattern or tag the element", v.from, v.to),
             ));
         }
         if between && v.pattern.is_none() {
-            out.push(Finding::warning(
+            out.push(Finding::warning(Code::PatternMissing,
                 &r.file,
                 format!("relation `{}` joins two contexts but names no `pattern`; add one (shared-kernel, customer-supplier, conformist, anticorruption-layer, open-host-service, published-language, partnership)", v.id),
             ));
@@ -282,9 +284,10 @@ pub fn write_doc(ws: &Workspace, text: &str) -> Result<String, String> {
 #[must_use]
 pub fn check_doc(ws: &Workspace, file: &str, text: &str) -> Vec<Finding> {
     match write_doc(ws, text) {
-        Err(message) => vec![Finding::error(file, message)],
+        Err(message) => vec![Finding::error(Code::StalePage, file, message)],
         Ok(fresh) if fresh == text => Vec::new(),
         Ok(_) => vec![Finding::error(
+            Code::StalePage,
             file,
             "the generated tables differ from the model; run `atlas context-map <workspace> --page <file> --write` and commit the result",
         )],
