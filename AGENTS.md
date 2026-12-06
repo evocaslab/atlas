@@ -27,6 +27,24 @@ Seed repo for the architecture-model tool (name `atlas` for now, R-2611251529-8a
 - TDD ([HQ page](https://github.com/evocaslab/hq/blob/main/practices/tdd.md)): an item's Done-when lines are the test list; a behaviour change names one test per line in the hand-back. Output of the model, exporters and renderer is pinned by golden files; a changed golden needs a behaviour commit with its own reason.
 - Boundaries ([HQ page](https://github.com/evocaslab/hq/blob/main/practices/service-boundaries.md)): [docs/boundaries.md](docs/boundaries.md) says what a word means in the model vs the renderer; a word with two meanings gets a row there in the commit that adds it. The two stay one workspace until a reason from the HQ page holds.
 
+## Dev flow
+
+Repo kind: **tooling** (a CLI and libraries; no deployed service). Flow: [HQ dev-flow](https://github.com/evocaslab/hq/blob/main/practices/dev-flow.md);
+the model is `docs/architecture/dev-flow` (Atlas; `evocaslab-atlas validate docs/architecture/dev-flow`).
+
+| Tier | Where | What runs |
+| --- | --- | --- |
+| T0 commit | prek hooks (`.pre-commit-config.yaml`) | whitespace, YAML/JSON, zizmor, fmt, clippy, test, doc, wasm fingerprint, needs, no-backlog-files |
+| T1 push | `just q-check` | the same hooks on all files, before hand-back |
+| T2 landing | `check.yml` on a pull request, required check `gate` | the same hooks on a runner; no browser or e2e layer exists |
+| T3 main | `check.yml` on push to main | the same gate again; nothing heavier to add |
+| T4 nightly | none | no e2e or matrix to run (`just q-deny`, `q-bulwark` stay manual) |
+
+- Environments: none. A tag `vX.Y.Z` runs `release.yml`, which creates a GitHub release with generated notes; nothing is
+  built or published yet. No release recipe and no smoke recipe exist (none needed until a binary is published).
+- Changelog: every user-visible change adds its entry under `## [Unreleased]` in `CHANGELOG.md` in the same commit; the
+  release section is cut from it at the tag. Internal-only changes are not listed.
+
 ## Tasks live in HQ
 
 This repo keeps no `docs/backlog/B-*.md` files: its tasks live in HQ's backlog (`backlog_repo.source = hub`,

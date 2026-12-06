@@ -1,0 +1,7 @@
+id: t1
+kind: container
+name: "T1 local gate: just q-check (the same hooks on all files)"
+parent: atlas
+tech: "just"
+sources:
+  - {kind: file, ref: justfile}
