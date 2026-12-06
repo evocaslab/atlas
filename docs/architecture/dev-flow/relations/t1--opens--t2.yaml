@@ -1,0 +1,4 @@
+id: t1--opens--t2
+from: t1
+to: t2
+label: "pull request"

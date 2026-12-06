@@ -1,0 +1,4 @@
+id: dev-flow
+title: "atlas: commit to release"
+direction: LR
+include: ["parent = atlas", "neighbours(parent = atlas)"]

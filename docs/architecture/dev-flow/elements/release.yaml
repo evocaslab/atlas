@@ -1,0 +1,7 @@
+id: release
+kind: container
+name: "Release: tag vX.Y.Z creates a GitHub release with generated notes"
+parent: atlas
+tech: "GitHub Actions"
+sources:
+  - {kind: file, ref: .github/workflows/release.yml}
