@@ -4,7 +4,7 @@
 
 use std::fmt::Write as _;
 
-use crate::load::{Finding, Workspace};
+use crate::load::{Code, Finding, Workspace};
 
 /// The tag that makes an element a row of the failure table.
 pub const FAILURE_TAG: &str = "failure";
@@ -62,9 +62,10 @@ pub fn write_doc(ws: &Workspace, text: &str) -> Result<String, String> {
 #[must_use]
 pub fn check_doc(ws: &Workspace, file: &str, text: &str) -> Vec<Finding> {
     match write_doc(ws, text) {
-        Err(message) => vec![Finding::error(file, message)],
+        Err(message) => vec![Finding::error(Code::StalePage, file, message)],
         Ok(fresh) if fresh == text => Vec::new(),
         Ok(_) => vec![Finding::error(
+            Code::StalePage,
             file,
             "the failure table differs from the model; run `atlas failures <workspace> --page <file> --write` and commit the result",
         )],

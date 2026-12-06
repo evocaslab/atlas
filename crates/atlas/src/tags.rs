@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use crate::load::{Finding, Workspace};
+use crate::load::{Code, Finding, Workspace};
 use crate::model::SourceKind;
 
 /// Where the real repo is.
@@ -149,6 +149,7 @@ fn compose_services(root: &Path, findings: &mut Vec<Finding>) -> (Vec<PathBuf>, 
             }) {
             Ok(c) => names.extend(c.services.into_keys()),
             Err(e) => findings.push(Finding::warning(
+                Code::ComposeUnreadable,
                 label,
                 format!("compose file not read: {e}"),
             )),
@@ -239,7 +240,7 @@ pub fn check_tags(ws: &Workspace, opts: &TagOptions) -> TagReport {
     };
     let units = if needs(SourceKind::SystemdUnit) {
         unit_names(opts)
-            .map_err(|m| findings.push(Finding::error("atlas.yaml", m)))
+            .map_err(|m| findings.push(Finding::error(Code::UnitsFile, "atlas.yaml", m)))
             .ok()
     } else {
         None
@@ -273,7 +274,7 @@ pub fn check_tags(ws: &Workspace, opts: &TagOptions) -> TagReport {
                 },
                 SourceKind::ComposeService => {
                     if compose_files.is_empty() {
-                        findings.push(Finding::error(
+                        findings.push(Finding::error(Code::DanglingSource,
                             &e.file,
                             format!("compose-service `{r}`: no compose file found under {}; fix the tag or add the compose file", opts.repo_root.display()),
                         ));
@@ -284,7 +285,7 @@ pub fn check_tags(ws: &Workspace, opts: &TagOptions) -> TagReport {
             };
             checked += 1;
             if !ok {
-                findings.push(Finding::error(
+                findings.push(Finding::error(Code::DanglingSource,
                     &e.file,
                     format!("{} `{r}` points nowhere; fix the ref or remove the source tag (element `{}`)", s.kind.as_str(), e.value.id),
                 ));
@@ -300,6 +301,7 @@ pub fn check_tags(ws: &Workspace, opts: &TagOptions) -> TagReport {
             checked += 1;
             if !base.is_empty() && !opts.repo_root.join(base).exists() {
                 findings.push(Finding::error(
+                    Code::DanglingPath,
                     &e.file,
                     format!(
                         "path `{p}` of `{}` points nowhere; fix it or remove it",
@@ -339,7 +341,7 @@ fn covers(
                 | SourceKind::File
                 | SourceKind::Table
                 | SourceKind::Symbol => {
-                    findings.push(Finding::warning(
+                    findings.push(Finding::warning(Code::UncheckableCovers,
                         &v.file,
                         format!("covers kind `{}` cannot be checked; use systemd-unit, compose-service or crate", c.kind.as_str()),
                     ));
@@ -354,7 +356,7 @@ fn covers(
                         .any(|s| s.kind == c.kind && s.reference == *name)
                 });
                 if !tagged {
-                    findings.push(Finding::warning(
+                    findings.push(Finding::warning(Code::Uncovered,
                         &v.file,
                         format!(
                             "{} `{name}` has no element but view `{}` claims to cover `{}`; add an element with a {} source tag or narrow `covers`",

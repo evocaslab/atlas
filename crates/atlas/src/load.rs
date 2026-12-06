@@ -29,49 +29,133 @@ impl fmt::Display for Severity {
     }
 }
 
+/// Declare the rule codes once: the variant, its stable text and the general fix of the rule.
+macro_rules! codes {
+    ($($name:ident => $text:literal, $fix:literal;)*) => {
+        /// Which rule a finding comes from. The text ([`Code::as_str`]) is part of the `--json` contract: a code is
+        /// never renamed or reused.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub enum Code {
+            $(#[doc = $fix] $name,)*
+        }
+
+        impl Code {
+            /// The stable text of the code.
+            #[must_use]
+            pub const fn as_str(self) -> &'static str {
+                match self {
+                    $(Self::$name => $text,)*
+                }
+            }
+
+            /// How to fix a finding of this rule, in general; the message names the values at hand.
+            #[must_use]
+            pub const fn fix(self) -> &'static str {
+                match self {
+                    $(Self::$name => $fix,)*
+                }
+            }
+        }
+    };
+}
+
+codes! {
+    ManifestUnreadable => "manifest-unreadable", "Run in a folder that holds atlas.yaml and make it valid.";
+    IgnoredFile => "ignored-file", "Rename the file to *.yaml or delete it.";
+    UnreadableFile => "unreadable-file", "Make the file readable UTF-8 text.";
+    ParseError => "parse-error", "Fix the YAML; docs/format.md lists the fields.";
+    FormatVersion => "format-version", "Set `format` to the version this atlas reads.";
+    CornerRadius => "corner-radius", "Use a radius inside the allowed range.";
+    DraftModel => "draft-model", "Review the drafted model, then remove `draft: true`.";
+    BadId => "bad-id", "Use only a-z, 0-9, `.` and `-` in the id.";
+    IdFileMismatch => "id-file-mismatch", "Make the file name and the id equal.";
+    DuplicateId => "duplicate-id", "Rename one of the two.";
+    UnknownReference => "unknown-reference", "Add what the reference names or fix the id.";
+    ParentCycle => "parent-cycle", "Remove one `parent` link of the cycle.";
+    SelfRelation => "self-relation", "Remove the relation or fix `to`.";
+    RelationId => "relation-id", "Name the relation `<from>--<verb>--<to>`.";
+    ViewPredicate => "view-predicate", "Give the view a valid `include` predicate.";
+    EmptyView => "empty-view", "Fix the predicates so the view matches an element.";
+    GuardInLabel => "guard-in-label", "Move the condition from `label` to `guard`.";
+    StaleLayout => "stale-layout", "Delete the layout entry of the missing element.";
+    DefaultLanguage => "default-language", "List `default-language` in `languages`.";
+    MissingTranslation => "missing-translation", "Add the text in the named language.";
+    ContextWithoutSource => "context-without-source", "Give the context a `sources` entry.";
+    ContextWithoutPaths => "context-without-paths", "List the files and folders the context owns in `paths`.";
+    Glossary => "glossary", "Give each word one filled meaning per context.";
+    PatternMisplaced => "pattern-misplaced", "Drop `pattern` or tag both ends as contexts.";
+    PatternMissing => "pattern-missing", "Add a `pattern` to the relation between contexts.";
+    StalePage => "stale-page", "Rewrite the generated block with `--write` and commit it.";
+    DecisionOutcomes => "decision-outcomes", "Give the decision one arrow per outcome, at least two.";
+    DeadEnd => "dead-end", "Add the next step or tag the node `final`.";
+    ClosedCycle => "closed-cycle", "Add an exit from the cycle.";
+    UnitsFile => "units-file", "Fix the systemd units manifest or pass `--services`.";
+    ComposeUnreadable => "compose-unreadable", "Make the compose file valid.";
+    DanglingSource => "dangling-source", "Fix the source tag or remove it.";
+    DanglingPath => "dangling-path", "Fix the entry of `paths` or remove it.";
+    UncheckableCovers => "uncheckable-covers", "Use a `covers` kind that can be checked.";
+    Uncovered => "uncovered-code", "Add an element for it or narrow `covers`.";
+    UndeclaredCoupling => "undeclared-coupling", "Declare the relation or remove the reference.";
+    LowOwnership => "low-ownership", "Add the missing folders to a context's `paths`.";
+}
+
 /// One problem, with the file it is in and how to fix it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Finding {
     /// Error or warning.
     pub severity: Severity,
+    /// The rule that found it.
+    pub code: Code,
     /// File relative to the workspace folder (or a label such as `infra/services.yaml`).
     pub file: String,
+    /// The line in `file`, when the rule knows it (YAML parse errors).
+    pub line: Option<u32>,
     /// What is wrong and how to fix it.
     pub message: String,
 }
 
 impl Finding {
+    fn new(severity: Severity, code: Code, file: String, message: String) -> Self {
+        Self {
+            severity,
+            code,
+            file,
+            line: None,
+            message,
+        }
+    }
+
     /// An error.
     #[must_use]
-    pub fn error(file: impl Into<String>, message: impl Into<String>) -> Self {
-        Self {
-            severity: Severity::Error,
-            file: file.into(),
-            message: message.into(),
-        }
+    pub fn error(code: Code, file: impl Into<String>, message: impl Into<String>) -> Self {
+        Self::new(Severity::Error, code, file.into(), message.into())
     }
 
     /// A warning.
     #[must_use]
-    pub fn warning(file: impl Into<String>, message: impl Into<String>) -> Self {
-        Self {
-            severity: Severity::Warning,
-            file: file.into(),
-            message: message.into(),
-        }
+    pub fn warning(code: Code, file: impl Into<String>, message: impl Into<String>) -> Self {
+        Self::new(Severity::Warning, code, file.into(), message.into())
+    }
+
+    /// A note.
+    #[must_use]
+    pub fn note(code: Code, file: impl Into<String>, message: impl Into<String>) -> Self {
+        Self::new(Severity::Note, code, file.into(), message.into())
+    }
+
+    /// Take the line from a parser message that says `line N column M`.
+    #[must_use]
+    pub(crate) fn with_parser_line(mut self) -> Self {
+        self.line = parser_line(&self.message);
+        self
     }
 }
 
-impl Finding {
-    /// A note.
-    #[must_use]
-    pub fn note(file: impl Into<String>, message: impl Into<String>) -> Self {
-        Self {
-            severity: Severity::Note,
-            file: file.into(),
-            message: message.into(),
-        }
-    }
+/// The `N` of the first `line N column` in a parser message.
+fn parser_line(message: &str) -> Option<u32> {
+    let (_, rest) = message.split_once("line ")?;
+    let (number, rest) = rest.split_once(' ')?;
+    rest.starts_with("column").then(|| number.parse().ok())?
 }
 
 impl fmt::Display for Finding {
@@ -180,6 +264,7 @@ fn load_folder<T: DeserializeOwned>(
         let file = format!("{sub}/{name}");
         if path.extension().and_then(|e| e.to_str()) != Some("yaml") {
             findings.push(Finding::warning(
+                Code::IgnoredFile,
                 &file,
                 "ignored: only *.yaml files are read; rename it or delete it",
             ));
@@ -188,16 +273,24 @@ fn load_folder<T: DeserializeOwned>(
         let text = match fs::read_to_string(&path) {
             Ok(text) => text,
             Err(e) => {
-                findings.push(Finding::error(&file, format!("cannot read: {e}")));
+                findings.push(Finding::error(
+                    Code::UnreadableFile,
+                    &file,
+                    format!("cannot read: {e}"),
+                ));
                 continue;
             }
         };
         match parse::<T>(&text) {
             Ok(value) => docs.push(Doc { file, value }),
-            Err(e) => findings.push(Finding::error(
-                &file,
-                format!("{e}; see docs/format.md of the atlas repository for the fields"),
-            )),
+            Err(e) => findings.push(
+                Finding::error(
+                    Code::ParseError,
+                    &file,
+                    format!("{e}; see docs/format.md of the atlas repository for the fields"),
+                )
+                .with_parser_line(),
+            ),
         }
     }
     docs
@@ -274,6 +367,7 @@ fn texts_in<T: DeserializeOwned>(
     for (file, text) in entries {
         if Path::new(file).extension().is_none_or(|e| e != "yaml") {
             findings.push(Finding::warning(
+                Code::IgnoredFile,
                 file,
                 "ignored: only *.yaml files are read; rename it or delete it",
             ));
@@ -284,10 +378,14 @@ fn texts_in<T: DeserializeOwned>(
                 file: file.clone(),
                 value,
             }),
-            Err(e) => findings.push(Finding::error(
-                file,
-                format!("{e}; see docs/format.md of the atlas repository for the fields"),
-            )),
+            Err(e) => findings.push(
+                Finding::error(
+                    Code::ParseError,
+                    file,
+                    format!("{e}; see docs/format.md of the atlas repository for the fields"),
+                )
+                .with_parser_line(),
+            ),
         }
     }
     docs
