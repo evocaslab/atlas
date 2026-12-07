@@ -56,7 +56,7 @@ use align::{pav, straighten_chains, straighten_jogs};
 use draw::write_svg;
 use drawn::into_drawn;
 use graph::{level_graph, port_groups};
-use labels::{LabelHolder, Scene, along, label_place, pull_guards, spread_labels};
+use labels::{LabelHolder, Scene, along, label_place, own_start, pull_guards, spread_labels};
 use lanes::{lane_bands, lane_index};
 use order::{Slots, back_edges, layers, order_layers, place_x, slots, span_bars};
 use route::{
@@ -162,6 +162,9 @@ pub struct FlowEdge {
     pub label: String,
     /// Drawn dashed.
     pub dashed: bool,
+    /// The `else` outcome of a decision: drawn with a slash near the box it leaves.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub default: bool,
     /// What sort of relation it is, in a word (`step`, `feedback`): its own colour, line pattern and legend line;
     /// empty for the plain arrow.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -530,6 +533,7 @@ fn merged(group: &[&FlowEdge]) -> Option<FlowEdge> {
         .filter(|line| !line.is_empty())
         .collect();
     one.label = lines.join("\n");
+    one.default = group.iter().any(|e| e.default);
     if mixed {
         one.kind.clear();
     }
@@ -634,6 +638,7 @@ mod tests {
             to: b.into(),
             label: label.into(),
             dashed: false,
+            default: false,
             id: String::new(),
             kind: String::new(),
         }
@@ -655,6 +660,31 @@ mod tests {
             merged.edges[0].label,
             "tag (release)\ntimer (follow-up)\nplain"
         );
+    }
+
+    #[test]
+    fn the_default_arrow_has_a_slash_near_its_source_in_both_directions() {
+        for direction in [Direction::Tb, Direction::Lr] {
+            let mut chart = loop_chart(direction);
+            assert!(!render(&chart).contains("data-mark"));
+            chart.edges[0].default = true;
+            let svg = render(&chart);
+            let marks: Vec<&str> = svg
+                .split('<')
+                .filter(|t| t.contains("data-mark=\"default\""))
+                .collect();
+            assert_eq!(marks.len(), 1, "{svg}");
+            assert_eq!(marks[0].matches(" class=").count(), 1, "{}", marks[0]);
+        }
+    }
+
+    #[test]
+    fn a_default_among_merged_arrows_is_not_lost() {
+        let mut chart = loop_chart(Direction::Tb);
+        let mut second = chart.edges[0].clone();
+        second.default = true;
+        chart.edges.push(second);
+        assert_eq!(render(&chart).matches("data-mark=\"default\"").count(), 1);
     }
 
     #[test]

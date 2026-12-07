@@ -341,6 +341,7 @@ fn views(ws: &Workspace, ids: &BTreeSet<&str>, out: &mut Vec<Finding>) {
         }
     }
     guard_like_labels(ws, &index, out);
+    default_outcomes(ws, out);
     missing_languages(ws, &index, out);
     let view_ids: BTreeSet<&str> = ws.views.iter().map(|v| v.value.id.as_str()).collect();
     for e in &ws.elements {
@@ -398,6 +399,31 @@ fn guard_like_labels(ws: &Workspace, index: &Index<'_>, out: &mut Vec<Finding>) 
                     ),
                 ));
             }
+        }
+    }
+}
+
+/// `default: true` marks the one `else` outcome of a decision: not two of them, and not out of anything else.
+fn default_outcomes(ws: &Workspace, out: &mut Vec<Finding>) {
+    let mut first: BTreeMap<&str, &str> = BTreeMap::new();
+    for r in ws.relations.iter().filter(|r| r.value.default) {
+        let from = r.value.from.as_str();
+        let source = ws.elements.iter().find(|e| e.value.id == from);
+        if source.is_some_and(|e| !e.value.tags.iter().any(|t| t == "decision")) {
+            out.push(Finding::error(
+                Code::DecisionDefault,
+                &r.file,
+                format!(
+                    "`default: true` on an arrow out of `{from}`, which is not tagged `decision`"
+                ),
+            ));
+        }
+        if let Some(other) = first.insert(from, r.file.as_str()) {
+            out.push(Finding::error(
+                Code::DecisionDefault,
+                &r.file,
+                format!("`{from}` has a second default outcome (the first is in {other})"),
+            ));
         }
     }
 }
