@@ -268,6 +268,10 @@ pub struct Relation {
     /// `action` in other languages.
     #[serde(default, rename = "action-labels")]
     pub action_labels: BTreeMap<String, String>,
+    /// Flow and state views: the outcome of a decision that is taken when no guard holds. Drawn with a slash near
+    /// the decision, and as `[else]` when the relation has no `guard`.
+    #[serde(default)]
+    pub default: bool,
     /// Flow views: what sort of relation it is, in a word (`step`, `feedback`): arrows of one kind share a colour and a
     /// line pattern, named in the legend.
     #[serde(default)]

@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use super::{
     COMPOSITE_PAD, CORNER, Corners, Direction, Drawing, FONT, FlowChart, LINE, Line, MARGIN, Role,
     Shape, TEXT, Theme, Tree, bounds, count, dark_style, escape, kinds, label_place, line_paint,
-    lines, paint, plain,
+    lines, own_start, paint, plain,
 };
 use crate::metrics;
 
@@ -322,10 +322,42 @@ fn draw_routes(
                 |k| head_in(before, last, &kinds::fill(k, theme)),
             ));
         }
+        let is_default = d
+            .route_edge
+            .get(ri)
+            .copied()
+            .flatten()
+            .and_then(|ei| chart.edges.get(ei))
+            .is_some_and(|e| e.default);
+        if is_default {
+            let ink = styled.map_or_else(|| paint(Role::Arrow, theme), |k| kinds::stroke(k, theme));
+            // On a trunk shared with other outcomes the mark would not say which arrow it means.
+            let at = own_start(&d.routes[ri].1, &d.routes)
+                .map_or_else(|| midway(pts[0], pts[1]), |(x, y)| (x + dx, y + dy));
+            out.push_str(&default_slash(at, &ink));
+        }
         if marked.is_some() {
             out.push_str("</g>");
         }
     }
+}
+
+/// A point a little way along the first piece of a line.
+fn midway(from: (i32, i32), next: (i32, i32)) -> (i32, i32) {
+    let (dx, dy) = (next.0 - from.0, next.1 - from.1);
+    let step = (dx.abs() + dy.abs()).min(18) / 2;
+    (from.0 + dx.signum() * step, from.1 + dy.signum() * step)
+}
+
+/// The short stroke across a decision's `else` arrow (the BPMN default-flow mark).
+fn default_slash((x, y): (i32, i32), ink: &str) -> String {
+    format!(
+        r#"<path data-mark="default" d="M{} {}L{} {}" fill="none"{ink} stroke-width="1.5"/>"#,
+        x - 5,
+        y + 5,
+        x + 5,
+        y - 5
+    )
 }
 
 /// The boxes of one level, each in a group with its tooltip; a composite box draws its inner level inside it.

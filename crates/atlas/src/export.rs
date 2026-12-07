@@ -483,6 +483,13 @@ fn arrow_text(rel: &Relation, lang: Option<&str>) -> String {
     }
     if let Some(g) = &rel.guard {
         parts.push(format!("[{}]", say(&rel.guard_labels, lang, g)));
+    } else if rel.default {
+        let word = if lang == Some("uk") {
+            "інакше"
+        } else {
+            "else"
+        };
+        parts.push(format!("[{word}]"));
     }
     if let Some(a) = &rel.action {
         parts.push(format!("/ {}", say(&rel.action_labels, lang, a)));
@@ -528,6 +535,7 @@ fn flow_edges(r: &Resolved<'_>, lang: Option<&str>) -> Vec<FlowEdge> {
             to: rel.to.clone(),
             label: arrow_text(rel, lang),
             dashed: rel.is_async,
+            default: rel.default,
             kind: rel.kind.clone().unwrap_or_default(),
         })
         .collect()
