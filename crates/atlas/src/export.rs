@@ -576,6 +576,24 @@ fn flow_edges(r: &Resolved<'_>, lang: Option<&str>) -> Vec<FlowEdge> {
 ///
 /// # Errors
 ///
+/// The view's direction as the chart's; top to bottom when it states none.
+const fn flow_direction(direction: Option<Direction>) -> FlowDirection {
+    match direction {
+        None | Some(Direction::Tb) => FlowDirection::Tb,
+        Some(Direction::Bt) => FlowDirection::Bt,
+        Some(Direction::Lr) => FlowDirection::Lr,
+        Some(Direction::Rl) => FlowDirection::Rl,
+    }
+}
+
+/// The view's `kind-tones` as the words the chart takes.
+fn tones_of(view: &View) -> BTreeMap<String, String> {
+    view.kind_tones
+        .iter()
+        .map(|(kind, tone)| (kind.clone(), tone.as_str().to_owned()))
+        .collect()
+}
+
 /// [`ExportError`] when the view does not exist.
 pub fn flow_chart(
     ws: &Workspace,
@@ -661,6 +679,7 @@ pub fn flow_chart(
     Ok(FlowChart {
         title: title.then(|| heading.clone()),
         alt: Some(heading),
+        tones: tones_of(r.view),
         lanes,
         lane_title: r
             .view
@@ -674,12 +693,7 @@ pub fn flow_chart(
         interactive: false,
         corners: corners_of(r.view.line_style.or(ws.manifest.value.line_style)),
         corner_radius: r.view.corner_radius.or(ws.manifest.value.corner_radius),
-        direction: match r.view.direction {
-            None | Some(Direction::Tb) => FlowDirection::Tb,
-            Some(Direction::Bt) => FlowDirection::Bt,
-            Some(Direction::Lr) => FlowDirection::Lr,
-            Some(Direction::Rl) => FlowDirection::Rl,
-        },
+        direction: flow_direction(r.view.direction),
         nodes,
         edges,
     })

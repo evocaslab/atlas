@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Flow views: arrow colours mean something. A kind that says how it went (`pass`, `refused`, `retry` and the like)
+  is green, red or orange; a view's `kind-tones` sets it for any kind; other kinds never take those colours. New
+  finding `kind-tone`. In the library, `flow::FlowChart` gained `tones` and `model::View` gained `kind_tones`.
 - Flow views: an arrow's label sits on its own line, with a chevron that points the way the arrow goes. A label of
   more than two lines, or one with no free stretch of its own, stays beside the line. Gaps between steps grow a
   little to make the room.

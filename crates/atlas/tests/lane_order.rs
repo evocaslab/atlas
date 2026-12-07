@@ -108,6 +108,17 @@ fn a_name_in_lane_order_that_no_lane_has_is_found() {
 }
 
 #[test]
+fn a_kind_tone_that_no_arrow_has_is_found() {
+    let found = validate::validate(&depot("kind-tones: {lost: bad}\n"));
+    assert!(
+        found
+            .iter()
+            .any(|f| f.code.as_str() == "kind-tone" && f.message.contains("lost")),
+        "{found:?}"
+    );
+}
+
+#[test]
 fn lane_icons_are_drawn_in_the_lane_headings() {
     assert!(!svg(&depot("")).contains("ico-tag"));
     let out = svg(&depot("lane-icons: {Bench: pencil, Dock: tag}\n"));

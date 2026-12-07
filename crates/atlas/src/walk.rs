@@ -213,6 +213,7 @@ pub fn walk(ws: &Workspace, view: &str, answers: &Answers) -> Result<Walk, Strin
 pub fn lint(ws: &Workspace, out: &mut Vec<Finding>) {
     for v in &ws.views {
         lint_lane_names(ws, v, out);
+        lint_kind_tones(ws, v, out);
         if v.value.style != Some(ViewStyle::Flow) {
             continue;
         }
@@ -249,6 +250,25 @@ fn lint_lane_names(ws: &Workspace, v: &Doc<View>, out: &mut Vec<Finding>) {
                 Code::LaneOrder,
                 &v.file,
                 format!("`{key}` names `{name}`, which no element of the view has as its lane"),
+            ));
+        }
+    }
+}
+
+/// A kind in `kind-tones` that no arrow of the view has colours nothing: most likely a typo or a renamed kind.
+fn lint_kind_tones(ws: &Workspace, v: &Doc<View>, out: &mut Vec<Finding>) {
+    if v.value.kind_tones.is_empty() {
+        return;
+    }
+    let Ok(chart) = flow_chart(ws, &v.value.id, None, false) else {
+        return;
+    };
+    for kind in v.value.kind_tones.keys() {
+        if !chart.edges.iter().any(|e| e.kind == *kind) {
+            out.push(Finding::warning(
+                Code::KindTone,
+                &v.file,
+                format!("`kind-tones` names `{kind}`, which no arrow of the view has as its kind"),
             ));
         }
     }

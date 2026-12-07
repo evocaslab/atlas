@@ -301,6 +301,33 @@ pub enum LineStyle {
     Rounded,
 }
 
+/// What a relation kind means in a flow view: it picks the colour of its arrows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Tone {
+    /// It went well: green.
+    Good,
+    /// It failed or was refused: red.
+    Bad,
+    /// It needs care or another try: orange.
+    Warning,
+    /// It means neither, whatever its word says.
+    Neutral,
+}
+
+impl Tone {
+    /// The word as written in a view.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Good => "good",
+            Self::Bad => "bad",
+            Self::Warning => "warning",
+            Self::Neutral => "neutral",
+        }
+    }
+}
+
 /// The largest `corner_radius` in pixels.
 pub const MAX_CORNER_RADIUS: i32 = 20;
 
@@ -505,6 +532,9 @@ pub struct View {
     /// `lane-title` in other languages.
     #[serde(default, rename = "lane-title-labels")]
     pub lane_title_labels: BTreeMap<String, String>,
+    /// Flow views: what a relation kind means, by kind: it picks the colour of its arrows.
+    #[serde(default, rename = "kind-tones")]
+    pub kind_tones: BTreeMap<String, Tone>,
     /// Flow views: a drawn icon (or its emoji) before a lane's heading, by lane name or element id. A lane that is
     /// an element shows that element's `icon` unless this names another.
     #[serde(default, rename = "lane-icons")]
