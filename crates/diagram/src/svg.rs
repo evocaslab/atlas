@@ -609,7 +609,7 @@ fn node_desc(p: &PlacedNode, l: &Layout) -> String {
 /// The drawn icon for an emoji a model names for a box (a person, an outside system, a program, a database): a
 /// 16 x 16 line drawing in the ink colour, so it needs no emoji font. Any other icon stays text.
 fn icon_svg(icon: &str) -> Option<(&'static str, &'static str)> {
-    let name = icon_name(icon)?;
+    let name = crate::icons::resolve(icon)?;
     crate::icons::body(name).map(|b| (name, b))
 }
 

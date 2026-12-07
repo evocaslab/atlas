@@ -9,6 +9,9 @@ use super::{
     count, layout, plain, widest, wrap,
 };
 
+/// The room an icon takes, with the gap to the text.
+pub(super) const ICON: i32 = 20;
+
 /// A box with its wrapped text and size, in the real (drawn) orientation.
 #[derive(Debug, Clone)]
 pub(super) struct Boxed {
@@ -20,6 +23,8 @@ pub(super) struct Boxed {
 fn size_of(node: &FlowNode, sideways: bool, degree: usize) -> Boxed {
     let text = plain(&node.text);
     let rake = if node.calls { 16 } else { 0 };
+    // Beside the text of a box, above the text of a diamond.
+    let icon = if node.icon.is_some() { ICON } else { 0 };
     match node.shape {
         Shape::Step | Shape::Terminal | Shape::State | Shape::Note => {
             let lines = wrap(&text, if node.shape == Shape::Note { 180 } else { 200 });
@@ -29,7 +34,7 @@ fn size_of(node: &FlowNode, sideways: bool, degree: usize) -> Boxed {
                 _ => 28,
             };
             let min = if node.shape == Shape::Note { 60 } else { 84 };
-            let w = (widest(&lines) + pad + rake).max(min);
+            let w = (widest(&lines) + pad + rake + icon).max(min);
             let h = (count(lines.len()) * LINE + 18).max(36);
             Boxed { lines, w, h }
         }
@@ -39,7 +44,7 @@ fn size_of(node: &FlowNode, sideways: bool, degree: usize) -> Boxed {
             for max in [110, 140, 170, 210, 260] {
                 let lines = wrap(&text, max);
                 let tw = widest(&lines);
-                let th = count(lines.len()) * LINE;
+                let th = count(lines.len()) * LINE + icon;
                 let w = (tw * 5 / 3 + 24).max(110);
                 let h = (th * 5 / 2 + 8).max(64);
                 let better = best.as_ref().is_none_or(|b| w * h < b.w * b.h);
@@ -50,7 +55,7 @@ fn size_of(node: &FlowNode, sideways: bool, degree: usize) -> Boxed {
             best.unwrap_or_else(|| {
                 let lines = wrap(&text, 140);
                 let w = widest(&lines) * 5 / 3 + 24;
-                let h = count(lines.len()) * LINE * 5 / 2 + 8;
+                let h = (count(lines.len()) * LINE + icon) * 5 / 2 + 8;
                 Boxed { lines, w, h }
             })
         }

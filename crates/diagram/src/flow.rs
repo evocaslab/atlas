@@ -146,6 +146,9 @@ pub struct FlowNode {
     pub calls: bool,
     /// Extra tooltip text, such as the diagram it calls.
     pub tip: Option<String>,
+    /// The name of a drawn icon (in [`crate::icons::ICONS`]) shown in the box; a shape without words shows none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 /// One arrow.

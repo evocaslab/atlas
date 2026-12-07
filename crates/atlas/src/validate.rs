@@ -118,6 +118,23 @@ fn elements<'a>(ws: &'a Workspace, out: &mut Vec<Finding>) -> BTreeSet<&'a str> 
                 format!("id `{id}` does not match the file name; rename the file to elements/{id}.yaml or fix the id"),
             ));
         }
+        if let Some(value) = e.value.icon.as_deref()
+            && value != "none"
+            && evocaslab_atlas_diagram::icons::resolve(value).is_none()
+        {
+            let names: Vec<&str> = evocaslab_atlas_diagram::icons::ICONS
+                .iter()
+                .map(|(n, _)| *n)
+                .collect();
+            out.push(Finding::warning(
+                Code::Icon,
+                &e.file,
+                format!(
+                    "icon `{value}` is not drawn; use one of: {}",
+                    names.join(", ")
+                ),
+            ));
+        }
         if let Some(first) = by_id.insert(id, e.file.as_str()) {
             out.push(Finding::error(
                 Code::DuplicateId,

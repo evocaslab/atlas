@@ -43,6 +43,14 @@
         "$ref": "#/$defs/Term"
       }
     },
+    "icon": {
+      "description": "A small drawing in the box: the name of a drawn icon (`check`, `clock`, ...) or an emoji that has one; `none`\ndraws nothing. A decision in a flow view shows `question` when this is not set.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
     "id": {
       "description": "Stable id; the file name is `<id>.yaml`.",
       "type": "string"
