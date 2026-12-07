@@ -268,6 +268,10 @@ pub struct Relation {
     /// `action` in other languages.
     #[serde(default, rename = "action-labels")]
     pub action_labels: BTreeMap<String, String>,
+    /// Flow views: what sort of relation it is, in a word (`step`, `feedback`): arrows of one kind share a colour and a
+    /// line pattern, named in the legend.
+    #[serde(default)]
+    pub kind: Option<String>,
     /// Context views: the DDD pattern between the two contexts (`from` is downstream, `to` upstream).
     #[serde(default)]
     pub pattern: Option<Pattern>,
