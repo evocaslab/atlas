@@ -28,11 +28,15 @@ All notable changes to this project are documented here. The format follows
 - `schema_version` (now `1`) in every `--json` output.
 - `docs/architecture/dev-flow`: the path from commit to release as an atlas model, and the dev-flow section in AGENTS.md.
 - CI, the gate (`just q-check`), synthetic sample models and golden files.
-- `repo-registry` in `atlas.yaml`: the folders and files where `check-tags` looks up a `repo` tag (default
-  `[repos, registry/shared]`, the earlier fixed layout).
+- `docs/design/readability-and-decisions.md`: the plan for arrow labels, icons and decision blocks.
+- In the library, `flow::Audit` gained `shared_labels`: labels on a stretch that two or more arrows run along.
 
 ### Changed
 
+- A flowchart label sits on a stretch where only its own arrow runs, so it can be matched to its line without colour.
+  Left-to-right charts with several arrows out of one box are a little wider to make that room.
+- `repo-registry` in `atlas.yaml`: the folders and files where `check-tags` looks up a `repo` tag (default
+  `[repos, registry/shared]`, the earlier fixed layout).
 - A diagram model without `lang:` is now English: the legend, column headings and captions, and the page's first UI
   language (a viewer's own choice, kept in the browser, still wins). `lang: uk` keeps the Ukrainian page; the edit
   panel now writes `lang: uk` and clears the line for English.

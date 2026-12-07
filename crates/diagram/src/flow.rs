@@ -1407,6 +1407,84 @@ mod tests {
         }
     }
 
+    /// Three arrows leave one box, run together and part: each label belongs on its own arrow's part.
+    #[test]
+    fn labels_of_arrows_that_share_a_trunk_sit_where_each_runs_alone() {
+        for direction in [Direction::Lr, Direction::Tb] {
+            let ids = ["scan", "sort", "pack", "main", "night", "tag", "done"];
+            let chart = FlowChart {
+                direction,
+                nodes: ids.iter().map(|id| node(id, Shape::Step)).collect(),
+                edges: vec![
+                    edge("scan", "main", "arrive"),
+                    edge("main", "sort", "sort the day"),
+                    edge("sort", "pack", "fill"),
+                    edge("pack", "night", "count"),
+                    edge("main", "night", "timers read it"),
+                    edge("main", "tag", "tag on demand"),
+                    edge("main", "done", "that is all"),
+                    edge("night", "scan", "gaps filed"),
+                ],
+                ..FlowChart::default()
+            };
+            let audit = audit(&chart);
+            assert_eq!(audit.shared_labels, 0, "{direction:?}: {:?}", audit.notes);
+            assert_eq!(audit.label_hits, 0, "{direction:?}: {:?}", audit.notes);
+        }
+    }
+
+    /// A parcel depot with one lane per area: three labelled arrows leave the shelf together. The first label placed can
+    /// only reach its own line after the next one has left the trunk.
+    #[test]
+    fn a_label_takes_its_own_line_after_the_one_blocking_it_has_moved() {
+        let nodes = [
+            ("in", "Door", "door", Shape::Initial),
+            ("scan", "T0 intake", "dock", Shape::Step),
+            ("weigh", "T1 weigh", "scales", Shape::Step),
+            ("check", "T2 customs check", "hall", Shape::Step),
+            ("shelf", "shelf", "hall", Shape::Step),
+            ("night", "T4 nightly and weekly", "late", Shape::Step),
+            ("van", "Loading gate", "yard", Shape::Step),
+            ("done", "Done", "late", Shape::Final),
+            ("gone", "Gone", "road", Shape::Final),
+        ];
+        let lanes = ["late", "door", "hall", "yard", "dock", "scales", "road"];
+        let chart = FlowChart {
+            direction: Direction::Lr,
+            lanes: lanes
+                .iter()
+                .map(|id| FlowLane {
+                    id: (*id).into(),
+                    title: (*id).into(),
+                })
+                .collect(),
+            nodes: nodes
+                .iter()
+                .map(|(id, text, lane, shape)| FlowNode {
+                    text: (*text).into(),
+                    lane: Some((*lane).into()),
+                    ..node(id, *shape)
+                })
+                .collect(),
+            edges: vec![
+                edge("in", "scan", "carry it inside"),
+                edge("scan", "weigh", "weigh"),
+                edge("weigh", "check", "send"),
+                edge("check", "shelf", "stack it up"),
+                edge("shelf", "night", "clock reads shelf"),
+                edge("shelf", "van", "load on demand"),
+                edge("shelf", "gone", "shelving is the end"),
+                edge("van", "done", "check the loaded crates"),
+                edge("night", "done", "count them"),
+                edge("night", "in", "findings filed as items"),
+            ],
+            ..FlowChart::default()
+        };
+        let audit = audit(&chart);
+        assert_eq!(audit.shared_labels, 0, "{:?}", audit.notes);
+        assert_eq!(audit.label_hits, 0, "{:?}", audit.notes);
+    }
+
     /// A review state with three branches whose labels wrap to several lines and a loop back: the labels near the fan
     /// neither meet each other, a line nor a box (they used to overlap on the shared track).
     #[test]
