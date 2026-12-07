@@ -538,6 +538,19 @@ fn lane_title(view: &View, id: &str, lang: Option<&str>) -> String {
     said.map_or_else(|| id.to_owned(), Clone::clone)
 }
 
+/// What the view says about the lanes: its `lane-order` over the flow's, and each lane's icon (`lane-icons`, else
+/// the `icon` of the element the lane is).
+fn finish_lanes(r: &Resolved<'_>, lanes: &mut [FlowLane]) {
+    let place = |id: &str| r.view.lane_order.iter().position(|n| n == id);
+    lanes.sort_by_key(|l| place(&l.id).unwrap_or(usize::MAX));
+    for lane in lanes {
+        let element = r.elements.get(lane.id.as_str());
+        let own = element.and_then(|e| e.icon.as_ref());
+        let value = r.view.lane_icons.get(&lane.id).or(own);
+        lane.icon = value.and_then(|v| icons::resolve(v)).map(str::to_owned);
+    }
+}
+
 /// The arrows of a flowchart view.
 fn flow_edges(r: &Resolved<'_>, lang: Option<&str>) -> Vec<FlowEdge> {
     r.relations
@@ -602,6 +615,7 @@ pub fn flow_chart(
             lanes.push(FlowLane {
                 id: id.to_owned(),
                 title,
+                icon: None,
             });
         }
         Some(id.to_owned())
@@ -642,8 +656,7 @@ pub fn flow_chart(
     }
     let edges = flow_edges(&r, lang);
     order_lanes(&mut lanes, &nodes, &edges);
-    let place = |id: &str| r.view.lane_order.iter().position(|n| n == id);
-    lanes.sort_by_key(|l| place(&l.id).unwrap_or(usize::MAX));
+    finish_lanes(&r, &mut lanes);
     let heading = say(&r.view.labels, lang, &r.view.title).to_owned();
     Ok(FlowChart {
         title: title.then(|| heading.clone()),

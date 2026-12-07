@@ -505,6 +505,10 @@ pub struct View {
     /// `lane-title` in other languages.
     #[serde(default, rename = "lane-title-labels")]
     pub lane_title_labels: BTreeMap<String, String>,
+    /// Flow views: a drawn icon (or its emoji) before a lane's heading, by lane name or element id. A lane that is
+    /// an element shows that element's `icon` unless this names another.
+    #[serde(default, rename = "lane-icons")]
+    pub lane_icons: BTreeMap<String, String>,
     /// Flow views: lanes in this order, by lane name or element id; the lanes not listed follow in the order the
     /// flow first uses them.
     #[serde(default, rename = "lane-order")]

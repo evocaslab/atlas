@@ -59,6 +59,14 @@
       },
       "default": {}
     },
+    "lane-icons": {
+      "description": "Flow views: a drawn icon (or its emoji) before a lane's heading, by lane name or element id. A lane that is\nan element shows that element's `icon` unless this names another.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {}
+    },
     "lane-labels": {
       "description": "Flow views: the headings of lanes that are free names (not elements), by lane name and language\n(`lane-labels: {\"bz-api\": {uk: \"...\"}}`).",
       "type": "object",

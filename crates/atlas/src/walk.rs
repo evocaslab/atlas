@@ -212,7 +212,7 @@ pub fn walk(ws: &Workspace, view: &str, answers: &Answers) -> Result<Walk, Strin
 /// Lint every `flow` view: dead ends, decisions with a missing outcome, cycles with no exit.
 pub fn lint(ws: &Workspace, out: &mut Vec<Finding>) {
     for v in &ws.views {
-        lint_lane_order(ws, v, out);
+        lint_lane_names(ws, v, out);
         if v.value.style != Some(ViewStyle::Flow) {
             continue;
         }
@@ -223,22 +223,32 @@ pub fn lint(ws: &Workspace, out: &mut Vec<Finding>) {
     }
 }
 
-/// A name in `lane-order` that no lane of the view has orders nothing: most likely a typo or a renamed lane.
-fn lint_lane_order(ws: &Workspace, v: &Doc<View>, out: &mut Vec<Finding>) {
-    if v.value.lane_order.is_empty() {
+/// A name in `lane-order` or `lane-icons` that no lane of the view has does nothing: most likely a typo or a
+/// renamed lane. An icon that is not drawn shows nothing either.
+fn lint_lane_names(ws: &Workspace, v: &Doc<View>, out: &mut Vec<Finding>) {
+    for (lane, value) in &v.value.lane_icons {
+        if evocaslab_atlas_diagram::icons::resolve(value).is_none() {
+            out.push(Finding::warning(
+                Code::Icon,
+                &v.file,
+                format!("`lane-icons` gives `{lane}` the icon `{value}`, which is not drawn"),
+            ));
+        }
+    }
+    if v.value.lane_order.is_empty() && v.value.lane_icons.is_empty() {
         return;
     }
     let Ok(chart) = flow_chart(ws, &v.value.id, None, false) else {
         return;
     };
-    for name in &v.value.lane_order {
+    let order = v.value.lane_order.iter().map(|n| ("lane-order", n));
+    let icons = v.value.lane_icons.keys().map(|n| ("lane-icons", n));
+    for (key, name) in order.chain(icons) {
         if !chart.lanes.iter().any(|l| l.id == *name) {
             out.push(Finding::warning(
                 Code::LaneOrder,
                 &v.file,
-                format!(
-                    "`lane-order` names `{name}`, which no element of the view has as its lane"
-                ),
+                format!("`{key}` names `{name}`, which no element of the view has as its lane"),
             ));
         }
     }

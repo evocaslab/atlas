@@ -67,10 +67,12 @@ mod tests {
                 FlowLane {
                     id: "a".into(),
                     title: "Left".into(),
+                    icon: None,
                 },
                 FlowLane {
                     id: "b".into(),
                     title: "Right".into(),
+                    icon: None,
                 },
             ],
             nodes: vec![node("one", "a"), node("two", "a"), node("three", "b")],

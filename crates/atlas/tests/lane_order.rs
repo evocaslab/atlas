@@ -106,3 +106,25 @@ fn a_name_in_lane_order_that_no_lane_has_is_found() {
         "{found:?}"
     );
 }
+
+#[test]
+fn lane_icons_are_drawn_in_the_lane_headings() {
+    assert!(!svg(&depot("")).contains("ico-tag"));
+    let out = svg(&depot("lane-icons: {Bench: pencil, Dock: tag}\n"));
+    for name in ["ico-pencil", "ico-tag"] {
+        assert_eq!(out.matches(name).count(), 1, "{name}: {out}");
+    }
+}
+
+#[test]
+fn a_lane_icon_for_no_lane_or_without_a_drawing_is_found() {
+    let found = validate::validate(&depot("lane-icons: {Roof: tag, Dock: unicorn}\n"));
+    for (code, word) in [("lane-order", "Roof"), ("icon", "unicorn")] {
+        assert!(
+            found
+                .iter()
+                .any(|f| f.code.as_str() == code && f.message.contains(word)),
+            "{code}: {found:?}"
+        );
+    }
+}
