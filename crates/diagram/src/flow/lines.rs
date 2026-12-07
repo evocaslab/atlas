@@ -3,7 +3,8 @@
 //! The audit counts what a reader sees as wrong: a line through a box that is not its end, a crossing without a
 //! bridge, a label lying on a line, a box or another label. It runs on the same geometry `draw` uses.
 
-use super::{Drawing, Line, along, label_place};
+use super::seat::plate;
+use super::{Drawing, Line, along};
 
 pub(super) type P = (i32, i32);
 pub(super) type Routes = [(Line, Vec<P>)];
@@ -295,11 +296,7 @@ pub(super) fn audit_drawing(d: &Drawing, info: &dyn Fn(usize) -> (String, bool))
             c.route, c.x, c.y
         ));
     }
-    let rects: Vec<Rect> = d
-        .labels
-        .iter()
-        .map(|(x, y, v, l)| label_place(*x, *y, *v, l).3)
-        .collect();
+    let rects: Vec<Rect> = (0..d.labels.len()).map(|i| plate(d, i).3).collect();
     for (i, r) in rects.iter().enumerate() {
         let text = d.labels[i].3.join(" ");
         let (x, y, vertical, _) = d.labels[i];
@@ -316,9 +313,19 @@ pub(super) fn audit_drawing(d: &Drawing, info: &dyn Fn(usize) -> (String, bool))
                 .push(format!("label \"{text}\" is on a stretch of {along} lines"));
         }
         let grown = [r[0] - 1, r[1] - 1, r[2] + 1, r[3] + 1];
+        // A label seated on its line covers that line by design.
+        let own = d
+            .seats
+            .get(i)
+            .copied()
+            .flatten()
+            .and_then(|_| d.label_edge.get(i))
+            .and_then(|e| d.route_edge.iter().position(|r| *r == Some(*e)));
         let on_line = cleaned
             .iter()
-            .any(|pts| pts.windows(2).any(|w| seg_meets(w[0], w[1], grown, false)));
+            .enumerate()
+            .filter(|(ri, _)| Some(*ri) != own)
+            .any(|(_, pts)| pts.windows(2).any(|w| seg_meets(w[0], w[1], grown, false)));
         let on_box = boxes
             .iter()
             .any(|(_, b, diamond)| meets_box(grown, *b, *diamond));

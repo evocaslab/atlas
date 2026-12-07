@@ -68,6 +68,7 @@ pub(super) fn into_drawn(
         route_edge: out.route_edge,
         labels,
         label_edge: out.label_edge,
+        seats: Vec::new(),
         bands,
         nested,
         ports: out.port_routes,

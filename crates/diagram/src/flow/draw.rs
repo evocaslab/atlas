@@ -5,10 +5,11 @@
 
 use std::fmt::Write as _;
 
+use super::seat;
 use super::{
     COMPOSITE_PAD, CORNER, Corners, Direction, Drawing, FONT, FlowChart, LINE, Line, MARGIN, Role,
-    Shape, TEXT, Theme, Tree, bounds, count, dark_style, escape, kinds, label_place, line_paint,
-    lines, own_start, paint, plain, size::ICON, widest,
+    Shape, TEXT, Theme, Tree, bounds, count, dark_style, escape, kinds, line_paint, lines,
+    own_start, paint, plain, size::ICON, widest,
 };
 use crate::metrics;
 
@@ -477,8 +478,11 @@ fn draw_boxes(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, 
 /// The edge labels of one level, each on a plate in the page colour.
 fn draw_labels(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, i32)) {
     let theme = chart.theme;
-    for (i, (x, y, vertical, lines)) in d.labels.iter().enumerate() {
-        let (anchor, tx, ty, r) = label_place(*x, *y, *vertical, lines);
+    for (i, (.., lines)) in d.labels.iter().enumerate() {
+        let (anchor, tx, ty, r) = seat::plate(d, i);
+        let heading = d.seats.get(i).copied().flatten();
+        // A seated plate is as wide as its rectangle; one beside a line gets a little air.
+        let air = if heading.is_some() { 0 } else { 3 };
         let edge = d
             .label_edge
             .get(i)
@@ -497,6 +501,8 @@ fn draw_labels(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32,
         // striking through the letters (the halo alone leaves the line visible between them).
         let (fill, _) = Role::Halo.colours(theme == Theme::Dark);
         let fill = fill.unwrap_or("#FFFFFF");
+        // A seated plate hides its own line completely, so the line reads as going in and out.
+        let solid = if heading.is_some() { "1" } else { "0.92" };
         let styled = d
             .label_edge
             .get(i)
@@ -504,10 +510,10 @@ fn draw_labels(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32,
             .and_then(|e| kinds::index(chart, &e.kind));
         put!(
             out,
-            r#"<rect class="f-halo f-plate" x="{}" y="{}" width="{}" height="{}" rx="3" fill="{fill}" stroke="{fill}" fill-opacity="0.92" stroke-opacity="0.92"/>"#,
-            r[0] + dx - 3,
+            r#"<rect class="f-halo f-plate" x="{}" y="{}" width="{}" height="{}" rx="3" fill="{fill}" stroke="{fill}" fill-opacity="{solid}" stroke-opacity="{solid}"/>"#,
+            r[0] + dx - air,
             r[1] + dy,
-            r[2] - r[0] + 6,
+            r[2] - r[0] + 2 * air,
             r[3] - r[1],
         );
         // The frame of a typed arrow's label, in that arrow's colour: the words and their line read as one thing.
@@ -515,11 +521,39 @@ fn draw_labels(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32,
             put!(
                 out,
                 r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3" fill="none"{} stroke-width="1.2"/>"#,
-                r[0] + dx - 3,
+                r[0] + dx - air,
                 r[1] + dy,
-                r[2] - r[0] + 6,
+                r[2] - r[0] + 2 * air,
                 r[3] - r[1],
                 kinds::stroke(k, theme).replace("class=\"", "class=\"k-frame ")
+            );
+        }
+        if let Some(h) = heading {
+            let paint = styled.map_or_else(
+                || line_paint(Role::Arrow, theme),
+                |k| kinds::stroke(k, theme),
+            );
+            if styled.is_none() {
+                put!(
+                    out,
+                    r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3"{paint} stroke-width="1"/>"#,
+                    r[0] + dx,
+                    r[1] + dy,
+                    r[2] - r[0],
+                    r[3] - r[1],
+                );
+            }
+            let [a, b, c] = seat::chevron(r, h).map(|(x, y)| (x + dx, y + dy));
+            put!(
+                out,
+                r#"<g class="f-chevron" data-dir="{}"><path d="M{},{} L{},{} L{},{}" fill="none"{paint} stroke-width="1.6"/></g>"#,
+                seat::name(h),
+                a.0,
+                a.1,
+                b.0,
+                b.1,
+                c.0,
+                c.1,
             );
         }
         text_block(out, (tx + dx, ty + dy), anchor, lines, true, theme);
