@@ -34,6 +34,8 @@ All notable changes to this project are documented here. The format follows
 - A relation may say `default: true`: the `else` outcome of a decision, drawn with a slash and `[else]`, taken by
   `walk` for an unmatched answer, and checked by the new finding `decision-default`. In the library, `flow::FlowEdge`
   gained the field `default`.
+- Flow views may set `lane-order` and `lane-title` (with `lane-title-labels`): the swimlanes in a stated order, and a
+  heading that says what they are. New finding `lane-order`. In the library, `flow::FlowChart` gained `lane_title`.
 
 ### Changed
 
@@ -53,6 +55,8 @@ All notable changes to this project are documented here. The format follows
 - `query drift` reads only paths inside the repo root: a model path that is absolute or holds `..` is skipped.
 
 ### Fixed
+- Swimlanes of a flow that loops back to its start are ordered from the `initial` node, not from whichever element
+  sorts first.
 
 - Flowchart arrow labels sit closer to their lines, and charts drawn left to right, right to left or bottom to top
   now spread labels apart as top-to-bottom ones do, so labels no longer lie on each other there.

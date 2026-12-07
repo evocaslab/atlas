@@ -37,6 +37,10 @@ fixtures in `crates/atlas/tests/samples/`.
   any number of outcomes, each an arrow with its own `guard`.
 - View: `id`, `title`, `include`, `exclude`, optional `direction` (`LR RL TB BT`; flowchart and state views), optional
   `wrap` (see "Long chains" below), optional `covers`.
+- Swimlanes (flow views): an element's `lane` names its lane. Lanes are ordered by first use, walking from the
+  `initial` nodes; a view's `lane-order: [Plan, Commit, Land]` states the order instead (lanes not listed follow; a
+  name no lane has is the finding `lane-order`). `lane-title: Stage` (with `lane-title-labels`) says what the lanes are:
+  a heading over them and their name in the legend.
 - `covers` (added in `atlas/0` by the implementation): `[{kind, match}]`, a name pattern with `*`. Every code thing of
   that kind matching the pattern needs an element with a source tag for it (the reverse drift check).
 
