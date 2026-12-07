@@ -9,7 +9,8 @@ use std::collections::BTreeMap;
 use super::drawn::to_drawn;
 use super::{
     FlowChart, FlowEdge, Graph, Item, LABEL_WRAP, LANE, LAYER_GAP, LINE, Label, LabelHolder, Line,
-    PortGroup, PortOffsets, Shape, TRACK, count, label_place, plain, spread_labels, widest, wrap,
+    PortGroup, PortOffsets, Scene, Shape, TRACK, count, label_place, plain, pull_guards,
+    spread_labels, widest, wrap,
 };
 
 /// One level with its slots placed across the layers: what the routing steps read.
@@ -807,12 +808,14 @@ pub(super) fn slide_labels(grid: &Grid<'_>, rows: &Rows, out: &mut Routed) {
             [it.x - it.w / 2, top, it.x + it.w / 2, top + it.h]
         })
         .collect();
-    spread_labels(
-        &out.holders,
-        &mut out.labels,
-        &out.routes,
-        &boxes,
-        &|p| to_drawn(grid.chart.direction, rows.total, p),
-        grid.sideways,
-    );
+    let to_drawn = |p| to_drawn(grid.chart.direction, rows.total, p);
+    let scene = Scene::new(&out.routes, &boxes, &to_drawn, grid.sideways);
+    spread_labels(&out.holders, &mut out.labels, &scene);
+    pull_guards(&out.holders, &mut out.labels, &scene, &|edge| {
+        let from = &grid.chart.edges[edge].from;
+        grid.chart
+            .nodes
+            .iter()
+            .any(|n| n.id == *from && n.shape == super::Shape::Decision)
+    });
 }
