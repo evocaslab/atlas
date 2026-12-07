@@ -292,10 +292,16 @@ pub(super) fn label_room(grid: &Grid<'_>) -> (Vec<i32>, Vec<i32>) {
             };
             stub_room[a.layer] = stub_room[a.layer].max(room);
             // A fan branch whose track is too short for its text puts the label beside the drop that follows: the
-            // gap grows until that drop is as tall as the text.
+            // gap grows until that drop holds the text, which stays level: its height down the page, its width when
+            // the chart is turned.
             if grid.fan(k) {
-                let text_h = count(label_lines(e, 90).len()) * LINE + 10;
-                drop_room[a.layer] = drop_room[a.layer].max(text_h - (LAYER_GAP - 12));
+                let lines = label_lines(e, 90);
+                let text = if grid.sideways {
+                    widest(&lines) + 14
+                } else {
+                    count(lines.len()) * LINE + 10
+                };
+                drop_room[a.layer] = drop_room[a.layer].max(text - (LAYER_GAP - 12));
             }
         }
     }
