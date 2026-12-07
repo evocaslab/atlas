@@ -56,7 +56,7 @@ use align::{pav, straighten_chains, straighten_jogs};
 use draw::write_svg;
 use drawn::into_drawn;
 use graph::{level_graph, port_groups};
-use labels::{LabelHolder, label_place, spread_labels};
+use labels::{LabelHolder, Scene, along, label_place, pull_guards, spread_labels};
 use lanes::{lane_bands, lane_index};
 use order::{Slots, back_edges, layers, order_layers, place_x, slots, span_bars};
 use route::{

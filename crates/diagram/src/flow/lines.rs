@@ -3,7 +3,7 @@
 //! The audit counts what a reader sees as wrong: a line through a box that is not its end, a crossing without a
 //! bridge, a label lying on a line, a box or another label. It runs on the same geometry `draw` uses.
 
-use super::{Drawing, Line, label_place};
+use super::{Drawing, Line, along, label_place};
 
 pub(super) type P = (i32, i32);
 pub(super) type Routes = [(Line, Vec<P>)];
@@ -178,6 +178,8 @@ pub struct Audit {
     pub label_hits: usize,
     /// Labels placed on a stretch that two or more lines run along, so a reader cannot tell whose label it is.
     pub shared_labels: usize,
+    /// Labels of a decision's outcomes that sit far along their line from the diamond.
+    pub far_guards: usize,
     /// One line per finding, for a failing test to print.
     pub notes: Vec<String>,
 }
@@ -216,11 +218,37 @@ fn seg_meets(a: P, b: P, r: Rect, diamond: bool) -> bool {
 }
 
 /// The piece `a`-`b` runs the given way through `at`.
-fn runs_through(a: P, b: P, at: P, vertical: bool) -> bool {
+pub(super) fn runs_through(a: P, b: P, at: P, vertical: bool) -> bool {
     if vertical {
         a.0 == at.0 && b.0 == at.0 && a.1.min(b.1) <= at.1 && at.1 <= a.1.max(b.1)
     } else {
         a.1 == at.1 && b.1 == at.1 && a.0.min(b.0) <= at.0 && at.0 <= a.0.max(b.0)
+    }
+}
+
+/// How far along its line a decision's guard may sit from the diamond: about two layer gaps and their tracks.
+const GUARD_REACH: i32 = 105;
+
+/// Count the labels of a decision's outcomes that sit farther than `GUARD_REACH` along their line from the diamond.
+fn check_guards(d: &Drawing, boxes: &[(usize, Rect, bool)], cleaned: &[Vec<P>], out: &mut Audit) {
+    for (label, edge) in d.labels.iter().zip(&d.label_edge) {
+        let Some(ri) = d.route_edge.iter().position(|e| *e == Some(*edge)) else {
+            continue;
+        };
+        let pts = &cleaned[ri];
+        let from_diamond = pts.first().is_some_and(|p| {
+            boxes.iter().any(|(_, r, diamond)| {
+                *diamond && r[0] <= p.0 && p.0 <= r[2] && r[1] <= p.1 && p.1 <= r[3]
+            })
+        });
+        let reach = along(pts, (label.0, label.1), label.2);
+        if from_diamond && reach.is_none_or(|d| d > GUARD_REACH) {
+            out.far_guards += 1;
+            out.notes.push(format!(
+                "guard \"{}\" is {reach:?} from its decision",
+                label.3.join(" ")
+            ));
+        }
     }
 }
 
@@ -239,6 +267,7 @@ pub(super) fn audit_drawing(d: &Drawing, info: &dyn Fn(usize) -> (String, bool))
         })
         .collect();
     let cleaned: Vec<Vec<P>> = d.routes.iter().map(|(_, p)| clean(p)).collect();
+    check_guards(d, &boxes, &cleaned, &mut out);
     // Lines through boxes: a box that holds the route's first or last point is one of its ends.
     for (ri, pts) in cleaned.iter().enumerate() {
         let (Some(&first), Some(&last)) = (pts.first(), pts.last()) else {
