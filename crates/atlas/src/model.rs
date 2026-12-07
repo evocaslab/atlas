@@ -162,6 +162,10 @@ pub struct Element {
     /// in a frame tagged `lane` (or `partition`) of a `flow` view gets the frame as its lane.
     #[serde(default)]
     pub lane: Option<String>,
+    /// A small drawing in the box: the name of a drawn icon (`check`, `clock`, ...) or an emoji that has one; `none`
+    /// draws nothing. A decision in a flow view shows `question` when this is not set.
+    #[serde(default)]
+    pub icon: Option<String>,
     /// Flow and state views: the id of another view this step stands for (drawn with the UML call rake).
     #[serde(default)]
     pub calls: Option<String>,

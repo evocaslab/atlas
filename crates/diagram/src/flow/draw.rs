@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use super::{
     COMPOSITE_PAD, CORNER, Corners, Direction, Drawing, FONT, FlowChart, LINE, Line, MARGIN, Role,
     Shape, TEXT, Theme, Tree, bounds, count, dark_style, escape, kinds, label_place, line_paint,
-    lines, own_start, paint, plain,
+    lines, own_start, paint, plain, size::ICON, widest,
 };
 use crate::metrics;
 
@@ -21,6 +21,17 @@ fn diamond(cx: i32, cy: i32, w: i32, h: i32, attrs: &str) -> String {
         cy + hh,
         cx - hw,
     )
+}
+
+/// A drawn icon with its top left corner at (x, y), in the colour of the box text.
+fn icon(out: &mut String, name: &str, (x, y): (i32, i32), theme: Theme) {
+    if let Some(body) = crate::icons::body(name) {
+        put!(
+            out,
+            r#"<g class="ico ico-{name}" transform="translate({x} {y})" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><g{}>{body}</g></g>"#,
+            line_paint(Role::Arrow, theme)
+        );
+    }
 }
 
 fn arrow_head(from: (i32, i32), to: (i32, i32), theme: Theme) -> String {
@@ -438,8 +449,20 @@ fn draw_boxes(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, 
         }
         shape_svg(out, node.shape, (x, y, b.w, b.h), theme);
         if !node.shape.wordless() {
-            let tx = if node.calls { x - 8 } else { x };
-            text_block(out, (tx, y), "middle", &b.lines, false, theme);
+            let mut tx = if node.calls { x - 8 } else { x };
+            let mut ty = y;
+            if let Some(name) = &node.icon {
+                if node.shape == Shape::Decision {
+                    let top = y - (count(b.lines.len()) * LINE + ICON) / 2;
+                    icon(out, name, (x - 8, top), theme);
+                    ty += ICON / 2;
+                } else {
+                    tx += ICON / 2;
+                    let left = tx - widest(&b.lines) / 2 - ICON;
+                    icon(out, name, (left, y - 8), theme);
+                }
+            }
+            text_block(out, (tx, ty), "middle", &b.lines, false, theme);
         }
         if node.calls {
             rake(out, x + b.w / 2 - 12, y + b.h / 2 - 11, theme);

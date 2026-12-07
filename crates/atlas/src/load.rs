@@ -86,6 +86,7 @@ codes! {
     PatternMisplaced => "pattern-misplaced", "Drop `pattern` or tag both ends as contexts.";
     PatternMissing => "pattern-missing", "Add a `pattern` to the relation between contexts.";
     StalePage => "stale-page", "Rewrite the generated block with `--write` and commit it.";
+    Icon => "icon", "Use a drawn icon name, an emoji that has one, or `none`.";
     LaneOrder => "lane-order", "Use the lane names of the view's elements in `lane-order`.";
     DecisionDefault => "decision-default", "Keep one `default: true` arrow, out of a `decision` element.";
     DecisionOutcomes => "decision-outcomes", "Give the decision one arrow per outcome, at least two.";

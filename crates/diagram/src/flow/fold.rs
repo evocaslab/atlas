@@ -68,6 +68,7 @@ pub fn fold(chart: &FlowChart, ids: &[String]) -> FlowChart {
                     .filter(|p| !members.contains(p)),
                 calls: false,
                 tip: None,
+                icon: None,
             };
             (members, rep)
         } else if out.nodes.iter().any(|n| n.parent.as_ref() == Some(id)) {
