@@ -37,8 +37,10 @@ Rendered on main at `bc77f08` with `render <view> <ws> --format svg`, rasterised
   same "one vs first vs all" axis as gateways, in table form.
 - **ISO 5807 flowcharts** (weak, standard not read): the decision symbol is the only one with several exits; practice
   allows more than two labelled exits.
-- **Edge labels** (strong, Schulze, Wechselberg, von Hanxleden, Diagrams 2018, 48 participants): on-edge labels give
-  the clearest association; with a small direction arrow they were ranked first; no measured cost to following edges.
+- **Edge labels** (strong, Schulze, Wechselberg, von Hanxleden, Diagrams 2018, 48 participants; text checked): on-edge
+  labels with a small direction arrow were ranked first; users read arrow direction faster and with fewer errors than
+  with side placement; no measured cost to following edges. That on-edge labels also **tie label to line** most clearly
+  is the authors' argument, not a measurement (moderate), and they warn it may not hold for multi-line labels.
   For transitions whose label is a condition, placing it in the **source layer** saves searching the picture.
   Kakoulis and Tollis: placement is NP-hard; the first rule is that the owner of a label is easy to identify.
 - **WCAG 1.4.1** (strong): colour is never the only visual means; a pattern or text alongside is sufficient; numbers
