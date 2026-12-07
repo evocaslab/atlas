@@ -495,6 +495,16 @@ pub struct View {
     /// (`lane-labels: {"bz-api": {uk: "..."}}`).
     #[serde(default, rename = "lane-labels")]
     pub lane_labels: BTreeMap<String, BTreeMap<String, String>>,
+    /// Flow views: what the lanes are, in a word (`Stage`, `Team`): a heading over them and their name in the legend.
+    #[serde(default, rename = "lane-title")]
+    pub lane_title: Option<String>,
+    /// `lane-title` in other languages.
+    #[serde(default, rename = "lane-title-labels")]
+    pub lane_title_labels: BTreeMap<String, String>,
+    /// Flow views: lanes in this order, by lane name or element id; the lanes not listed follow in the order the
+    /// flow first uses them.
+    #[serde(default, rename = "lane-order")]
+    pub lane_order: Vec<String>,
     /// Flow and state views: draw a legend of the shapes used below the picture.
     #[serde(default)]
     pub legend: bool,
