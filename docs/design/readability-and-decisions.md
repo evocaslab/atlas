@@ -153,7 +153,8 @@ asked); BPMN glyphs alone (X, O, +, pentagon) without words: unknown to most rea
    diamond, counted along the line, is at most 105 units (test over `workflow` and `retire`). Built 2026-12-07; the first
    plan said one layer gap (30 units), which the text of a label does not fit into.
 3. **On-edge plates with chevron.** Done when: the line enters and leaves each plate (test on the path geometry); the
-   chevron points to the arrow head in all four directions (four tests); "labels on other lines" stays 0.
+   chevron points to the arrow head in all four directions (four tests); "labels on other lines" stays 0. Built
+   2026-12-07 (`flow/seat.rs`); a label without room stays beside its line until step 4.
 4. **Numbered key.** Done when: a label over two lines or without an own piece is drawn as a numbered disc and listed
    under the legend (SVG test); `--format html` shows the key as an HTML list (test); numbers are stable across runs.
 5. **`default: true`.** Done when: `decision-default` fires for two defaults and for a default out of a step (tests);
