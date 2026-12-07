@@ -58,6 +58,8 @@ All notable changes to this project are documented here. The format follows
 - `query drift` reads only paths inside the repo root: a model path that is absolute or holds `..` is skipped.
 
 ### Fixed
+- Flowcharts: a flow reads from its start dot even when an arrow loops back to it; before, such a chart could start in
+  the middle and draw its main line backwards.
 - Flowcharts: the arrows out of one box no longer share a first stretch; each leaves from its own point, so a line can
   be followed from its box to its label.
 - Flowcharts: an arrow that loops back no longer starts on the arrow that goes on from the same box.

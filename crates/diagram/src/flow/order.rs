@@ -5,8 +5,9 @@
 
 use super::{Boxed, Graph, Item, PortGroup, SIBLING_GAP, Shape, count, min_dist, pav};
 
-/// Which edges close a cycle: found by a depth-first walk from the boxes nothing leads to.
-pub(super) fn back_edges(n: usize, edges: &[(usize, usize)]) -> Vec<bool> {
+/// Which edges close a cycle: found by a depth-first walk from the `starts` (the chart's start dots), then
+/// from the boxes nothing leads to, so a loop back to the start is the backward arrow.
+pub(super) fn back_edges(n: usize, edges: &[(usize, usize)], starts: &[usize]) -> Vec<bool> {
     fn walk(
         v: usize,
         out: &[Vec<usize>],
@@ -34,7 +35,7 @@ pub(super) fn back_edges(n: usize, edges: &[(usize, usize)]) -> Vec<bool> {
     let mut state = vec![0_u8; n];
     let mut back = vec![false; edges.len()];
     let roots: Vec<usize> = (0..n).filter(|&v| indeg[v] == 0).collect();
-    for v in roots.into_iter().chain(0..n) {
+    for v in starts.iter().copied().chain(roots).chain(0..n) {
         if state[v] == 0 {
             walk(v, &out, edges, &mut state, &mut back);
         }

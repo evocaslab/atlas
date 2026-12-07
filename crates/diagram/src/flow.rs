@@ -557,7 +557,10 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
     } = box_sizes(chart, t, &g, sideways);
     let groups = port_groups(chart, &g.port_list, &port_off);
     let pairs: Vec<(usize, usize)> = g.edges.iter().map(|&(a, b, _)| (a, b)).collect();
-    let back = back_edges(g.members.len(), &pairs);
+    let starts: Vec<usize> = (0..g.members.len())
+        .filter(|&v| chart.nodes[g.members[v]].shape == Shape::Initial)
+        .collect();
+    let back = back_edges(g.members.len(), &pairs, &starts);
     let laned = holder.is_none() && !chart.lanes.is_empty();
     let lane_of = lane_index(chart, &g, laned);
     let layer = layers(&pairs, &back, &g.anchor, groups.iter().any(|p| p.1));
@@ -1063,6 +1066,34 @@ mod tests {
             let (on, back) = (first_piece(3), first_piece(4));
             assert_ne!(on.0, back.0, "{direction:?}: {:?}", d.routes);
         }
+    }
+
+    #[test]
+    fn a_flow_reads_from_its_start_even_when_something_loops_back_to_it() {
+        // The decision comes first by name, and every box has an arrow into it.
+        let chart = FlowChart {
+            nodes: vec![
+                node("check", Shape::Decision),
+                node("done", Shape::Step),
+                node("start", Shape::Initial),
+                node("write", Shape::Step),
+            ],
+            edges: vec![
+                edge("start", "write", ""),
+                edge("write", "check", ""),
+                edge("check", "done", "pass"),
+                edge("check", "write", "refused"),
+                edge("done", "start", "next"),
+            ],
+            ..FlowChart::default()
+        };
+        let bs = boxes(&chart);
+        // By chart index; `.2` is the top edge.
+        let top = |i: usize| find(&bs, i).2;
+        assert!(
+            top(2) < top(3) && top(3) < top(0) && top(0) < top(1),
+            "start, write, check, done: {bs:?}"
+        );
     }
 
     #[test]
