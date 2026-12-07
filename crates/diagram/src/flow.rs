@@ -49,6 +49,7 @@ mod labels;
 mod lanes;
 mod order;
 mod route;
+mod seat;
 mod size;
 mod style;
 
@@ -386,6 +387,8 @@ struct Drawing {
     labels: Vec<Label>,
     /// The chart edge each label belongs to, same order as `labels`.
     label_edge: Vec<usize>,
+    /// The heading of the line through each label that sits on it, same order as `labels`.
+    seats: Vec<Option<seat::Heading>>,
     bands: Vec<Band>,
     /// The inner drawing of each composite box, in its own coordinates.
     nested: BTreeMap<usize, Self>,
@@ -413,8 +416,8 @@ fn bounds(d: &Drawing) -> (i32, i32, i32, i32) {
             grow(x - 5, y - 5, x + 5, y + 5);
         }
     }
-    for (x, y, vertical, lines) in &d.labels {
-        let r = label_place(*x, *y, *vertical, lines).3;
+    for i in 0..d.labels.len() {
+        let r = seat::plate(d, i).3;
         grow(r[0] - 2, r[1] - 2, r[2] + 2, r[3] + 2);
     }
     for band in &d.bands {
@@ -610,7 +613,15 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
     route_loops(&grid, &rows, &plan, &mut out);
     route_notes(&grid, &rows, &mut out);
     slide_labels(&grid, &rows, &mut out);
-    into_drawn(&grid, &rows, &boxes, nested, &lane_titles, &band_x, out)
+    let mut drawing = into_drawn(&grid, &rows, &boxes, nested, &lane_titles, &band_x, out);
+    seat::seat_labels(&mut drawing, &|ce| {
+        let from = chart.edges.get(ce).map(|e| e.from.as_str());
+        chart
+            .nodes
+            .iter()
+            .any(|n| Some(n.id.as_str()) == from && n.shape.diamond())
+    });
+    drawing
 }
 
 /// One level's graph: its members (chart node indices), their shapes, the arrows between them, the notes attached to

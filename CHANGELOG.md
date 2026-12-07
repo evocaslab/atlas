@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Flow views: an arrow's label sits on its own line, with a chevron that points the way the arrow goes. A label of
+  more than two lines, or one with no free stretch of its own, stays beside the line. Gaps between steps grow a
+  little to make the room.
 - Flow views: `lane-icons` puts an icon on a lane's heading (a stage, a team); a lane that is an element shows its own.
 
 - An element may name an `icon` (a drawn icon or its emoji, `none` for no icon), drawn in flow and box views; new icons
