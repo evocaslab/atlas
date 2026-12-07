@@ -679,15 +679,8 @@ fn sample_svg(out: &mut String, s: Sample, (x, y): (i32, i32), theme: Theme) {
             paint(Role::State, theme)
         ),
         Sample::Calls => rake(out, x, y, theme),
-        Sample::Kind(i) => put!(
-            out,
-            r#"<polyline points="{},{y} {},{y}" fill="none"{} stroke-width="2"{}/>{}"#,
-            x - 12,
-            x + 4,
-            kinds::stroke(i % 6, theme),
-            kinds::dash(i),
-            head_in((x, y), (x + 12, y), &kinds::fill(i % 6, theme))
-        ),
+        // The legend draws a kind itself: it needs the chart to know the kind's colour.
+        Sample::Kind(_) => {}
         Sample::Dashed => put!(
             out,
             r#"<polyline points="{},{y} {},{y}" fill="none"{} stroke-width="1.5" stroke-dasharray="4 3"/>{}"#,
@@ -713,6 +706,19 @@ fn sample_svg(out: &mut String, s: Sample, (x, y): (i32, i32), theme: Theme) {
             paint(Role::LaneHead, theme)
         ),
     }
+}
+
+/// The legend sample of a relation kind: its line, pattern and head.
+fn kind_sample(out: &mut String, style: kinds::Style, (x, y): (i32, i32), theme: Theme) {
+    put!(
+        out,
+        r#"<polyline points="{},{y} {},{y}" fill="none"{} stroke-width="2"{}/>{}"#,
+        x - 12,
+        x + 4,
+        kinds::stroke(style, theme),
+        kinds::dash(style),
+        head_in((x, y), (x + 12, y), &kinds::fill(style, theme))
+    );
 }
 
 /// A short text alternative: what the picture is, then every arrow in order.
@@ -790,7 +796,15 @@ fn legend_svg(chart: &FlowChart, t: &Tree, (mut w, mut h): (i32, i32)) -> (Strin
             let cy = top + 16 + count(r) * 24;
             for &(s, x) in row {
                 let x0 = MARGIN + 8 + x;
-                sample_svg(&mut legend, s, (x0 + 12, cy), theme);
+                match s {
+                    Sample::Kind(i) => {
+                        let style = names.get(i).and_then(|k| kinds::index(chart, k));
+                        if let Some(style) = style {
+                            kind_sample(&mut legend, style, (x0 + 12, cy), theme);
+                        }
+                    }
+                    _ => sample_svg(&mut legend, s, (x0 + 12, cy), theme),
+                }
                 put!(
                     legend,
                     r#"<text x="{}" y="{}" font-size="{TEXT}"{}>{}</text>"#,

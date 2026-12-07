@@ -25,9 +25,15 @@ fixtures in `crates/atlas/tests/samples/`.
   `symbol`.
 - Relation: `id`, `from`, `to`, optional `label`, `tech`, `async`, `kind`, `guard`, `action`, `default`. An end may be `alias:id` of an import.
 - `kind` is one free word for what sort of relation it is (`change`, `feedback`). Flowchart views (`style: flow`, state
-  and activity pictures) give each kind its own colour and line pattern on the arrow, the head and the label's frame, and
-  name it in the legend (`legend: true`); colour is never the only sign. Kinds are styled in the order of their names; six
-  styles repeat after that. An `async: true` arrow stays dashed. Box views ignore `kind`.
+  and activity pictures) give each kind a colour and a line pattern on the arrow, the head and the label's frame, and
+  name it in the legend (`legend: true`); colour is never the only sign. Line patterns go in the order of the kind names; six
+  patterns repeat after that. An `async: true` arrow stays dashed. Box views ignore `kind`.
+- A flow view's `kind-tones` says what a kind means: `{deploy: good, rollback: bad, wait: warning, change: neutral}`.
+  `good` is green, `bad` red, `warning` orange. Without it a kind named `pass`, `passed`, `ok`, `success`,
+  `approved`, `accepted`, `good` or `green` is good; `fail`, `failed`, `failure`, `refused`, `rejected`, `denied`,
+  `error`, `blocked`, `bad` or `red` is bad; `warning`, `warn`, `retry`, `rework`, `timeout` or `risk` is a warning.
+  Every other kind takes blue, purple, magenta or slate, in the order of the names, never one of these three. The line pattern and the legend name each kind as
+  before. A kind in `kind-tones` that no arrow has is the warning `kind-tone`.
   Relations between the same two ends that merge into one arrow and differ in kind give a plain arrow, with each kind
   named after its label line.
 - `default: true` marks the outcome of a decision that is taken when no guard holds (if / else, the `default` case of
