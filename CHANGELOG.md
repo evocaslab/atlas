@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Several SVGs can share one page: `render --id-prefix [p]` starts every id with the prefix, gives each box the id
+  `<p>/<element id>`, marks the root with `data-atlas` and a box with an inside view with `data-atlas-view`;
+  `interactive::PAGE_SCRIPT` runs all of them from one copy. Output without the flag is unchanged. In the library,
+  `render::Options` gained `id_prefix`.
 - A long chain in a box view can be drawn in rows: `wrap:` on the view (columns per row, or a shape such as `"16:9"`)
   and `render --wrap`, which overrides it. The diagram model takes `wrap: N` with the `layers` orientation. In the
   library, `render::Options` gained `wrap` and `export::DiagramNotes` gained `warnings`.

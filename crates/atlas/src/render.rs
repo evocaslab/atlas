@@ -44,6 +44,9 @@ pub struct Options {
     pub interactive: bool,
     /// Cut a long chain into rows; overrides the view's `wrap`.
     pub wrap: Option<Wrap>,
+    /// SVG only: mark the picture for a page that holds several (see [`crate::embed`]); an empty text means the
+    /// view id.
+    pub id_prefix: Option<String>,
 }
 
 /// The most steps per row tried for a target shape.
@@ -82,6 +85,18 @@ pub fn render_view_with(
     options: &Options,
 ) -> Result<(String, DiagramNotes), String> {
     let fail = |e: &dyn std::fmt::Display| format!("view {view}: {e}");
+    let prefix = options
+        .id_prefix
+        .as_deref()
+        .map(|asked| crate::embed::prefix(asked, view))
+        .transpose()
+        .map_err(|e| fail(&e))?;
+    let marked = |svg: String| match prefix {
+        Some(p) => crate::embed::mark(&svg, ws, view, p),
+        None => svg,
+    };
+    let page_has_no_marks = (format == Format::Html && prefix.is_some())
+        .then(|| "an id prefix marks an SVG; the HTML page is a document of its own".to_owned());
     let wrap = options.wrap.or_else(|| {
         ws.views
             .iter()
@@ -93,8 +108,10 @@ pub fn render_view_with(
             .map_err(|e| fail(&e))?;
         chart.theme = options.theme;
         chart.interactive = options.interactive;
+        // The anchors need the per-box hooks, with or without the script.
+        chart.marks |= prefix.is_some();
         let out = match format {
-            Format::Svg => evocaslab_atlas_diagram::flow::render(&chart),
+            Format::Svg => marked(evocaslab_atlas_diagram::flow::render(&chart)),
             // The page folds lanes and lights paths; the static SVG above stays as it was.
             Format::Html => {
                 html::set_wasm(html::ENGINE_WASM);
@@ -102,6 +119,7 @@ pub fn render_view_with(
             }
         };
         let mut notes = DiagramNotes::default();
+        notes.warnings.extend(page_has_no_marks);
         if wrap.is_some_and(|w| w != Wrap::Off) {
             notes
                 .warnings
@@ -109,7 +127,7 @@ pub fn render_view_with(
         }
         return Ok((out, notes));
     }
-    let (text, notes) =
+    let (text, mut notes) =
         export::diagram_model_in(ws, view, options.lang.as_deref()).map_err(|e| fail(&e))?;
     let mut model = Model::parse(&text).map_err(|e| fail(&e))?;
     let problems = evocaslab_atlas_diagram::validate::validate(&model);
@@ -134,6 +152,7 @@ pub fn render_view_with(
         Format::Svg => {
             let svg = evocaslab_atlas_diagram::svg::render_themed(&placed, options.theme);
             // The same highlight script as a flow's, on the C4 markup; the picture is complete without it.
+            let svg = marked(svg);
             if options.interactive {
                 evocaslab_atlas_diagram::interactive::embed(&svg)
             } else {
@@ -155,5 +174,6 @@ pub fn render_view_with(
             }
         }
     };
+    notes.warnings.extend(page_has_no_marks);
     Ok((out, notes))
 }

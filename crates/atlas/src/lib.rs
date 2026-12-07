@@ -16,6 +16,7 @@ pub mod cli;
 pub mod context;
 pub mod diff;
 pub mod drift;
+pub mod embed;
 pub mod export;
 pub mod failures;
 pub mod init;
