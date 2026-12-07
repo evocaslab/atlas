@@ -177,6 +177,9 @@ containers.
   views from `atlas export evocaslab-atlas-diagram`. Code: `src/layout/layers.rs`.
   - Each box sits in the layer of its longest path from the boxes nothing points to, left to right; roles are
     ignored.
+  - `wrap: N` in the model cuts the layers into rows of `N`. A line over a row break runs down a lane on the right,
+    back through the channel under the row and into the next row from the left; a box nothing points to moves to the
+    layer before the first box it feeds; a container has one frame per row it has boxes in.
   - A cycle is broken by a depth-first search in file order. The edges it drops are drawn as back lines: they leave
     on the left and come in from the right.
   - A line that skips layers gets a level track through each layer it skips, so it never runs through a box.

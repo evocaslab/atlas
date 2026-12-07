@@ -100,6 +100,17 @@
     "title": {
       "description": "Display title.",
       "type": "string"
+    },
+    "wrap": {
+      "description": "Box views: cut a long chain into rows. A number of steps per row, or a target shape `\"W:H\"` (`\"16:9\"`).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Wrap"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "additionalProperties": false,
@@ -234,6 +245,19 @@
           "description": "A DDD context map: elements tagged `context` are bounded contexts and relations carry a `pattern`; drawn as\nC4 with the pattern in the arrow label and the glossaries beside the picture.",
           "type": "string",
           "const": "context"
+        }
+      ]
+    },
+    "Wrap": {
+      "description": "How a long chain is cut into rows (`wrap:` of a view, `render --wrap`).",
+      "anyOf": [
+        {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 1
+        },
+        {
+          "type": "string"
         }
       ]
     }

@@ -7,6 +7,7 @@ use evocaslab_atlas_diagram::model::{FULL_VIEW, Model};
 
 use crate::export::{self, DiagramNotes};
 use crate::load::Workspace;
+use crate::model::Wrap;
 
 /// What to write.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,6 +42,31 @@ pub struct Options {
     pub theme: evocaslab_atlas_diagram::flow::Theme,
     /// Flowcharts: embed the hover-highlight and step-through script and style in the SVG.
     pub interactive: bool,
+    /// Cut a long chain into rows; overrides the view's `wrap`.
+    pub wrap: Option<Wrap>,
+}
+
+/// The most steps per row tried for a target shape.
+const MOST_PER_ROW: u32 = 40;
+
+/// The `wrap` of the diagram model that brings the picture closest to `width:height`; `None` is one row.
+fn fit(model: &Model, (width, height): (u32, u32)) -> Result<Option<u32>, String> {
+    let mut trial = model.clone();
+    let boxes = u32::try_from(model.nodes.len()).unwrap_or(MOST_PER_ROW);
+    // How far from the target, as a ratio of at least 1000; ties go to the longer row.
+    let mut best: Option<(u128, Option<u32>)> = None;
+    for wrap in std::iter::once(None).chain((1..=boxes.min(MOST_PER_ROW)).rev().map(Some)) {
+        trial.wrap = wrap;
+        let placed = layout::layout_in(&trial, FULL_VIEW, Density::Normal, Orientation::Layers)
+            .map_err(|e| e.to_string())?;
+        let got = u128::from(placed.width.unsigned_abs()) * u128::from(height);
+        let want = u128::from(placed.height.unsigned_abs()) * u128::from(width);
+        let off = got.max(want) * 1000 / got.min(want).max(1);
+        if best.is_none_or(|(least, _)| off < least) {
+            best = Some((off, wrap));
+        }
+    }
+    Ok(best.and_then(|(_, wrap)| wrap))
 }
 
 /// [`render_view`] with options. A flowchart view (see `export::is_flow`) is drawn by `evocaslab_atlas_diagram::flow`: shapes by
@@ -56,6 +82,12 @@ pub fn render_view_with(
     options: &Options,
 ) -> Result<(String, DiagramNotes), String> {
     let fail = |e: &dyn std::fmt::Display| format!("view {view}: {e}");
+    let wrap = options.wrap.or_else(|| {
+        ws.views
+            .iter()
+            .find(|v| v.value.id == view)
+            .and_then(|v| v.value.wrap)
+    });
     if export::is_flow(ws, view) {
         let mut chart = export::flow_chart(ws, view, options.lang.as_deref(), options.title)
             .map_err(|e| fail(&e))?;
@@ -69,15 +101,27 @@ pub fn render_view_with(
                 evocaslab_atlas_diagram::flow_page::page(&chart, view)
             }
         };
-        return Ok((out, DiagramNotes::default()));
+        let mut notes = DiagramNotes::default();
+        if wrap.is_some_and(|w| w != Wrap::Off) {
+            notes
+                .warnings
+                .push("wrap is not drawn on flowchart and state views yet".to_owned());
+        }
+        return Ok((out, notes));
     }
     let (text, notes) =
         export::diagram_model_in(ws, view, options.lang.as_deref()).map_err(|e| fail(&e))?;
-    let model = Model::parse(&text).map_err(|e| fail(&e))?;
+    let mut model = Model::parse(&text).map_err(|e| fail(&e))?;
     let problems = evocaslab_atlas_diagram::validate::validate(&model);
     if !problems.is_empty() {
         return Err(format!("view {view}: {problems:?}"));
     }
+    model.wrap = match wrap {
+        None => model.wrap,
+        Some(Wrap::Off) => None,
+        Some(Wrap::Steps(steps)) => Some(steps),
+        Some(Wrap::Shape(w, h)) => fit(&model, (w, h)).map_err(|e| fail(&e))?,
+    };
     let placed = layout::layout_in(&model, FULL_VIEW, Density::Normal, Orientation::Layers)
         .map_err(|e| fail(&e))?;
     // The interactive page has light chrome of its own, so its picture stays light; a plain SVG follows the theme.

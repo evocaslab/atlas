@@ -942,7 +942,14 @@ fn group(g: &PlacedGroup, nodes: &[PlacedNode]) -> String {
         .map_or_else(|| g.label.clone(), |i| format!("{i} {}", g.label));
     let count = nodes
         .iter()
-        .filter(|n| n.groups.contains(&g.id) && n.rect.x >= r.x && n.rect.x + n.rect.w <= r.x + r.w)
+        .filter(|n| {
+            n.groups.contains(&g.id)
+                && n.rect.x >= r.x
+                && n.rect.x + n.rect.w <= r.x + r.w
+                // A wrapped container is one frame per row: each counts its own boxes.
+                && n.rect.y >= r.y
+                && n.rect.y <= r.y + r.h
+        })
         .count();
     let (fill, band, line) = if let Some(color) = &g.color {
         (tint(color, 6), tint(color, 22), color.clone())

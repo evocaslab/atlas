@@ -10,6 +10,11 @@
 //! fewer. Members of one container stay together in every layer: a container is a strip across the layers it holds
 //! boxes in, sorted as one block by the mean of its members, and drawn as one frame around them.
 //!
+//! With `wrap:` the layers are cut into rows of that many. Every line is already one step per layer, so only the step
+//! over a row break is routed differently: down a lane right of the rows, back along the free channel under the row,
+//! down a lane left of them and into the next row. A box nothing points to moves next to the first box it feeds, and
+//! a container that spans rows is drawn as one frame per row.
+//!
 //! Lines run orthogonally through the gutter between two layers: out of the right side of a box, along a vertical
 //! lane in the right part of the gutter, into the left side of the next box. The lanes of a gutter are ordered so
 //! the lines cross least. Each label is level on a pill in the middle of the longest straight run of its line
@@ -40,6 +45,10 @@ const OUT_STEP: i32 = 18;
 const IN_STEP: i32 = 10;
 /// Room between a track of a long line and the box or track next to it.
 const TRACK_GAP: i32 = 10;
+/// Distance between two lines in the channel under a row (a label is 16 px tall).
+const CHANNEL_STEP: i32 = 18;
+/// Free room above and below the lines of a channel.
+const CHANNEL_PAD: i32 = 8;
 /// Barycentre sweeps tried (each one forward over the layers, then back).
 const SWEEPS: usize = 4;
 /// Passes of neighbouring lane swaps in one gutter.
@@ -48,6 +57,8 @@ const LANE_PASSES: usize = 8;
 const LABEL_IN: i32 = 8;
 /// The narrowest canvas, so the title and the legend fit.
 const MIN_W: i32 = 640;
+/// The narrowest wrapped canvas: a row of one box must fit a phone.
+const MIN_WRAPPED_W: i32 = 400;
 
 /// What a line carries.
 #[derive(Clone, Copy)]
@@ -87,6 +98,8 @@ struct Graph {
     groups: Vec<Vec<String>>,
     layer: Vec<usize>,
     layers: usize,
+    /// Layers per row; `usize::MAX` for one row.
+    per: usize,
     links: Vec<Link>,
     /// Neighbours in the layer before and the layer after.
     prev: Vec<Vec<usize>>,
@@ -100,6 +113,53 @@ impl Graph {
 
     fn count(&self) -> usize {
         self.layer.len()
+    }
+
+    fn row(&self, layer: usize) -> usize {
+        layer / self.per
+    }
+
+    /// The row ends after this layer (when another layer follows).
+    fn is_break(&self, layer: usize) -> bool {
+        layer % self.per == self.per - 1
+    }
+
+    fn rows(&self) -> usize {
+        self.row(self.layers.saturating_sub(1)) + 1
+    }
+
+    /// How many lines go over the break below each row but the last.
+    fn crossing(&self) -> Vec<usize> {
+        let mut count = vec![0; self.rows() - 1];
+        for l in &self.links {
+            for &v in &l.chain[..l.chain.len() - 1] {
+                if self.is_break(self.layer[v])
+                    && let Some(c) = count.get_mut(self.row(self.layer[v]))
+                {
+                    *c += 1;
+                }
+            }
+        }
+        count
+    }
+}
+
+/// Move every box nothing points to into the layer right before the first box it feeds, so a side input does not
+/// stay in the first row, far from its step.
+fn pull_side_inputs(links: &[Link], layer: &mut [usize]) {
+    let mut fed = vec![false; layer.len()];
+    let mut first: Vec<Option<usize>> = vec![None; layer.len()];
+    for l in links {
+        let (lo, hi) = l.ends();
+        fed[hi] = true;
+        first[lo] = Some(first[lo].map_or(layer[hi], |f| f.min(layer[hi])));
+    }
+    for (v, at) in layer.iter_mut().enumerate() {
+        if let Some(next) = first[v]
+            && !fed[v]
+        {
+            *at = next.saturating_sub(1);
+        }
     }
 }
 
@@ -200,6 +260,15 @@ fn graph(input: &Input<'_, '_>, items: Vec<ColumnItem>, live: &[&Edge]) -> Graph
     let boxes = items.len();
     mark_back(boxes, &mut links);
     let mut layer = ranks(boxes, &links);
+    let per = input
+        .model
+        .wrap
+        .and_then(|w| usize::try_from(w).ok())
+        .filter(|&w| w > 0)
+        .unwrap_or(usize::MAX);
+    if per < usize::MAX {
+        pull_side_inputs(&links, &mut layer);
+    }
     let mut groups: Vec<Vec<String>> = items.iter().map(|i| i.groups.clone()).collect();
     for l in &mut links {
         let (lo, hi) = l.ends();
@@ -231,6 +300,7 @@ fn graph(input: &Input<'_, '_>, items: Vec<ColumnItem>, live: &[&Edge]) -> Graph
         items,
         groups,
         layer,
+        per,
         links,
         prev,
         next,
@@ -255,6 +325,8 @@ struct Heights {
     y: Vec<i32>,
     spans: Vec<Span>,
     bottom: i32,
+    /// The top of the free channel under each row but the last.
+    channels: Vec<i32>,
 }
 
 /// Stacks the vertices of every layer top-down by their keys, a container as one block, with a skyline per layer
@@ -412,10 +484,83 @@ impl Ctx<'_, '_> {
         let all: Vec<usize> = (0..self.g.count()).collect();
         s.level(&all, 0);
         let bottom = s.floor.iter().copied().max().unwrap_or(TOP);
-        Heights {
+        let at = Heights {
             y: s.y.into_iter().map(|y| y.unwrap_or(TOP)).collect(),
             spans: s.spans,
             bottom,
+            channels: Vec::new(),
+        };
+        if self.g.rows() > 1 {
+            self.in_rows(at)
+        } else {
+            at
+        }
+    }
+
+    /// Move the rows under each other, with a channel between two for the lines that go over the break. A container
+    /// that spans rows is cut into one span per row it has a box in.
+    fn in_rows(&self, mut at: Heights) -> Heights {
+        let g = &self.g;
+        let crossing = g.crossing();
+        let mut spans: Vec<Span> = Vec::new();
+        let mut channels = Vec::new();
+        let mut cursor = TOP;
+        for row in 0..g.rows() {
+            let (from, to) = (row * g.per, row * g.per + (g.per - 1));
+            let members: Vec<usize> = (0..g.count())
+                .filter(|&v| g.row(g.layer[v]) == row)
+                .collect();
+            let mut pieces: Vec<Span> = at
+                .spans
+                .iter()
+                .filter(|s| {
+                    members.iter().any(|&v| {
+                        g.is_box(v)
+                            && (s.lo..=s.hi).contains(&g.layer[v])
+                            && g.groups[v].contains(&s.group)
+                    })
+                })
+                .map(|s| Span {
+                    group: s.group.clone(),
+                    lo: s.lo.max(from),
+                    hi: s.hi.min(to),
+                    top: s.top,
+                    bottom: s.bottom,
+                    depth: s.depth,
+                })
+                .collect();
+            let top = members
+                .iter()
+                .map(|&v| at.y[v])
+                .chain(pieces.iter().map(|s| s.top))
+                .min()
+                .unwrap_or(TOP);
+            let low = members
+                .iter()
+                .map(|&v| at.y[v] + self.h[v])
+                .chain(pieces.iter().map(|s| s.bottom))
+                .max()
+                .unwrap_or(top);
+            let shift = cursor - top;
+            for &v in &members {
+                at.y[v] += shift;
+            }
+            for s in &mut pieces {
+                s.top += shift;
+                s.bottom += shift;
+            }
+            spans.append(&mut pieces);
+            cursor = low + shift;
+            if let Some(&lines) = crossing.get(row) {
+                channels.push(cursor);
+                cursor += CHANNEL_PAD * 2 + CHANNEL_STEP * n(lines);
+            }
+        }
+        Heights {
+            y: at.y,
+            spans,
+            bottom: cursor + self.gap,
+            channels,
         }
     }
 
@@ -496,6 +641,8 @@ struct Sheet {
     /// Where the lane zone of each gutter starts and ends.
     lanes: Vec<(i32, i32)>,
     width: i32,
+    /// The top of the channel under each row but the last.
+    channels: Vec<i32>,
 }
 
 impl Sheet {
@@ -640,6 +787,7 @@ impl Ctx<'_, '_> {
             let ys = chain_ys(l, port[i], rects);
             for (k, w) in ys.windows(2).enumerate() {
                 if w[0] != w[1]
+                    && !self.g.is_break(self.g.layer[l.chain[k]])
                     && let Some(gutter) = per.get_mut(self.g.layer[l.chain[k]])
                 {
                     gutter.push((i, k, w[0], w[1]));
@@ -664,20 +812,30 @@ impl Ctx<'_, '_> {
         let mut label_w = vec![0; gutters];
         for (i, l) in self.g.links.iter().enumerate() {
             if !self.labels[i].is_empty()
+                && !self.g.is_break(self.g.layer[l.chain[0]])
                 && let Some(w) = label_w.get_mut(self.g.layer[l.chain[0]])
             {
                 *w = (*w).max(metrics::width(&self.labels[i], 11, false) + 12);
             }
         }
-        let x0 = MARGIN.max(self.pad + 10);
+        // Room on both sides for the lanes of the lines that go over a row break.
+        let turns = self.g.crossing().into_iter().max().unwrap_or(0);
+        let x0 = MARGIN.max(self.pad + 10) + LANE * n(turns);
         let mut sheet = Sheet {
             x: vec![x0],
             label_x: Vec::new(),
             lanes: Vec::new(),
             width: 0,
+            channels: at.channels.clone(),
         };
         for g in 0..gutters {
             let left = sheet.x[g] + LAYER_W;
+            if self.g.is_break(g) {
+                sheet.label_x.push(x0);
+                sheet.lanes.push((left, left));
+                sheet.x.push(x0);
+                continue;
+            }
             let labels = if label_w[g] > 0 {
                 LABEL_IN + label_w[g] + 8
             } else {
@@ -690,10 +848,57 @@ impl Ctx<'_, '_> {
             sheet.lanes.push((lane_from, left + w - self.pad));
             sheet.x.push(left + w);
         }
-        let right = sheet.x.last().copied().unwrap_or(x0) + LAYER_W + x0;
+        let right = sheet.x.iter().max().copied().unwrap_or(x0) + LAYER_W + x0;
         let title = metrics::width(&self.input.model.title, 22, true) + 60;
-        sheet.width = right.max(MIN_W).max(title);
+        let narrowest = if self.g.rows() > 1 {
+            MIN_WRAPPED_W
+        } else {
+            MIN_W
+        };
+        sheet.width = right.max(narrowest).max(title);
         sheet
+    }
+
+    /// The turn of every step over a row break: `(x of the lane on the right, y in the channel, x of the lane on the
+    /// left)` by (link, step). The line that leaves highest takes the outer lane on the right and the lowest track.
+    fn turns(
+        &self,
+        sheet: &Sheet,
+        port: &[(i32, i32)],
+        rects: &[Rect],
+    ) -> BTreeMap<(usize, usize), (i32, i32, i32)> {
+        let mut per: Vec<Vec<(i32, i32, usize, usize)>> = vec![Vec::new(); sheet.channels.len()];
+        for (i, l) in self.g.links.iter().enumerate() {
+            let ys = chain_ys(l, port[i], rects);
+            for (k, w) in ys.windows(2).enumerate() {
+                let layer = self.g.layer[l.chain[k]];
+                if self.g.is_break(layer)
+                    && let Some(list) = per.get_mut(self.g.row(layer))
+                {
+                    list.push((w[0], w[1], i, k));
+                }
+            }
+        }
+        let left = sheet.x.first().copied().unwrap_or(MARGIN);
+        let mut out = BTreeMap::new();
+        for (row, mut list) in per.into_iter().enumerate() {
+            list.sort_unstable();
+            let end = (row + 1) * self.g.per - 1;
+            let right = sheet.x.get(end).copied().unwrap_or(left) + LAYER_W;
+            let count = n(list.len());
+            for (j, (_, _, i, k)) in list.into_iter().enumerate() {
+                let outer = count - 1 - n(j);
+                out.insert(
+                    (i, k),
+                    (
+                        right + self.pad + 8 + LANE * outer,
+                        sheet.channels[row] + CHANNEL_PAD + CHANNEL_STEP * outer + CHANNEL_STEP / 2,
+                        left - self.pad - 8 - LANE * n(j),
+                    ),
+                );
+            }
+        }
+        out
     }
 
     /// Route every line over the given rectangles (boxes possibly moved by `pos:`).
@@ -714,6 +919,7 @@ impl Ctx<'_, '_> {
                 lane_x.insert((list[b].0, list[b].1), from + 8 + step * n(j));
             }
         }
+        let turns = self.turns(sheet, &port, rects);
         let mut lines: Vec<Vec<(i32, i32)>> = Vec::new();
         for (i, l) in self.g.links.iter().enumerate() {
             let ys = chain_ys(l, port[i], rects);
@@ -722,7 +928,9 @@ impl Ctx<'_, '_> {
             let last = l.chain.len() - 1;
             for k in 0..last {
                 let (ya, yb) = (ys[k], ys[k + 1]);
-                if let Some(&x) = lane_x.get(&(i, k)) {
+                if let Some(&(right, ym, left)) = turns.get(&(i, k)) {
+                    pts.extend([(right, ya), (right, ym), (left, ym), (left, yb)]);
+                } else if let Some(&x) = lane_x.get(&(i, k)) {
                     pts.extend([(x, ya), (x, yb)]);
                 }
                 let r = rects[l.chain[k + 1]];

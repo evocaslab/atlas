@@ -295,6 +295,10 @@ struct RenderArgs {
     /// a play button steps through the path). The picture stays complete without the script.
     #[arg(long)]
     interactive: bool,
+    /// Box views: cut a long chain into rows. A number of steps per row, a target shape such as `16:9` (slide) or
+    /// `9:16` (phone), or `none`. Overrides the view's `wrap`.
+    #[arg(long)]
+    wrap: Option<crate::model::Wrap>,
 }
 
 /// `--theme` of `atlas render`.
@@ -665,6 +669,7 @@ fn run_render(
         lang: args.lang.clone(),
         title: args.title,
         interactive: args.interactive,
+        wrap: args.wrap,
         theme: match args.theme {
             RenderTheme::Auto => evocaslab_atlas_diagram::flow::Theme::Auto,
             RenderTheme::Light => evocaslab_atlas_diagram::flow::Theme::Light,
@@ -680,6 +685,9 @@ fn run_render(
             notes.dropped_relations.join(", ")
         )
         .unwrap_or_default();
+    }
+    for warning in &notes.warnings {
+        writeln!(err, "atlas: {warning}").unwrap_or_default();
     }
     match &args.output {
         Some(path) => {
