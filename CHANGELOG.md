@@ -29,12 +29,14 @@ All notable changes to this project are documented here. The format follows
 - `docs/architecture/dev-flow`: the path from commit to release as an atlas model, and the dev-flow section in AGENTS.md.
 - CI, the gate (`just q-check`), synthetic sample models and golden files.
 - `docs/design/readability-and-decisions.md`: the plan for arrow labels, icons and decision blocks.
-- In the library, `flow::Audit` gained `shared_labels`: labels on a stretch that two or more arrows run along.
+- In the library, `flow::Audit` gained `shared_labels`: labels on a stretch that two or more arrows run along, and
+  `far_guards`: labels of a decision's outcomes that sit far along their line from the diamond.
 
 ### Changed
 
 - A flowchart label sits on a stretch where only its own arrow runs, so it can be matched to its line without colour.
   Left-to-right charts with several arrows out of one box are a little wider to make that room.
+- The label of a decision's outcome (`yes`, `no`) stays near its diamond instead of the middle of a long line.
 - `repo-registry` in `atlas.yaml`: the folders and files where `check-tags` looks up a `repo` tag (default
   `[repos, registry/shared]`, the earlier fixed layout).
 - A diagram model without `lang:` is now English: the legend, column headings and captions, and the page's first UI

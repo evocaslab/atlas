@@ -100,6 +100,14 @@ fn no_label_of_the_sample_flows_sits_on_a_stretch_that_two_lines_use() {
 }
 
 #[test]
+fn every_guard_of_the_sample_flows_sits_by_its_decision() {
+    for view in ["workflow", "retire"] {
+        let a = report(view);
+        assert_eq!(a.far_guards, 0, "{view}: {:#?}", a.notes);
+    }
+}
+
+#[test]
 fn the_workflow_flow_has_no_line_defects() {
     let a = report("workflow");
     assert_eq!(a.box_hits, 0, "{:#?}", a.notes);
