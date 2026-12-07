@@ -51,6 +51,7 @@ fn a_timeline_view_renders_each_step_with_its_time_and_limit() {
     ] {
         assert!(svg.contains(said), "{said}");
     }
+    assert_eq!(svgward::inspect(&svg).unwrap(), Vec::<String>::new());
     let page = render::render_view(&ws, "day", Format::Html).unwrap().0;
     assert!(page.starts_with("<!DOCTYPE html>") && page.contains("<svg "));
 }
