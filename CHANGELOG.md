@@ -31,6 +31,9 @@ All notable changes to this project are documented here. The format follows
 - `docs/design/readability-and-decisions.md`: the plan for arrow labels, icons and decision blocks.
 - In the library, `flow::Audit` gained `shared_labels`: labels on a stretch that two or more arrows run along, and
   `far_guards`: labels of a decision's outcomes that sit far along their line from the diamond.
+- A relation may say `default: true`: the `else` outcome of a decision, drawn with a slash and `[else]`, taken by
+  `walk` for an unmatched answer, and checked by the new finding `decision-default`. In the library, `flow::FlowEdge`
+  gained the field `default`.
 
 ### Changed
 

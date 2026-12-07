@@ -204,3 +204,84 @@ fn the_walk_follows_every_branch_of_a_fork_and_lists_it() {
     );
     assert!(text.contains("Join (joins an earlier branch)"), "{text}");
 }
+
+fn default_relation(from: &str, to: &str) -> (String, String) {
+    let (path, text) = relation(from, to, None);
+    (path, format!("{text}default: true\n"))
+}
+
+/// start -> size? -(letter)-> post; size? -(else)-> freight
+fn with_default() -> Workspace {
+    ws(with_parent(vec![
+        element("f.start", "Parcel", "initial"),
+        element("f.size", "Parcel size?", "decision"),
+        element("f.post", "Post", "final"),
+        element("f.freight", "Freight", "final"),
+        relation("f.start", "f.size", None),
+        relation("f.size", "f.post", Some("letter")),
+        default_relation("f.size", "f.freight"),
+    ]))
+}
+
+#[test]
+fn an_answer_that_matches_no_guard_takes_the_default_arrow() {
+    let mut answers = walk::Answers::new();
+    answers.insert("size".into(), std::iter::once("crate".to_owned()).collect());
+    let path = walk::walk(&with_default(), "flow", &answers).unwrap();
+    assert_eq!(
+        path.end,
+        walk::End::Final("Freight".into()),
+        "{:?}",
+        path.lines
+    );
+    assert!(
+        path.lines.iter().any(|l| l == "Parcel size? -> else"),
+        "{:?}",
+        path.lines
+    );
+}
+
+#[test]
+fn a_default_arrow_without_a_guard_reads_else_in_the_mermaid_text() {
+    assert_eq!(messages(&with_default()), Vec::<String>::new());
+    let text = evocaslab_atlas::export::mermaid(&with_default(), Some("flow")).unwrap();
+    assert!(text.contains("|\"[else]\"|"), "{text}");
+}
+
+#[test]
+fn two_defaults_out_of_one_decision_are_found() {
+    let w = ws(with_parent(vec![
+        element("f.start", "Parcel", "initial"),
+        element("f.size", "Parcel size?", "decision"),
+        element("f.post", "Post", "final"),
+        element("f.freight", "Freight", "final"),
+        relation("f.start", "f.size", None),
+        default_relation("f.size", "f.post"),
+        default_relation("f.size", "f.freight"),
+    ]));
+    let found = validate::validate(&w);
+    assert!(
+        found
+            .iter()
+            .any(|f| f.code.as_str() == "decision-default" && f.message.contains("f.size")),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_default_out_of_a_step_is_found() {
+    let w = ws(with_parent(vec![
+        element("f.start", "Parcel", "initial"),
+        element("f.pack", "Pack", "step"),
+        element("f.post", "Post", "final"),
+        relation("f.start", "f.pack", None),
+        default_relation("f.pack", "f.post"),
+    ]));
+    let found = validate::validate(&w);
+    assert!(
+        found
+            .iter()
+            .any(|f| f.code.as_str() == "decision-default" && f.message.contains("f.pack")),
+        "{found:?}"
+    );
+}
