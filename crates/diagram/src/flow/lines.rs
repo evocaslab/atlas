@@ -176,6 +176,8 @@ pub struct Audit {
     pub unbridged: usize,
     /// Labels lying on a line, a box or another label.
     pub label_hits: usize,
+    /// Labels placed on a stretch that two or more lines run along, so a reader cannot tell whose label it is.
+    pub shared_labels: usize,
     /// One line per finding, for a failing test to print.
     pub notes: Vec<String>,
 }
@@ -211,6 +213,15 @@ fn seg_meets(a: P, b: P, r: Rect, diamond: bool) -> bool {
         r[0] < a.0 && a.0 < r[2] && lo_y < r[3] && r[1] < hi_y
     };
     inside && (!diamond || meets_box([lo_x, lo_y, hi_x, hi_y], r, true))
+}
+
+/// The piece `a`-`b` runs the given way through `at`.
+fn runs_through(a: P, b: P, at: P, vertical: bool) -> bool {
+    if vertical {
+        a.0 == at.0 && b.0 == at.0 && a.1.min(b.1) <= at.1 && at.1 <= a.1.max(b.1)
+    } else {
+        a.1 == at.1 && b.1 == at.1 && a.0.min(b.0) <= at.0 && at.0 <= a.0.max(b.0)
+    }
 }
 
 pub(super) fn audit_drawing(d: &Drawing, info: &dyn Fn(usize) -> (String, bool)) -> Audit {
@@ -262,6 +273,19 @@ pub(super) fn audit_drawing(d: &Drawing, info: &dyn Fn(usize) -> (String, bool))
         .collect();
     for (i, r) in rects.iter().enumerate() {
         let text = d.labels[i].3.join(" ");
+        let (x, y, vertical, _) = d.labels[i];
+        let along = cleaned
+            .iter()
+            .filter(|pts| {
+                pts.windows(2)
+                    .any(|w| runs_through(w[0], w[1], (x, y), vertical))
+            })
+            .count();
+        if along > 1 {
+            out.shared_labels += 1;
+            out.notes
+                .push(format!("label \"{text}\" is on a stretch of {along} lines"));
+        }
         let grown = [r[0] - 1, r[1] - 1, r[2] + 1, r[3] + 1];
         let on_line = cleaned
             .iter()

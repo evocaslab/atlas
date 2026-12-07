@@ -92,6 +92,14 @@ fn two_arrows_that_meet_at_one_target_share_one_horizontal() {
 }
 
 #[test]
+fn no_label_of_the_sample_flows_sits_on_a_stretch_that_two_lines_use() {
+    for view in ["workflow", "retire"] {
+        let a = report(view);
+        assert_eq!(a.shared_labels, 0, "{view}: {:#?}", a.notes);
+    }
+}
+
+#[test]
 fn the_workflow_flow_has_no_line_defects() {
     let a = report("workflow");
     assert_eq!(a.box_hits, 0, "{:#?}", a.notes);
