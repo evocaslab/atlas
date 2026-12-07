@@ -245,6 +245,7 @@ fn view_fields(a: &View, b: &View) -> Vec<&'static str> {
         ("include", a.include != b.include),
         ("exclude", a.exclude != b.exclude),
         ("direction", a.direction != b.direction),
+        ("wrap", a.wrap != b.wrap),
         ("covers", a.covers != b.covers),
     ])
 }

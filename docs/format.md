@@ -24,13 +24,29 @@ fixtures in `crates/atlas/tests/samples/`.
 - Source tag: `{kind, ref}` with kind `repo`, `crate`, `folder`, `file`, `systemd-unit`, `compose-service`, `table`,
   `symbol`.
 - Relation: `id`, `from`, `to`, optional `label`, `tech`, `async`. An end may be `alias:id` of an import.
-- View: `id`, `title`, `include`, `exclude`, optional `direction` (`LR RL TB BT`), optional `covers`.
+- View: `id`, `title`, `include`, `exclude`, optional `direction` (`LR RL TB BT`; flowchart and state views), optional
+  `wrap` (see "Long chains" below), optional `covers`.
 - `covers` (added in `atlas/0` by the implementation): `[{kind, match}]`, a name pattern with `*`. Every code thing of
   that kind matching the pattern needs an element with a source tag for it (the reverse drift check).
 
 View predicates (one string per list entry; the view is the union of `include` minus the union of `exclude`):
 `parent = <id>`, `kind = <kind>`, `tag = <tag>`, `neighbours(<predicate>)` (linked to a match, without the matches),
 `depends-on(<id>)` (everything reachable through relations, without the id).
+
+## Long chains
+
+A box view puts every step of a chain in its own column, so ten steps are a few thousand pixels wide. `wrap` cuts the
+picture into rows:
+
+- `wrap: 4`: four columns per row;
+- `wrap: "16:9"`: as many per row as brings the picture closest to that width and height (`"9:16"` for a phone);
+- `wrap: none`: one row (the default).
+
+`evocaslab-atlas render <view> [dir] --wrap <same values>` overrides the view, so one model renders for a slide and
+for a phone. A line over a row break goes down a lane on the right, back under the row and into the next row from the
+left. A box nothing points to sits in the column before the first box it feeds. A container that spans two rows has one
+frame in each. Flowchart and state views do not wrap yet: `render` says so and draws them as before. `export diagram`
+carries a number, not a shape.
 
 ## Strict YAML
 
@@ -53,6 +69,7 @@ rule. Compose and `infra/services.yaml` files that `check-tags` reads keep the l
 | `evocaslab-atlas diff <rev-a> <rev-b> [dir] [--json] [--render <out-dir>]` | added, removed and changed elements, relations and views between two git revisions of the workspace folder (blobs read from git, no checkout); `changed views` are the views whose definition, members or relations differ; `--render` writes only those, from `rev-b`, as `<out-dir>/<view>.svg` |
 | `evocaslab-atlas validate [dir] [--strict] [--json]` | ids, file names, duplicates, references, parent cycles, relation id shape, view predicates, layouts, import aliases, exports |
 | `evocaslab-atlas check-tags [dir] [--strict] [--json] [--repo-root p] [--services f]` | resolves source tags against the real repo; warns for code a view `covers` that has no element |
+| `evocaslab-atlas render <view> [dir] [--format svg\|html] [--wrap n\|W:H\|none] [-o file]` | one view drawn as SVG or the interactive page; `--wrap` cuts a long chain into rows (see "Long chains"); `--help` lists the rest |
 | `evocaslab-atlas export mermaid [dir] [--view id]` | one flowchart per view (the repo's colour classes) |
 | `evocaslab-atlas export likec4 [dir] [--view id]` | one `.c4` file: specification, model, relations, views |
 | `evocaslab-atlas export diagram <view> [dir] [-o file]` | one view as a diagram model YAML (render it with `evocaslab-atlas-diagram render`) |

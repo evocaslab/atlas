@@ -71,6 +71,9 @@ pub struct Model {
     /// graphs). The page's orientation button and `render --orientation` override it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub orientation: Option<crate::layout::Orientation>,
+    /// `layers` orientation: cut the layers into rows of this many, so a long chain reads in rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrap: Option<u32>,
     /// Whether a document or datum without a `when` shows the "time not stated" badge (information-model diagrams:
     /// `true`, the default). Atlas C4 views set `default_when: false`: their boxes have no "when".
     #[serde(default = "default_true", skip_serializing_if = "is_true")]
