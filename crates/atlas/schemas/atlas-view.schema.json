@@ -70,6 +70,30 @@
       },
       "default": {}
     },
+    "lane-order": {
+      "description": "Flow views: lanes in this order, by lane name or element id; the lanes not listed follow in the order the\nflow first uses them.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "lane-title": {
+      "description": "Flow views: what the lanes are, in a word (`Stage`, `Team`): a heading over them and their name in the legend.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "lane-title-labels": {
+      "description": "`lane-title` in other languages.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {}
+    },
     "legend": {
       "description": "Flow and state views: draw a legend of the shapes used below the picture.",
       "type": "boolean",

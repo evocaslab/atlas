@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use evocaslab_atlas_diagram::flow::{FlowChart, Shape};
 
 use crate::export::flow_chart;
-use crate::load::{Code, Finding, Workspace};
-use crate::model::ViewStyle;
+use crate::load::{Code, Doc, Finding, Workspace};
+use crate::model::{View, ViewStyle};
 
 /// Most nodes a walk visits before it stops (a loop with answers that never leave it).
 const MAX_STEPS: usize = 500;
@@ -212,6 +212,7 @@ pub fn walk(ws: &Workspace, view: &str, answers: &Answers) -> Result<Walk, Strin
 /// Lint every `flow` view: dead ends, decisions with a missing outcome, cycles with no exit.
 pub fn lint(ws: &Workspace, out: &mut Vec<Finding>) {
     for v in &ws.views {
+        lint_lane_order(ws, v, out);
         if v.value.style != Some(ViewStyle::Flow) {
             continue;
         }
@@ -219,6 +220,27 @@ pub fn lint(ws: &Workspace, out: &mut Vec<Finding>) {
             continue;
         };
         lint_chart(&v.file, &v.value.id, &chart, out);
+    }
+}
+
+/// A name in `lane-order` that no lane of the view has orders nothing: most likely a typo or a renamed lane.
+fn lint_lane_order(ws: &Workspace, v: &Doc<View>, out: &mut Vec<Finding>) {
+    if v.value.lane_order.is_empty() {
+        return;
+    }
+    let Ok(chart) = flow_chart(ws, &v.value.id, None, false) else {
+        return;
+    };
+    for name in &v.value.lane_order {
+        if !chart.lanes.iter().any(|l| l.id == *name) {
+            out.push(Finding::warning(
+                Code::LaneOrder,
+                &v.file,
+                format!(
+                    "`lane-order` names `{name}`, which no element of the view has as its lane"
+                ),
+            ));
+        }
     }
 }
 

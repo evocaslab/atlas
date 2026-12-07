@@ -694,8 +694,10 @@ fn legend_svg(chart: &FlowChart, t: &Tree, (mut w, mut h): (i32, i32)) -> (Strin
         let uk = chart.lang.as_deref() == Some("uk");
         let room = (w - 2 * MARGIN).max(280);
         let names = kinds::names(chart);
+        let lane_word = chart.lane_title.as_deref().map(plain);
         let words = |s: Sample| match s {
             Sample::Kind(i) => names.get(i).copied().unwrap_or_default(),
+            Sample::Lane if lane_word.is_some() => lane_word.as_deref().unwrap_or_default(),
             _ => legend_words(s, uk),
         };
         let cell = |s: Sample| 24 + 6 + metrics::width(words(s), TEXT, false);
@@ -784,6 +786,9 @@ fn play_svg(chart: &FlowChart, (mut w, mut h): (i32, i32)) -> (String, i32, i32)
 }
 
 /// The whole SVG document: head, title, the drawing, then the legend and the play button below it.
+/// Height of the heading that names the lanes.
+const LANE_HEADING: i32 = 22;
+
 pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
     let theme = chart.theme;
     let (lo_x, lo_y, hi_x, hi_y) = bounds(d);
@@ -792,9 +797,11 @@ pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
         .title
         .as_ref()
         .map_or(0, |t| metrics::width(&plain(t), 16, true) + 2 * MARGIN);
-    let (dx, dy) = (MARGIN - lo_x, MARGIN - lo_y + title_h);
+    let lane_title = chart.lane_title.as_ref().filter(|_| !d.bands.is_empty());
+    let heading_h = lane_title.map_or(0, |_| LANE_HEADING);
+    let (dx, dy) = (MARGIN - lo_x, MARGIN - lo_y + title_h + heading_h);
     let w = (hi_x - lo_x + 2 * MARGIN).max(title_w);
-    let h = hi_y - lo_y + 2 * MARGIN + title_h;
+    let h = hi_y - lo_y + 2 * MARGIN + title_h + heading_h;
     let (legend, w, h) = legend_svg(chart, t, (w, h));
     let (play, w, h) = play_svg(chart, (w, h));
 
@@ -835,6 +842,15 @@ pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
             MARGIN + 14,
             paint(Role::Ink, theme),
             escape(&plain(title))
+        );
+    }
+    if let Some(name) = lane_title {
+        put!(
+            out,
+            r#"<text x="{MARGIN}" y="{}" font-size="{TEXT}" font-weight="bold"{}>{}</text>"#,
+            MARGIN + title_h + 14,
+            paint(Role::Ink, theme),
+            escape(&plain(name))
         );
     }
     draw(&mut out, chart, d, (dx, dy), None);

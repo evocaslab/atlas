@@ -504,6 +504,11 @@ fn missing_languages(ws: &Workspace, index: &Index<'_>, out: &mut Vec<Finding>) 
                 note(&v.file, l, "title".to_owned());
             }
         }
+        for l in &wanted {
+            if v.value.lane_title.is_some() && !v.value.lane_title_labels.contains_key(*l) {
+                note(&v.file, l, "lane title".to_owned());
+            }
+        }
         let flow = crate::export::is_flow(ws, &v.value.id);
         let members = index.view_members(&v.value.include, &v.value.exclude);
         for e in &ws.elements {
