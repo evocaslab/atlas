@@ -980,6 +980,60 @@ mod tests {
     }
 
     #[test]
+    fn arrows_out_of_one_box_leave_it_at_their_own_points() {
+        for direction in [Direction::Tb, Direction::Lr] {
+            let chart = FlowChart {
+                nodes: ["from", "a", "b", "c", "d"]
+                    .map(|id| node(id, Shape::Step))
+                    .into(),
+                edges: ["a", "b", "c", "d"].map(|to| edge("from", to, "")).into(),
+                direction,
+                ..FlowChart::default()
+            };
+            let t = tree(&chart);
+            let d = layout(&chart, &t, None);
+            let starts: std::collections::BTreeSet<(i32, i32)> = d
+                .routes
+                .iter()
+                .filter_map(|(_, pts)| pts.first().copied())
+                .collect();
+            assert_eq!(starts.len(), 4, "{direction:?}: {:?}", d.routes);
+            // Far enough apart to follow on a small screen.
+            let across: Vec<i32> = starts
+                .iter()
+                .map(|p| if direction == Direction::Tb { p.0 } else { p.1 })
+                .collect();
+            for (i, a) in across.iter().enumerate() {
+                for b in across.iter().skip(i + 1) {
+                    assert!((a - b).abs() >= 7, "{direction:?}: {across:?}");
+                }
+            }
+            // No two of them lie on each other anywhere.
+            let pieces: Vec<_> = d
+                .routes
+                .iter()
+                .enumerate()
+                .flat_map(|(i, (_, pts))| pts.windows(2).map(move |w| (i, w[0], w[1])))
+                .collect();
+            let span = |a: i32, b: i32| (a.min(b), a.max(b));
+            for &(i, p, q) in &pieces {
+                for &(j, r, s) in pieces.iter().filter(|x| x.0 > i) {
+                    let along = |line: [i32; 4], run: [i32; 4]| {
+                        let (a, b) = (span(run[0], run[1]), span(run[2], run[3]));
+                        line.iter().all(|&v| v == line[0]) && a.1.min(b.1) > a.0.max(b.0)
+                    };
+                    let on_each_other = along([p.0, q.0, r.0, s.0], [p.1, q.1, r.1, s.1])
+                        || along([p.1, q.1, r.1, s.1], [p.0, q.0, r.0, s.0]);
+                    assert!(
+                        !on_each_other,
+                        "{direction:?}: arrows {i} and {j} share {p:?}-{q:?} and {r:?}-{s:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn symbols_without_a_glyph_become_ascii() {
         assert_eq!(plain("u ≤ 1 → ok …"), "u <= 1 -> ok ...");
         let mut chart = loop_chart(Direction::Tb);
