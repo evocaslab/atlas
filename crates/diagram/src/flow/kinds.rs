@@ -1,21 +1,67 @@
 //! Relation kinds: the colour and the line pattern of each kind of arrow a chart names.
 //!
-//! Colour is never the only signal: every kind also has its own line pattern and a legend line with its name. Every
-//! colour keeps a contrast of at least 4.5:1 against the page of its theme.
+//! Colour says how it went, where a kind says so: green for good, red for bad, orange for a warning. Every other kind
+//! takes a colour that means nothing. Colour is never the only signal: every kind also has its own line pattern and a
+//! legend line with its name. Every colour keeps a contrast of at least 4.5:1 against the page of its theme.
 
 use std::fmt::Write as _;
 
 use super::{FlowChart, Theme};
 
-/// (light, dark, dash pattern); the kinds of a chart take these in the order of their names, then start again.
-const STYLES: [(&str, &str, &str); 6] = [
-    ("#0B5CAD", "#7DB8FF", ""),
-    ("#9A3B00", "#FFA86B", "9 4"),
-    ("#00694E", "#4FD1A5", "2 3"),
-    ("#8A2A6B", "#F29BD4", "9 3 2 3"),
-    ("#5B3FB0", "#BBA6FF", "14 4"),
-    ("#6B5300", "#E2C04A", "5 5"),
+/// (light, dark). The first [`NEUTRAL`] mean nothing; the neutral kinds of a chart take them in the order of their
+/// names, then start again. The rest are good, bad and warning.
+const COLOURS: [(&str, &str); 7] = [
+    ("#0B5CAD", "#7DB8FF"),
+    ("#5B3FB0", "#BBA6FF"),
+    ("#8A2A6B", "#F29BD4"),
+    ("#4A5568", "#AAB6C5"),
+    ("#00694E", "#4FD1A5"),
+    ("#B3261E", "#FF8A80"),
+    ("#9A4D00", "#FFB454"),
 ];
+const NEUTRAL: usize = 4;
+const GOOD: usize = 4;
+const BAD: usize = 5;
+const WARNING: usize = 6;
+
+/// The line patterns; the kinds of a chart take these in the order of their names, whatever their colour.
+const DASHES: [&str; 6] = ["", "9 4", "2 3", "9 3 2 3", "14 4", "5 5"];
+
+/// The words that say how it went without being told.
+const GOOD_WORDS: [&str; 8] = [
+    "good", "pass", "passed", "ok", "success", "approved", "accepted", "green",
+];
+const BAD_WORDS: [&str; 10] = [
+    "bad", "fail", "failed", "failure", "refused", "rejected", "denied", "error", "blocked", "red",
+];
+const WARNING_WORDS: [&str; 6] = ["warning", "warn", "retry", "rework", "timeout", "risk"];
+
+/// How one kind is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Style {
+    colour: usize,
+    dash: usize,
+}
+
+/// The colour a kind means by the chart's `tones`, else by its own word; `None` for a neutral kind.
+fn tone(chart: &FlowChart, kind: &str) -> Option<usize> {
+    if let Some(said) = chart.tones.get(kind) {
+        return match said.as_str() {
+            "good" => Some(GOOD),
+            "bad" => Some(BAD),
+            "warning" => Some(WARNING),
+            _ => None,
+        };
+    }
+    let word = kind.to_ascii_lowercase();
+    [
+        (GOOD, &GOOD_WORDS[..]),
+        (BAD, &BAD_WORDS[..]),
+        (WARNING, &WARNING_WORDS[..]),
+    ]
+    .into_iter()
+    .find_map(|(colour, words)| words.contains(&word.as_str()).then_some(colour))
+}
 
 /// The kinds the chart's arrows name, sorted, each once.
 pub(super) fn names(chart: &FlowChart) -> Vec<&str> {
@@ -30,32 +76,46 @@ pub(super) fn names(chart: &FlowChart) -> Vec<&str> {
     out
 }
 
-/// The style number of `kind`, `None` for an arrow without one.
-pub(super) fn index(chart: &FlowChart, kind: &str) -> Option<usize> {
-    names(chart)
-        .iter()
-        .position(|k| *k == kind)
-        .map(|i| i % STYLES.len())
+/// The style of `kind`, `None` for an arrow without one.
+pub(super) fn index(chart: &FlowChart, kind: &str) -> Option<Style> {
+    let names = names(chart);
+    let at = names.iter().position(|k| *k == kind)?;
+    let colour = tone(chart, kind).unwrap_or_else(|| {
+        let before = names.iter().take(at);
+        before.filter(|k| tone(chart, k).is_none()).count() % NEUTRAL
+    });
+    Some(Style {
+        colour,
+        dash: at % DASHES.len(),
+    })
 }
 
-fn colour(i: usize, theme: Theme) -> &'static str {
-    let (light, dark, _) = STYLES[i % STYLES.len()];
+fn colour(s: Style, theme: Theme) -> &'static str {
+    let (light, dark) = COLOURS[s.colour % COLOURS.len()];
     if theme == Theme::Dark { dark } else { light }
 }
 
-/// Stroke attributes of a line or a label plate of style `i`.
-pub(super) fn stroke(i: usize, theme: Theme) -> String {
-    format!(r#" class="k-line-{i}" stroke="{}""#, colour(i, theme))
+/// Stroke attributes of a line or a label plate of a style.
+pub(super) fn stroke(s: Style, theme: Theme) -> String {
+    format!(
+        r#" class="k-line-{}" stroke="{}""#,
+        s.colour,
+        colour(s, theme)
+    )
 }
 
-/// Fill attributes of an arrow head of style `i`.
-pub(super) fn fill(i: usize, theme: Theme) -> String {
-    format!(r#" class="k-fill-{i}" fill="{}""#, colour(i, theme))
+/// Fill attributes of an arrow head of a style.
+pub(super) fn fill(s: Style, theme: Theme) -> String {
+    format!(
+        r#" class="k-fill-{}" fill="{}""#,
+        s.colour,
+        colour(s, theme)
+    )
 }
 
-/// The ` stroke-dasharray` of style `i`; empty for a solid line.
-pub(super) fn dash(i: usize) -> String {
-    let (_, _, pattern) = STYLES[i % STYLES.len()];
+/// The ` stroke-dasharray` of a style; empty for a solid line.
+pub(super) fn dash(s: Style) -> String {
+    let pattern = DASHES[s.dash % DASHES.len()];
     if pattern.is_empty() {
         String::new()
     } else {
@@ -63,14 +123,21 @@ pub(super) fn dash(i: usize) -> String {
     }
 }
 
-/// The dark-mode rules of the styles the chart uses; empty for a chart without kinds.
+/// The dark-mode rules of the colours the chart uses; empty for a chart without kinds.
 pub(super) fn dark_style(chart: &FlowChart) -> String {
-    let used = names(chart).len().min(STYLES.len());
-    if used == 0 {
+    let mut used: Vec<usize> = names(chart)
+        .iter()
+        .filter_map(|k| index(chart, k))
+        .map(|s| s.colour)
+        .collect();
+    used.sort_unstable();
+    used.dedup();
+    if used.is_empty() {
         return String::new();
     }
     let mut css = String::from("<style>@media (prefers-color-scheme: dark){");
-    for (i, (_, dark, _)) in STYLES.iter().enumerate().take(used) {
+    for i in used {
+        let dark = COLOURS[i % COLOURS.len()].1;
         put!(
             css,
             ".k-line-{i}{{stroke:{dark}}}.k-fill-{i}{{fill:{dark}}}"
@@ -100,16 +167,65 @@ mod tests {
             .sum()
     }
 
+    /// The light colour the chart's arrows of `kind` take.
+    fn drawn(kinds: &[&str], tones: &[(&str, &str)], kind: &str) -> String {
+        let chart = FlowChart {
+            edges: kinds
+                .iter()
+                .map(|k| crate::flow::FlowEdge {
+                    kind: (*k).to_owned(),
+                    ..crate::flow::FlowEdge::default()
+                })
+                .collect(),
+            tones: tones
+                .iter()
+                .map(|(k, t)| ((*k).to_owned(), (*t).to_owned()))
+                .collect(),
+            ..FlowChart::default()
+        };
+        stroke(index(&chart, kind).unwrap(), Theme::Light)
+    }
+
+    const GREEN: &str = "#00694E";
+    const RED: &str = "#B3261E";
+    const ORANGE: &str = "#9A4D00";
+
     #[test]
-    fn every_kind_colour_has_aa_text_contrast_on_its_page_and_its_own_line_pattern() {
-        for (light, dark, _) in STYLES {
+    fn a_kind_that_says_how_it_went_takes_that_colour() {
+        let kinds = ["change", "pass", "refused", "retry"];
+        assert!(drawn(&kinds, &[], "pass").contains(GREEN));
+        assert!(drawn(&kinds, &[], "refused").contains(RED));
+        assert!(drawn(&kinds, &[], "retry").contains(ORANGE));
+    }
+
+    #[test]
+    fn a_neutral_kind_never_takes_a_colour_that_means_something() {
+        let kinds = ["a", "b", "c", "d", "e", "f", "g", "h"];
+        for kind in kinds {
+            let paint = drawn(&kinds, &[], kind);
+            for meant in [GREEN, RED, ORANGE] {
+                assert!(!paint.contains(meant), "{kind}: {paint}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_chart_can_set_the_tone_of_a_kind_over_the_word() {
+        let kinds = ["deploy", "refused"];
+        assert!(drawn(&kinds, &[("deploy", "good")], "deploy").contains(GREEN));
+        assert!(!drawn(&kinds, &[("refused", "neutral")], "refused").contains(RED));
+    }
+
+    #[test]
+    fn every_kind_colour_has_aa_text_contrast_on_its_page_and_there_are_six_line_patterns() {
+        for (light, dark) in COLOURS {
             assert!(1.05 / (luminance(light) + 0.05) >= 4.5, "{light}");
             let page = luminance("#0F141A");
             assert!((luminance(dark) + 0.05) / (page + 0.05) >= 4.5, "{dark}");
         }
-        let mut patterns: Vec<&str> = STYLES.iter().map(|s| s.2).collect();
+        let mut patterns = DASHES.to_vec();
         patterns.sort_unstable();
         patterns.dedup();
-        assert_eq!(patterns.len(), STYLES.len());
+        assert_eq!(patterns.len(), DASHES.len());
     }
 }

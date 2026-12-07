@@ -51,6 +51,13 @@
         "type": "string"
       }
     },
+    "kind-tones": {
+      "description": "Flow views: what a relation kind means, by kind: it picks the colour of its arrows.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Tone"
+      }
+    },
     "labels": {
       "description": "`title` in other languages, picked by `atlas render --lang`.",
       "type": "object",
@@ -308,6 +315,31 @@
       "additionalProperties": false,
       "required": [
         "element"
+      ]
+    },
+    "Tone": {
+      "description": "What a relation kind means in a flow view: it picks the colour of its arrows.",
+      "oneOf": [
+        {
+          "description": "It went well: green.",
+          "type": "string",
+          "const": "good"
+        },
+        {
+          "description": "It failed or was refused: red.",
+          "type": "string",
+          "const": "bad"
+        },
+        {
+          "description": "It needs care or another try: orange.",
+          "type": "string",
+          "const": "warning"
+        },
+        {
+          "description": "It means neither, whatever its word says.",
+          "type": "string",
+          "const": "neutral"
+        }
       ]
     },
     "ViewStyle": {
