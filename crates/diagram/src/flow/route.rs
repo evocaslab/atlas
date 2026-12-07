@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 
+use super::drawn::to_drawn;
 use super::{
     FlowChart, FlowEdge, Graph, Item, LABEL_WRAP, LANE, LAYER_GAP, LINE, Label, LabelHolder, Line,
     PortGroup, PortOffsets, Shape, TRACK, count, label_place, plain, spread_labels, widest, wrap,
@@ -754,12 +755,14 @@ pub(super) fn route_notes(grid: &Grid<'_>, rows: &Rows, out: &mut Routed) {
     }
 }
 
-/// A label on a long horizontal piece slides along it, off any other line that would run through the text; then the
-/// labels spread apart from each other, the lines and the boxes.
+/// Top to bottom, a label on a long horizontal piece slides along it, off any other line that would run through the
+/// text; then, in every direction, the labels spread apart from each other, the lines and the boxes.
 pub(super) fn slide_labels(grid: &Grid<'_>, rows: &Rows, out: &mut Routed) {
+    // The slide judges rectangles in layout space, which is the picture only top to bottom.
+    let level = grid.chart.direction == super::Direction::Tb;
     for &(piece, li, ..) in &out.holders {
         let (p, q) = piece;
-        if p.1 != q.1 || out.labels[li].2 {
+        if !level || p.1 != q.1 || out.labels[li].2 {
             continue;
         }
         let (lo, hi) = (p.0.min(q.0), p.0.max(q.0));
@@ -798,5 +801,12 @@ pub(super) fn slide_labels(grid: &Grid<'_>, rows: &Rows, out: &mut Routed) {
             [it.x - it.w / 2, top, it.x + it.w / 2, top + it.h]
         })
         .collect();
-    spread_labels(&out.holders, &mut out.labels, &out.routes, &boxes);
+    spread_labels(
+        &out.holders,
+        &mut out.labels,
+        &out.routes,
+        &boxes,
+        &|p| to_drawn(grid.chart.direction, rows.total, p),
+        grid.sideways,
+    );
 }

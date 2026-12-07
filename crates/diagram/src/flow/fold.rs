@@ -114,21 +114,20 @@ pub fn fold(chart: &FlowChart, ids: &[String]) -> FlowChart {
                 continue;
             }
             let moved = from != e.from || to != e.to;
-            let kept = FlowEdge {
-                id: e.id.clone(),
+            let mut kept = FlowEdge {
                 from,
                 to,
-                label: if moved {
-                    String::new()
-                } else {
-                    e.label.clone()
-                },
-                dashed: e.dashed,
+                ..e.clone()
             };
-            if !edges
-                .iter()
-                .any(|k| k.from == kept.from && k.to == kept.to && k.dashed == kept.dashed)
-            {
+            if moved {
+                kept.label.clear();
+            }
+            if !edges.iter().any(|k| {
+                k.from == kept.from
+                    && k.to == kept.to
+                    && k.dashed == kept.dashed
+                    && k.kind == kept.kind
+            }) {
                 edges.push(kept);
             }
         }

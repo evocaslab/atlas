@@ -10,7 +10,7 @@ use super::{
 };
 
 /// A point of layout space (x across the layer, y along the layers) in drawn space, for a level `total` long.
-const fn to_drawn(direction: Direction, total: i32, (x, y): (i32, i32)) -> (i32, i32) {
+pub(super) const fn to_drawn(direction: Direction, total: i32, (x, y): (i32, i32)) -> (i32, i32) {
     match direction {
         Direction::Tb => (x, y),
         Direction::Bt => (x, total - y),

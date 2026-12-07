@@ -7,8 +7,8 @@ use std::fmt::Write as _;
 
 use super::{
     COMPOSITE_PAD, CORNER, Corners, Direction, Drawing, FONT, FlowChart, LINE, Line, MARGIN, Role,
-    Shape, TEXT, Theme, Tree, bounds, count, dark_style, escape, label_place, line_paint, lines,
-    paint, plain,
+    Shape, TEXT, Theme, Tree, bounds, count, dark_style, escape, kinds, label_place, line_paint,
+    lines, paint, plain,
 };
 use crate::metrics;
 
@@ -24,19 +24,22 @@ fn diamond(cx: i32, cy: i32, w: i32, h: i32, attrs: &str) -> String {
 }
 
 fn arrow_head(from: (i32, i32), to: (i32, i32), theme: Theme) -> String {
+    head_in(from, to, &paint(Role::Head, theme))
+}
+
+fn head_in(from: (i32, i32), to: (i32, i32), attrs: &str) -> String {
     let (ux, uy) = ((to.0 - from.0).signum(), (to.1 - from.1).signum());
     // Axis-aligned arrows only: the pieces are horizontal or vertical.
     let (px, py) = (-uy, ux);
     let base = (to.0 - ux * 9, to.1 - uy * 9);
     format!(
-        r#"<polygon points="{},{} {},{} {},{}"{}/>"#,
+        r#"<polygon points="{},{} {},{} {},{}"{attrs}/>"#,
         to.0,
         to.1,
         base.0 + px * 4,
         base.1 + py * 4,
         base.0 - px * 4,
         base.1 - py * 4,
-        paint(Role::Head, theme)
     )
 }
 
@@ -295,18 +298,29 @@ fn draw_routes(
                 }
             );
         }
-        let dash = match kind {
-            Line::Arrow => "",
-            Line::Dashed => r#" stroke-dasharray="6 4""#,
-            Line::Note => r#" stroke-dasharray="2 3""#,
+        let styled = d
+            .route_edge
+            .get(ri)
+            .copied()
+            .flatten()
+            .and_then(|ei| chart.edges.get(ei))
+            .and_then(|e| kinds::index(chart, &e.kind));
+        let dash = match (kind, styled) {
+            (Line::Arrow, None) => String::new(),
+            (Line::Arrow, Some(k)) => kinds::dash(k),
+            (Line::Dashed, _) => r#" stroke-dasharray="6 4""#.to_owned(),
+            (Line::Note, _) => r#" stroke-dasharray="2 3""#.to_owned(),
         };
         put!(
             out,
             r#"<path d="{path}" fill="none"{} stroke-width="1.5" stroke-linejoin="round"{dash}/>"#,
-            paint(Role::Arrow, theme),
+            styled.map_or_else(|| paint(Role::Arrow, theme), |k| kinds::stroke(k, theme)),
         );
         if head {
-            out.push_str(&arrow_head(before, last, theme));
+            out.push_str(&styled.map_or_else(
+                || arrow_head(before, last, theme),
+                |k| head_in(before, last, &kinds::fill(k, theme)),
+            ));
         }
         if marked.is_some() {
             out.push_str("</g>");
@@ -424,15 +438,32 @@ fn draw_labels(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32,
         // A plate in the page colour under the text: a line that runs under a label stops at its edge instead of
         // striking through the letters (the halo alone leaves the line visible between them).
         let (fill, _) = Role::Halo.colours(theme == Theme::Dark);
+        let fill = fill.unwrap_or("#FFFFFF");
+        let styled = d
+            .label_edge
+            .get(i)
+            .and_then(|&ei| chart.edges.get(ei))
+            .and_then(|e| kinds::index(chart, &e.kind));
         put!(
             out,
-            r#"<rect class="f-halo f-plate" x="{}" y="{}" width="{}" height="{}" rx="3" fill="{f}" stroke="{f}" fill-opacity="0.92" stroke-opacity="0.92"/>"#,
+            r#"<rect class="f-halo f-plate" x="{}" y="{}" width="{}" height="{}" rx="3" fill="{fill}" stroke="{fill}" fill-opacity="0.92" stroke-opacity="0.92"/>"#,
             r[0] + dx - 3,
             r[1] + dy,
             r[2] - r[0] + 6,
             r[3] - r[1],
-            f = fill.unwrap_or("#FFFFFF")
         );
+        // The frame of a typed arrow's label, in that arrow's colour: the words and their line read as one thing.
+        if let Some(k) = styled {
+            put!(
+                out,
+                r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3" fill="none"{} stroke-width="1.2"/>"#,
+                r[0] + dx - 3,
+                r[1] + dy,
+                r[2] - r[0] + 6,
+                r[3] - r[1],
+                kinds::stroke(k, theme).replace("class=\"", "class=\"k-frame ")
+            );
+        }
         text_block(out, (tx + dx, ty + dy), anchor, lines, true, theme);
         if edge.is_some() {
             out.push_str("</g>");
@@ -459,6 +490,8 @@ enum Sample {
     Note,
     Guard,
     Lane,
+    /// The relation kind of this number in the sorted names.
+    Kind(usize),
 }
 
 const fn legend_words(s: Sample, uk: bool) -> &'static str {
@@ -491,6 +524,8 @@ const fn legend_words(s: Sample, uk: bool) -> &'static str {
         (Sample::Guard, true) => "умова",
         (Sample::Lane, false) => "who does it",
         (Sample::Lane, true) => "хто виконує",
+        // A kind is named by the model, not by this table.
+        (Sample::Kind(_), _) => "",
     }
 }
 
@@ -524,6 +559,9 @@ fn legend_samples(chart: &FlowChart, t: &Tree) -> Vec<Sample> {
     if !chart.lanes.is_empty() {
         add(Sample::Lane);
     }
+    for i in 0..kinds::names(chart).len() {
+        add(Sample::Kind(i));
+    }
     used.sort();
     used
 }
@@ -549,6 +587,15 @@ fn sample_svg(out: &mut String, s: Sample, (x, y): (i32, i32), theme: Theme) {
             paint(Role::State, theme)
         ),
         Sample::Calls => rake(out, x, y, theme),
+        Sample::Kind(i) => put!(
+            out,
+            r#"<polyline points="{},{y} {},{y}" fill="none"{} stroke-width="2"{}/>{}"#,
+            x - 12,
+            x + 4,
+            kinds::stroke(i % 6, theme),
+            kinds::dash(i),
+            head_in((x, y), (x + 12, y), &kinds::fill(i % 6, theme))
+        ),
         Sample::Dashed => put!(
             out,
             r#"<polyline points="{},{y} {},{y}" fill="none"{} stroke-width="1.5" stroke-dasharray="4 3"/>{}"#,
@@ -614,7 +661,12 @@ fn legend_svg(chart: &FlowChart, t: &Tree, (mut w, mut h): (i32, i32)) -> (Strin
     if chart.legend {
         let uk = chart.lang.as_deref() == Some("uk");
         let room = (w - 2 * MARGIN).max(280);
-        let cell = |s: Sample| 24 + 6 + metrics::width(legend_words(s, uk), TEXT, false);
+        let names = kinds::names(chart);
+        let words = |s: Sample| match s {
+            Sample::Kind(i) => names.get(i).copied().unwrap_or_default(),
+            _ => legend_words(s, uk),
+        };
+        let cell = |s: Sample| 24 + 6 + metrics::width(words(s), TEXT, false);
         let mut rows: Vec<Vec<(Sample, i32)>> = vec![Vec::new()];
         let mut at = 0;
         for s in legend_samples(chart, t) {
@@ -651,7 +703,7 @@ fn legend_svg(chart: &FlowChart, t: &Tree, (mut w, mut h): (i32, i32)) -> (Strin
                     x0 + 30,
                     cy + 4,
                     paint(Role::Muted, theme),
-                    escape(legend_words(s, uk))
+                    escape(words(s))
                 );
             }
         }
@@ -737,6 +789,7 @@ pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
     );
     if theme == Theme::Auto {
         out.push_str(&dark_style());
+        out.push_str(&kinds::dark_style(chart));
     }
     put!(
         out,

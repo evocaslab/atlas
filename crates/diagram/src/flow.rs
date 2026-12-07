@@ -44,6 +44,7 @@ mod align;
 mod draw;
 mod drawn;
 mod graph;
+mod kinds;
 mod labels;
 mod lanes;
 mod order;
@@ -161,6 +162,10 @@ pub struct FlowEdge {
     pub label: String,
     /// Drawn dashed.
     pub dashed: bool,
+    /// What sort of relation it is, in a word (`step`, `feedback`): its own colour, line pattern and legend line;
+    /// empty for the plain arrow.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub kind: String,
 }
 
 /// One partition (swimlane).
@@ -567,9 +572,7 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
     route_ports(&grid, &rows, &groups, &mut out);
     route_loops(&grid, &rows, &plan, &mut out);
     route_notes(&grid, &rows, &mut out);
-    if chart.direction == Direction::Tb {
-        slide_labels(&grid, &rows, &mut out);
-    }
+    slide_labels(&grid, &rows, &mut out);
     into_drawn(&grid, &rows, &boxes, nested, &lane_titles, &band_x, out)
 }
 
@@ -613,7 +616,97 @@ mod tests {
             label: label.into(),
             dashed: false,
             id: String::new(),
+            kind: String::new(),
         }
+    }
+
+    #[test]
+    fn an_arrow_kind_gives_the_line_the_label_frame_and_the_legend_one_colour_and_pattern() {
+        let mut chart = loop_chart(Direction::Lr);
+        chart.legend = true;
+        for e in &mut chart.edges {
+            e.kind = "step".into();
+        }
+        chart.edges[0].label = "go".into();
+        chart.edges[1].kind = "feedback".into();
+        let svg = render(&chart);
+        // Sorted names: `feedback` takes the first style (solid), `step` the second (long dashes).
+        assert!(svg.contains(r##"class="k-line-0" stroke="#0B5CAD""##));
+        assert!(svg.contains(r##"class="k-line-1" stroke="#9A3B00" stroke-width="1.5""##));
+        assert!(svg.contains(r#"stroke-dasharray="9 4""#));
+        assert!(svg.contains(r#"class="k-frame k-line-"#));
+        assert!(svg.contains(">feedback</text>") && svg.contains(">step</text>"));
+        assert!(svg.contains(".k-line-1{stroke:#FFA86B}"));
+    }
+
+    /// The (x, y, width, height) of every label plate of a drawn chart.
+    fn plates(svg: &str) -> Vec<[i32; 4]> {
+        svg.split(r#"<rect class="f-halo f-plate" "#)
+            .skip(1)
+            .map(|tag| {
+                ["x", "y", "width", "height"].map(|name| {
+                    let from = tag.split(&format!(r#"{name}=""#)).nth(1).unwrap();
+                    from.split('"').next().unwrap().parse().unwrap()
+                })
+            })
+            .collect()
+    }
+
+    #[test]
+    fn labels_of_a_left_to_right_chart_do_not_lie_on_each_other() {
+        // Parcels: a straight line of steps, then a hub whose arrows share their first piece and part to three lanes.
+        let in_lane = |id: &str, shape, lane: &str| FlowNode {
+            lane: Some(lane.into()),
+            ..node(id, shape)
+        };
+        let mut chart = loop_chart(Direction::Lr);
+        chart.lanes = ["night", "order", "dock", "van", "pack", "label", "shop"]
+            .map(|id| FlowLane {
+                id: id.into(),
+                title: id.into(),
+            })
+            .into();
+        chart.nodes = vec![
+            in_lane("order", Shape::Initial, "order"),
+            in_lane("pack", Shape::Step, "pack"),
+            in_lane("tag", Shape::Step, "label"),
+            in_lane("check", Shape::Step, "dock"),
+            in_lane("dock", Shape::Step, "dock"),
+            in_lane("van", Shape::Step, "van"),
+            in_lane("shop", Shape::Final, "shop"),
+            in_lane("night", Shape::Step, "night"),
+            in_lane("done", Shape::Final, "night"),
+        ];
+        chart.edges = [
+            ("order", "pack", "pick and pack"),
+            ("pack", "tag", "weigh"),
+            ("tag", "check", "scan"),
+            ("check", "dock", "hand over"),
+            ("dock", "van", "load on demand"),
+            ("dock", "shop", "shelf is the stock"),
+            ("dock", "night", "timers read dock"),
+            ("van", "done", "count the loaded crate"),
+            ("night", "done", "full count"),
+            ("night", "order", "gaps filed as orders"),
+        ]
+        .map(|(a, b, text)| edge(a, b, text))
+        .into();
+        let all = plates(&render(&chart));
+        assert_eq!(all.len(), 10);
+        for (i, a) in all.iter().enumerate() {
+            for b in &all[i + 1..] {
+                let apart = a[0] + a[2] <= b[0]
+                    || b[0] + b[2] <= a[0]
+                    || a[1] + a[3] <= b[1]
+                    || b[1] + b[3] <= a[1];
+                assert!(apart, "{a:?} lies on {b:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_chart_without_arrow_kinds_draws_no_kind_styles() {
+        assert!(!render(&loop_chart(Direction::Lr)).contains("k-line-"));
     }
 
     fn loop_chart(direction: Direction) -> FlowChart {

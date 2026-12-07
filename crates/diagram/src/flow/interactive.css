@@ -56,6 +56,9 @@ svg.atlas-i.atlas-dim .atlas-down.atlas-edge path:not(.atlas-hit){stroke:var(--a
 svg.atlas-i.atlas-dim .atlas-on.atlas-edge polygon,svg.atlas-i.atlas-dim .atlas-path.atlas-edge polygon{fill:var(--atlas-hl)}
 svg.atlas-i.atlas-dim .atlas-up.atlas-edge polygon{fill:var(--atlas-up)}
 svg.atlas-i.atlas-dim .atlas-down.atlas-edge polygon{fill:var(--atlas-hl)}
+svg.atlas-i .atlas-on.atlas-label .k-frame{stroke-width:3}
+svg.atlas-i.atlas-dim .atlas-on.atlas-label .k-frame,svg.atlas-i.atlas-dim .atlas-path.atlas-label .k-frame,svg.atlas-i.atlas-dim .atlas-down.atlas-label .k-frame{stroke:var(--atlas-hl)}
+svg.atlas-i.atlas-dim .atlas-up.atlas-label .k-frame{stroke:var(--atlas-up)}
 svg.atlas-i.atlas-dim .atlas-up.atlas-node>rect:first-of-type,svg.atlas-i.atlas-dim .atlas-up.atlas-node>polygon,svg.atlas-i.atlas-dim .atlas-up.atlas-node>circle,svg.atlas-i.atlas-dim .atlas-up.atlas-node>path.form-database,svg.atlas-i.atlas-dim .atlas-up.atlas-node>path.form-note{stroke:var(--atlas-up)}
 svg.atlas-i.atlas-dim .atlas-down.atlas-node>rect:first-of-type,svg.atlas-i.atlas-dim .atlas-down.atlas-node>polygon,svg.atlas-i.atlas-dim .atlas-down.atlas-node>circle,svg.atlas-i.atlas-dim .atlas-down.atlas-node>path.form-database,svg.atlas-i.atlas-dim .atlas-down.atlas-node>path.form-note{stroke:var(--atlas-hl)}
 svg.atlas-i.atlas-dim .atlas-on.atlas-node>rect:first-of-type,svg.atlas-i.atlas-dim .atlas-on.atlas-node>polygon,svg.atlas-i.atlas-dim .atlas-on.atlas-node>circle,svg.atlas-i.atlas-dim .atlas-on.atlas-node>path.form-database,svg.atlas-i.atlas-dim .atlas-on.atlas-node>path.form-note,svg.atlas-i.atlas-dim .atlas-path.atlas-node>rect:first-of-type,svg.atlas-i.atlas-dim .atlas-path.atlas-node>polygon,svg.atlas-i.atlas-dim .atlas-path.atlas-node>circle,svg.atlas-i.atlas-dim .atlas-path.atlas-node>path.form-database,svg.atlas-i.atlas-dim .atlas-path.atlas-node>path.form-note{stroke:var(--atlas-hl)}
