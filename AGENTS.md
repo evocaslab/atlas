@@ -44,6 +44,10 @@ the model is `docs/architecture/dev-flow` (Atlas; `evocaslab-atlas validate docs
   built or published yet. No release recipe and no smoke recipe exist (none needed until a binary is published).
 - Changelog: every user-visible change adds its entry under `## [Unreleased]` in `CHANGELOG.md` in the same commit; the
   release section is cut from it at the tag. Internal-only changes are not listed.
+- A refusal at commit or landing is fixed at its cause on the branch, then run again. Never `--no-verify` or `SKIP=`,
+  never a hand-written push to main; a weakened gate needs a `Gate-change:` line.
+- WIP is committed and pushed to the work branch too. An unlanded or WIP branch merges `origin/main` first, then
+  continues, and lands only by the dev flow.
 
 ## Tasks live in HQ
 
