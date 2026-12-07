@@ -299,6 +299,11 @@ struct RenderArgs {
     /// `9:16` (phone), or `none`. Overrides the view's `wrap`.
     #[arg(long)]
     wrap: Option<crate::model::Wrap>,
+    /// SVG: mark the picture for a document that holds several. Every id starts with the prefix (the view id when
+    /// none is given), each box has the id `<prefix>/<element id>`, and a box with an inside view names it in
+    /// `data-atlas-view`.
+    #[arg(long, num_args = 0..=1, default_missing_value = "", value_name = "PREFIX")]
+    id_prefix: Option<String>,
 }
 
 /// `--theme` of `atlas render`.
@@ -670,6 +675,7 @@ fn run_render(
         title: args.title,
         interactive: args.interactive,
         wrap: args.wrap,
+        id_prefix: args.id_prefix.clone(),
         theme: match args.theme {
             RenderTheme::Auto => evocaslab_atlas_diagram::flow::Theme::Auto,
             RenderTheme::Light => evocaslab_atlas_diagram::flow::Theme::Light,

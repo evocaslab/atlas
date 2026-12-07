@@ -6,11 +6,28 @@
 //! hooks of a flow), adds its classes at run time and loads nothing from the network, so the picture without the
 //! script is the plain one and a page under a strict CSP only needs `script-src` for inline scripts.
 
+use std::sync::LazyLock;
+
 /// The rules: dimming, the three strengths of highlight, the pinned box, the focus ring, print and reduced motion.
 pub const STYLE: &str = include_str!("flow/interactive.css");
 
 /// The script: hover and focus preview, click or Enter to pin, arrow keys, Escape, and the flow's step button.
 pub const SCRIPT: &str = include_str!("flow/interactive.js");
+
+/// How [`SCRIPT`] starts: it takes the SVG that holds it.
+const OWN_SVG: &str = "(function () {\n  var sc = document.currentScript;\n  var svg = sc && sc.ownerSVGElement;\n  if (!svg || svg.__atlas) return;\n";
+/// How a page-mode run starts instead: every marked SVG of the page that is not started yet.
+const EVERY_SVG: &str = "Array.prototype.forEach.call(document.querySelectorAll(\"svg[data-atlas]\"), function (svg) {\n  if (svg.__atlas) return;\n";
+
+/// [`SCRIPT`] for a page that holds several SVGs: one copy, placed after them, starts each `svg[data-atlas]` on its
+/// own, so they do not light each other. The page also needs one copy of [`STYLE`].
+pub static PAGE_SCRIPT: LazyLock<String> = LazyLock::new(|| {
+    let body = SCRIPT.replacen(OWN_SVG, EVERY_SVG, 1);
+    match body.trim_end().strip_suffix("})();") {
+        Some(open) => format!("{open}}});\n"),
+        None => body,
+    }
+});
 
 /// The `<style>` and `<script>` elements, ready to go in front of a closing `</svg>`.
 #[must_use]
@@ -133,6 +150,18 @@ mod tests {
             "",
         );
         assert!(!outside.contains("transition"));
+    }
+
+    #[test]
+    fn the_page_script_starts_every_marked_svg_and_keeps_the_body() {
+        let page = PAGE_SCRIPT.as_str();
+        assert!(SCRIPT.contains(OWN_SVG), "the head the page mode replaces");
+        assert!(page.contains(EVERY_SVG) && !page.contains("currentScript"));
+        assert!(
+            page.ends_with("  });\n});\n"),
+            "closes the loop, calls nothing"
+        );
+        assert!(page.len() < SCRIPT.len() + 128);
     }
 
     #[test]

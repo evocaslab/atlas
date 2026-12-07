@@ -48,6 +48,26 @@ left. A box nothing points to sits in the column before the first box it feeds. 
 frame in each. Flowchart and state views do not wrap yet: `render` says so and draws them as before. `export diagram`
 carries a number, not a shape.
 
+## Several pictures on one page
+
+`evocaslab-atlas render <view> [dir] --format svg --id-prefix [prefix]` marks the picture for a document that holds
+several. These marks are the embedding contract; without the flag the output has none of them.
+
+| Mark | Where | Meaning |
+| --- | --- | --- |
+| `data-atlas="<view>"` | the root `<svg>` | the view drawn |
+| `id="<prefix>-title"`, `id="<prefix>-desc"` | a box view's title and description | every `id` starts with the prefix (the view id when none is given; ASCII letters, digits, `_`, `.`, `-`) |
+| `id="<prefix>/<element id>"` | each box and frame | the target of an in-page link; a frame drawn once per row has it on the first |
+| `data-atlas-view="<view>"` | a box or frame | another view includes `parent = <element id>`: it shows the inside (the first view id when several do) |
+
+Give each picture on a page its own prefix: the same view twice needs two.
+
+For hover, pin and play, add `--interactive`. The page may keep each picture's own `<style>` and `<script>`, or remove
+them and write one copy of `interactive::STYLE` and, after the pictures, of `interactive::PAGE_SCRIPT` (crate
+`evocaslab-atlas-diagram`): it starts every `svg[data-atlas]` not started yet, each on its own. The other `<style>`
+element of a picture holds its dark colours; keep it. Styles inside inline SVG apply to the whole page, so draw all
+pictures of a page with the same `--theme`.
+
 ## Strict YAML
 
 Atlas files are read with `hq_core::yaml::from_str_strict` (serde-saphyr 2.0.0; reasoning in
@@ -69,7 +89,7 @@ rule. Compose and `infra/services.yaml` files that `check-tags` reads keep the l
 | `evocaslab-atlas diff <rev-a> <rev-b> [dir] [--json] [--render <out-dir>]` | added, removed and changed elements, relations and views between two git revisions of the workspace folder (blobs read from git, no checkout); `changed views` are the views whose definition, members or relations differ; `--render` writes only those, from `rev-b`, as `<out-dir>/<view>.svg` |
 | `evocaslab-atlas validate [dir] [--strict] [--json]` | ids, file names, duplicates, references, parent cycles, relation id shape, view predicates, layouts, import aliases, exports |
 | `evocaslab-atlas check-tags [dir] [--strict] [--json] [--repo-root p] [--services f]` | resolves source tags against the real repo; warns for code a view `covers` that has no element |
-| `evocaslab-atlas render <view> [dir] [--format svg\|html] [--wrap n\|W:H\|none] [-o file]` | one view drawn as SVG or the interactive page; `--wrap` cuts a long chain into rows (see "Long chains"); `--help` lists the rest |
+| `evocaslab-atlas render <view> [dir] [--format svg\|html] [--wrap n\|W:H\|none] [--id-prefix [p]] [-o file]` | one view drawn as SVG or the interactive page; `--wrap` cuts a long chain into rows (see "Long chains"); `--help` lists the rest |
 | `evocaslab-atlas export mermaid [dir] [--view id]` | one flowchart per view (the repo's colour classes) |
 | `evocaslab-atlas export likec4 [dir] [--view id]` | one `.c4` file: specification, model, relations, views |
 | `evocaslab-atlas export diagram <view> [dir] [-o file]` | one view as a diagram model YAML (render it with `evocaslab-atlas-diagram render`) |
