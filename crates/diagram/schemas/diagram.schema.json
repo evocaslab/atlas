@@ -89,6 +89,15 @@
       "items": {
         "$ref": "#/$defs/ViewDef"
       }
+    },
+    "wrap": {
+      "description": "`layers` orientation: cut the layers into rows of this many, so a long chain reads in rows.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint32",
+      "minimum": 0
     }
   },
   "additionalProperties": false,

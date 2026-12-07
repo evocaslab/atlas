@@ -27,7 +27,7 @@ chosen (`branding/`). The history before 2026-11-25 is kept in a private archive
 | Install the CLI | `cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas` | Rust (`cargo`) |
 | Validate the sample model | `just atlas-validate` (or `cargo run -p evocaslab-atlas -- validate crates/atlas/tests/samples/library`) | `cargo` |
 | Validate your repo's model | `evocaslab-atlas validate docs/atlas` | the CLI |
-| Draw a view as SVG or one-file HTML | `evocaslab-atlas render <view> docs/atlas -o view.html` | the CLI |
+| Draw a view as SVG or one-file HTML | `evocaslab-atlas render <view> docs/atlas -o view.html` (a long chain: `--wrap 16:9` for a slide, `--wrap 9:16` for a phone) | the CLI |
 | Check this repo (the gate: prek hooks on all files) | `just q-check` | `just`, `prek`, `uv`, `cargo` |
 | Rebuild the page's layout engine after a change in `crates/diagram-wasm` | `just wasm-build` | `wasm-opt` (binaryen) |
 

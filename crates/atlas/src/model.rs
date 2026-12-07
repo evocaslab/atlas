@@ -348,6 +348,54 @@ pub struct Cover {
     pub pattern: String,
 }
 
+/// What `wrap` accepts, for error messages.
+const WRAP_FORMS: &str = "steps per row (1 or more), a shape \"W:H\" such as \"16:9\", or \"none\"";
+
+/// How a long chain is cut into rows (`wrap:` of a view, `render --wrap`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(try_from = "WrapText")]
+pub enum Wrap {
+    /// One row, whatever its length.
+    Off,
+    /// This many steps per row.
+    Steps(u32),
+    /// As many steps per row as brings the picture closest to this width and height.
+    Shape(u32, u32),
+}
+
+impl std::str::FromStr for Wrap {
+    type Err = String;
+
+    fn from_str(text: &str) -> Result<Self, String> {
+        let positive = |t: &str| t.parse::<u32>().ok().filter(|&n| n > 0);
+        let found = match text.split_once(':') {
+            _ if text == "none" => Some(Self::Off),
+            Some((w, h)) => positive(w).zip(positive(h)).map(|(w, h)| Self::Shape(w, h)),
+            None => positive(text).map(Self::Steps),
+        };
+        found.ok_or_else(|| format!("wrap `{text}`: expected {WRAP_FORMS}"))
+    }
+}
+
+/// `wrap:` as written in a file: a number or a text.
+#[derive(Deserialize, JsonSchema)]
+#[serde(untagged)]
+enum WrapText {
+    Number(#[schemars(range(min = 1))] u32),
+    Text(String),
+}
+
+impl TryFrom<WrapText> for Wrap {
+    type Error = String;
+
+    fn try_from(value: WrapText) -> Result<Self, String> {
+        match value {
+            WrapText::Number(n) => n.to_string().parse(),
+            WrapText::Text(t) => t.parse(),
+        }
+    }
+}
+
 /// One view: a query over the model.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -365,6 +413,9 @@ pub struct View {
     /// Layout direction.
     #[serde(default)]
     pub direction: Option<Direction>,
+    /// Box views: cut a long chain into rows. A number of steps per row, or a target shape `"W:H"` (`"16:9"`).
+    #[serde(default)]
+    pub wrap: Option<Wrap>,
     /// Code things this view claims to show (checked by `check-tags`).
     #[serde(default)]
     pub covers: Vec<Cover>,

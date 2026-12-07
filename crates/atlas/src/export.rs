@@ -16,7 +16,7 @@ mod mermaid_flow;
 pub use likec4::likec4;
 pub use mermaid::mermaid;
 
-use crate::model::{Direction, Element, Kind, LineStyle, Relation, View, ViewStyle};
+use crate::model::{Direction, Element, Kind, LineStyle, Relation, View, ViewStyle, Wrap};
 use crate::query::Index;
 
 /// Why an export could not run.
@@ -127,6 +127,8 @@ fn is_flow_view(r: &Resolved<'_>) -> bool {
 pub struct DiagramNotes {
     /// Relations dropped because an end is a container drawn as a frame (`evocaslab-atlas-diagram` edges join boxes).
     pub dropped_relations: Vec<String>,
+    /// Anything else the reader should know about the picture, one sentence each.
+    pub warnings: Vec<String>,
 }
 
 fn yaml_str(text: &str) -> String {
@@ -370,6 +372,10 @@ pub fn diagram_model_in(
     .unwrap_or_default();
     // Columns is built for data flow; containment graphs and chains read in Layers.
     out.push_str("orientation: layers\n");
+    // A target shape needs the layout to pick the number, so only `render` honours it.
+    if let Some(Wrap::Steps(steps)) = r.view.wrap {
+        writeln!(out, "wrap: {steps}").unwrap_or_default();
+    }
     // C4 boxes have no "when": no "time not stated" badge.
     out.push_str("default_when: false\n");
     if !used.is_empty() {

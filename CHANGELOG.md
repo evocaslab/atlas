@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A long chain in a box view can be drawn in rows: `wrap:` on the view (columns per row, or a shape such as `"16:9"`)
+  and `render --wrap`, which overrides it. The diagram model takes `wrap: N` with the `layers` orientation. In the
+  library, `render::Options` gained `wrap` and `export::DiagramNotes` gained `warnings`.
 - The crates live in this repo: `evocaslab-atlas` (model, CLI), `evocaslab-atlas-diagram` (renderer, CLI behind the
   `cli` feature) and `evocaslab-atlas-diagram-wasm` (the page's layout engine).
 - `validate`, `check-tags` and `check` take `--json`: one object with a `diagnostics` list (severity, rule code, file,

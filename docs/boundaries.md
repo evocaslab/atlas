@@ -14,6 +14,7 @@ live in one workspace and meet at one published language, the diagram model YAML
 | kind | the element type above | the node type above, plus `kinds:` shape settings |
 | group / parent | `parent`: containment of elements | `groups:`: a dashed frame around boxes of one column |
 | source | a source tag `{kind, ref}` tying an element to real code (`crate`, `file`, `table`) | a data source node with a colour (`kind: source`) |
+| wrap | a view's `wrap`: steps per row, a target shape `"W:H"` or `none` | `wrap: N`: columns of boxes per row (`layers`); elsewhere, breaking a label or a band of boxes into lines |
 
 Rules that follow:
 
