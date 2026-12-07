@@ -103,6 +103,17 @@ pub fn render_view_with(
             .find(|v| v.value.id == view)
             .and_then(|v| v.value.wrap)
     });
+    if let Some(mut chart) = crate::timeline::chart(ws, view, options.lang.as_deref())? {
+        chart.theme = options.theme;
+        let svg = evocaslab_atlas_diagram::timeline::render(&chart);
+        let out = match format {
+            Format::Svg => marked(svg),
+            Format::Html => crate::timeline::page(&chart.title, &svg),
+        };
+        let mut notes = DiagramNotes::default();
+        notes.warnings.extend(page_has_no_marks);
+        return Ok((out, notes));
+    }
     if export::is_flow(ws, view) {
         let mut chart = export::flow_chart(ws, view, options.lang.as_deref(), options.title)
             .map_err(|e| fail(&e))?;

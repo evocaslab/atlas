@@ -37,6 +37,23 @@ View predicates (one string per list entry; the view is the union of `include` m
 `parent = <id>`, `kind = <kind>`, `tag = <tag>`, `neighbours(<predicate>)` (linked to a match, without the matches),
 `depends-on(<id>)` (everything reachable through relations, without the id).
 
+## Timeline
+
+A view with `style: timeline` shows one example run, not the structure. It takes `steps` instead of `include`:
+
+```yaml
+id: one-change
+title: One change, from commit to nightly
+style: timeline
+steps:
+  - {element: flow.commit, took: 28s, limit: 15s, note: median of a week}
+  - {element: flow.release, limit: 30m}
+```
+
+Each step is a row: the element's name, `took` (left out: "not measured"), `limit` (left out: "no limit") and an
+optional `note`. Times read `45s`, `3m`, `2h` or `1h30m`. The scale is logarithmic; a step over its limit says `OVER by
+...` and its bar is hatched. `--format html` wraps the SVG in a page; the fixed words are English only.
+
 ## Long chains
 
 A box view puts every step of a chain in its own column, so ten steps are a few thousand pixels wide. `wrap` cuts the

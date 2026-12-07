@@ -339,6 +339,61 @@ pub enum ViewStyle {
     /// A DDD context map: elements tagged `context` are bounded contexts and relations carry a `pattern`; drawn as
     /// C4 with the pattern in the arrow label and the glossaries beside the picture.
     Context,
+    /// One example run through the steps listed in `steps`: how long each took and its time limit.
+    Timeline,
+}
+
+/// A length of time, written as `45s`, `3m`, `2h` or `1h30m`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(try_from = "String")]
+pub struct Duration(
+    /// Seconds.
+    pub u32,
+);
+
+impl TryFrom<String> for Duration {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, String> {
+        let bad = || format!("time `{text}`: expected a form such as 45s, 3m, 2h or 1h30m");
+        let (mut total, mut digits) = (0_u32, String::new());
+        for c in text.chars() {
+            if c.is_ascii_digit() {
+                digits.push(c);
+                continue;
+            }
+            let unit = match c {
+                'h' => 3600,
+                'm' => 60,
+                's' => 1,
+                _ => return Err(bad()),
+            };
+            let part = digits.parse::<u32>().ok().and_then(|n| n.checked_mul(unit));
+            total = part.and_then(|n| total.checked_add(n)).ok_or_else(bad)?;
+            digits.clear();
+        }
+        if text.is_empty() || !digits.is_empty() {
+            return Err(bad());
+        }
+        Ok(Self(total))
+    }
+}
+
+/// One row of a timeline view.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TimelineStep {
+    /// The element the example passed through; its name heads the row.
+    pub element: String,
+    /// How long it took; leave out when not measured.
+    #[serde(default)]
+    pub took: Option<Duration>,
+    /// The time limit of the step.
+    #[serde(default)]
+    pub limit: Option<Duration>,
+    /// Where the numbers come from, one line.
+    #[serde(default)]
+    pub note: Option<String>,
 }
 
 /// A pattern of code things a view claims to cover: every match needs an element (drift check).
@@ -429,6 +484,9 @@ pub struct View {
     /// `title` in other languages, picked by `atlas render --lang`.
     #[serde(default)]
     pub labels: BTreeMap<String, String>,
+    /// Timeline views: the rows, in the order the example went through them.
+    #[serde(default)]
+    pub steps: Vec<TimelineStep>,
     /// Flow views: the headings of lanes that are free names (not elements), by lane name and language
     /// (`lane-labels: {"bz-api": {uk: "..."}}`).
     #[serde(default, rename = "lane-labels")]
