@@ -44,7 +44,9 @@ fixtures in `crates/atlas/tests/samples/`.
 - Swimlanes (flow views): an element's `lane` names its lane. Lanes are ordered by first use, walking from the
   `initial` nodes; a view's `lane-order: [Plan, Commit, Land]` states the order instead (lanes not listed follow; a
   name no lane has is the finding `lane-order`). `lane-title: Stage` (with `lane-title-labels`) says what the lanes are:
-  a heading over them and their name in the legend.
+  a heading over them and their name in the legend. `lane-icons: {Commit: pencil, Land: merge}` puts a drawn icon (see
+  Icons) before a lane's heading; a lane that is an element shows its `icon`. An unknown lane is the finding
+  `lane-order`, an unknown icon the finding `icon`.
 - `covers` (added in `atlas/0` by the implementation): `[{kind, match}]`, a name pattern with `*`. Every code thing of
   that kind matching the pattern needs an element with a source tag for it (the reverse drift check).
 
