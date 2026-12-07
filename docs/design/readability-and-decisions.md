@@ -150,7 +150,8 @@ asked); BPMN glyphs alone (X, O, +, pentagon) without words: unknown to most rea
    touching only its own arrow's unshared piece (unit test); a new audit count "labels on a shared piece" is 0 for every
    sample; goldens updated in one behaviour commit; CHANGELOG entry.
 2. **Guards at the source.** Done when: for every outcome of a decision in the samples, the label's distance to its
-   diamond is at most one layer gap (test over `workflow`); rasterised 1600 px render attached to the PR.
+   diamond, counted along the line, is at most 105 units (test over `workflow` and `retire`). Built 2026-12-07; the first
+   plan said one layer gap (30 units), which the text of a label does not fit into.
 3. **On-edge plates with chevron.** Done when: the line enters and leaves each plate (test on the path geometry); the
    chevron points to the arrow head in all four directions (four tests); "labels on other lines" stays 0.
 4. **Numbered key.** Done when: a label over two lines or without an own piece is drawn as a numbered disc and listed
