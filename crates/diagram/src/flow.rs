@@ -1097,6 +1097,51 @@ mod tests {
     }
 
     #[test]
+    fn a_refused_loop_leaves_a_decision_apart_from_the_arrow_that_goes_on() {
+        // The arrow that goes on changes lane, so it takes a side corner of the diamond.
+        let in_lane = |id: &str, shape, lane: &str| FlowNode {
+            lane: Some(lane.into()),
+            ..node(id, shape)
+        };
+        for direction in [Direction::Tb, Direction::Lr] {
+            let chart = FlowChart {
+                lanes: ["plan", "write", "send"]
+                    .map(|id| FlowLane {
+                        id: id.into(),
+                        title: id.into(),
+                    })
+                    .into(),
+                nodes: vec![
+                    in_lane("start", Shape::Initial, "plan"),
+                    in_lane("draft", Shape::Step, "write"),
+                    in_lane("check", Shape::Decision, "write"),
+                    in_lane("post", Shape::Step, "send"),
+                ],
+                edges: vec![
+                    edge("start", "draft", ""),
+                    edge("draft", "check", ""),
+                    edge("check", "post", "pass"),
+                    edge("check", "draft", "refused"),
+                ],
+                direction,
+                ..FlowChart::default()
+            };
+            let t = tree(&chart);
+            let d = layout(&chart, &t, None);
+            let start_of = |ce: usize| {
+                d.route_edge
+                    .iter()
+                    .position(|e| *e == Some(ce))
+                    .and_then(|i| d.routes.get(i))
+                    .and_then(|(_, pts)| pts.first().copied())
+                    .expect("the edge is drawn")
+            };
+            let (on, back) = (start_of(2), start_of(3));
+            assert_ne!(on, back, "{direction:?}: {:?}", d.routes);
+        }
+    }
+
+    #[test]
     fn symbols_without_a_glyph_become_ascii() {
         assert_eq!(plain("u ≤ 1 → ok …"), "u <= 1 -> ok ...");
         let mut chart = loop_chart(Direction::Tb);

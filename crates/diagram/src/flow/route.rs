@@ -154,6 +154,14 @@ impl Grid<'_> {
         (!blocked && !farther).then_some(cx)
     }
 
+    /// Whether an arrow going on from diamond `a` leaves by its side corner on side `s`.
+    fn corner_taken(&self, a: usize, s: i32) -> bool {
+        self.children[a].iter().any(|&c| {
+            self.side_exit(a, c)
+                .is_some_and(|cx| (cx - self.items[a].x).signum() == s)
+        })
+    }
+
     /// Whether edge `k` is one branch of a fan: it leaves a diamond, or a box with three arrows or more.
     fn fan(&self, k: usize) -> bool {
         let from = self.g.edges[k].0;
@@ -304,10 +312,18 @@ pub(super) fn loop_plan(grid: &Grid<'_>) -> Vec<(i32, bool)> {
             }
             let base = grid.side_of(a);
             let side = if base == 0 { 1 } else { base };
-            if grid.blocked(b, side) && !grid.blocked(b, -side) {
+            let (side, below) = if grid.blocked(b, side) && !grid.blocked(b, -side) {
                 (-side, !grid.outermost_on(a, -side))
             } else {
                 (side, base == 0)
+            };
+            // A diamond's side corner that an arrow going on uses is not the loop's too: the other corner, else below.
+            if below || !grid.corner_taken(a, side) {
+                (side, below)
+            } else if !grid.corner_taken(a, -side) && grid.outermost_on(a, -side) {
+                (-side, false)
+            } else {
+                (side, true)
             }
         })
         .collect();
