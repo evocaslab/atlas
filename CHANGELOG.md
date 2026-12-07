@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A view with `style: timeline` draws one example run: a row per step with the time it took, its limit and whether it
+  kept it, on a logarithmic scale. In the library: `model::View` gained `steps`, and `diagram::timeline` is new.
 - A relation can say its `kind`. Flowchart views draw each kind in its own colour and line pattern (light and dark),
   frame the arrow's label in the same colour, light both on hover or focus, and name the kinds in the legend. In the
   library, `model::Relation` and `flow::FlowEdge` gained `kind`.
