@@ -78,6 +78,27 @@ impl Grid<'_> {
         mine * step * count(rank + 1)
     }
 
+    /// Where a loop that leaves box `a` from below starts, off its centre: on the side of its lane, beyond the
+    /// points the arrows going on use, so the two are apart from their start.
+    fn loop_offset(&self, a: usize, side: i32) -> i32 {
+        let item = &self.items[a];
+        let boxed = matches!(
+            self.shape_of(item),
+            Shape::Step | Shape::State | Shape::Terminal
+        );
+        let onward: Vec<i32> = self.children[a]
+            .iter()
+            .map(|&c| self.exit_offset(a, c) * side)
+            .collect();
+        let Some(&far) = onward.iter().max() else {
+            return 0;
+        };
+        if item.real.is_none() || !boxed {
+            return 0;
+        }
+        side * (far.max(0) + 12).min(item.w / 2 - 6).max(0)
+    }
+
     /// The offset of a composite's port for an edge, if the edge runs on inside it.
     fn port_at(&self, i: usize, ce: usize, enters: bool) -> Option<i32> {
         self.port_off
@@ -663,7 +684,8 @@ pub(super) fn route_loops(grid: &Grid<'_>, rows: &Rows, plan: &[(i32, bool)], ou
             let ya = rows.centre(grid.layer[a]);
             let mut pts = if below {
                 let gy = rows.track_y(grid.layer[a], rows.tracks_in_gap[grid.layer[a]] - 1);
-                let ax = grid.items[a].x + grid.port_at(a, ce, false).unwrap_or(0);
+                let off = grid.port_at(a, ce, false);
+                let ax = grid.items[a].x + off.unwrap_or_else(|| grid.loop_offset(a, l.side));
                 vec![(ax, ya + grid.items[a].h / 2), (ax, gy), (lane_x, gy)]
             } else {
                 vec![(grid.edge_of(a, l.side), ya), (lane_x, ya)]
