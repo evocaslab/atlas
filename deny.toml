@@ -21,4 +21,6 @@ allow-wildcard-paths = true
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+# The one git source: our own SVG checker, a test dependency until it is on crates.io.
+allow-git = ["https://github.com/evocaslab/svgward"]
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
