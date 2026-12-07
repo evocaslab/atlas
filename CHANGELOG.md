@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A relation can say its `kind`. Flowchart views draw each kind in its own colour and line pattern (light and dark),
+  frame the arrow's label in the same colour, light both on hover or focus, and name the kinds in the legend. In the
+  library, `model::Relation` and `flow::FlowEdge` gained `kind`.
 - Several SVGs can share one page: `render --id-prefix [p]` starts every id with the prefix, gives each box the id
   `<p>/<element id>`, marks the root with `data-atlas` and a box with an inside view with `data-atlas-view`;
   `interactive::PAGE_SCRIPT` runs all of them from one copy. Output without the flag is unchanged. In the library,
@@ -36,6 +39,11 @@ All notable changes to this project are documented here. The format follows
 ### Security
 
 - `query drift` reads only paths inside the repo root: a model path that is absolute or holds `..` is skipped.
+
+### Fixed
+
+- Flowchart arrow labels sit closer to their lines, and charts drawn left to right, right to left or bottom to top
+  now spread labels apart as top-to-bottom ones do, so labels no longer lie on each other there.
 
 ## [0.1.0]
 

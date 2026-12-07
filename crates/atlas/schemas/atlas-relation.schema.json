@@ -49,6 +49,14 @@
       "description": "`<from>--<verb>--<to>`; the file name is `<id>.yaml`.",
       "type": "string"
     },
+    "kind": {
+      "description": "Flow views: what sort of relation it is, in a word (`step`, `feedback`): arrows of one kind share a colour and a\nline pattern, named in the legend.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
     "label": {
       "description": "What flows, in words.",
       "type": [
