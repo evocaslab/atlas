@@ -89,12 +89,37 @@ pub const ICONS: &[(&str, &str)] = &[
         "refresh",
         r#"<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2v3.5H10"/>"#,
     ),
+    ("check", r#"<path d="M3 8.5l3.5 3.5L13 4.5"/>"#),
+    ("cross", r#"<path d="M4 4l8 8M12 4l-8 8"/>"#),
+    (
+        "upload",
+        r#"<path d="M8 11V3M4.5 6.5L8 3l3.5 3.5M3 13.5h10"/>"#,
+    ),
+    ("merge", r#"<path d="M4 3v10M12 3v1.5c0 3-8 2.5-8 5.5"/>"#),
+    (
+        "tag",
+        r#"<path d="M2.5 2.5h5l6 6-5 5-6-6z"/><circle cx="5.5" cy="5.5" r="1"/>"#,
+    ),
+    (
+        "pencil",
+        r#"<path d="M3 13l1-3.5L11 2.5 13.5 5 6.5 12zM9.5 4L12 6.5"/>"#,
+    ),
 ];
 
 /// The body of the named icon.
 #[must_use]
 pub fn body(name: &str) -> Option<&'static str> {
     ICONS.iter().find(|(n, _)| *n == name).map(|(_, b)| *b)
+}
+
+/// The drawn icon a model means by `value`: its name, or an emoji that stands for it.
+#[must_use]
+pub fn resolve(value: &str) -> Option<&'static str> {
+    ICONS
+        .iter()
+        .map(|(n, _)| *n)
+        .find(|n| *n == value)
+        .or_else(|| crate::svg::icon_name(value))
 }
 
 /// The inline `<svg>` of the named icon for HTML text: one em square, the text's colour, hidden from screen readers

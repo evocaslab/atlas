@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- An element may name an `icon` (a drawn icon or its emoji, `none` for no icon), drawn in flow and box views; new icons
+  `check`, `cross`, `upload`, `merge`, `tag`, `pencil`; new finding `icon`. Decisions in flow views now carry a
+  `question` icon by default. In the library, `model::Element` and `flow::FlowNode` gained `icon`.
 - A view with `style: timeline` draws one example run: a row per step with the time it took, its limit and whether it
   kept it, on a logarithmic scale. In the library: `model::View` gained `steps`, and `diagram::timeline` is new.
 - A relation can say its `kind`. Flowchart views draw each kind in its own colour and line pattern (light and dark),

@@ -8,6 +8,7 @@ use evocaslab_atlas_diagram::flow::{
     Corners as FlowCorners, Direction as FlowDirection, FlowChart, FlowEdge, FlowLane, FlowNode,
     Shape as FlowShape, Theme as FlowTheme,
 };
+use evocaslab_atlas_diagram::icons;
 
 mod likec4;
 mod mermaid;
@@ -226,7 +227,11 @@ fn diagram_node(
         "id": e.id, "kind": kind, "role": role, "label": say(&e.labels, lang, &e.name), "tags": tags
     });
     if let Some(map) = node.as_object_mut() {
-        if !icon.is_empty() {
+        let icon = match e.icon.as_deref() {
+            Some(value) => icons::resolve(value),
+            None => Some(icon).filter(|i| !i.is_empty()),
+        };
+        if let Some(icon) = icon {
             map.insert("icon".to_owned(), icon.into());
         }
         let detail = diagram_detail(e, lang);
@@ -452,6 +457,13 @@ fn order_lanes(lanes: &mut [FlowLane], nodes: &[FlowNode], edges: &[FlowEdge]) {
 }
 
 /// The shape a tag asks for; with none, a step (a state in a `state` view).
+/// The icon of a flow box: the one the element names, else `question` for a decision.
+fn flow_icon(e: &Element, state: bool) -> Option<String> {
+    let fallback = (flow_shape(e, state) == FlowShape::Decision).then_some("question");
+    let value = e.icon.as_deref().or(fallback)?;
+    icons::resolve(value).map(str::to_owned)
+}
+
 fn flow_shape(e: &Element, state: bool) -> FlowShape {
     let has = |names: &[&str]| e.tags.iter().any(|t| names.contains(&t.as_str()));
     if has(&["initial"]) {
@@ -625,6 +637,7 @@ pub fn flow_chart(
             parent: holder.filter(|_| state).map(str::to_owned),
             calls: e.calls.is_some() || tagged(e, &["call"]),
             tip,
+            icon: flow_icon(e, state),
         });
     }
     let edges = flow_edges(&r, lang);
