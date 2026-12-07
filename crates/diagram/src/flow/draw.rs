@@ -214,14 +214,17 @@ fn draw_bands(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, 
             hy1 - hy0,
             paint(Role::LaneHead, theme)
         );
-        text_block(
-            out,
-            ((hx0 + hx1) / 2 + dx, (hy0 + hy1) / 2 + dy),
-            "middle",
-            &band.title,
-            false,
-            theme,
-        );
+        let (mut cx, cy) = ((hx0 + hx1) / 2 + dx, (hy0 + hy1) / 2 + dy);
+        if let Some(name) = &band.icon {
+            cx += ICON / 2;
+            icon(
+                out,
+                name,
+                (cx - widest(&band.title) / 2 - ICON, cy - 8),
+                theme,
+            );
+        }
+        text_block(out, (cx, cy), "middle", &band.title, false, theme);
         if marked {
             out.push_str("</g>");
         }
