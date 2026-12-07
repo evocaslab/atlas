@@ -102,6 +102,12 @@ pub(super) fn box_sizes(chart: &FlowChart, t: &Tree, g: &Graph, sideways: bool) 
     for (v, &m) in g.members.iter().enumerate() {
         let degree = g.edges.iter().filter(|e| e.0 == v || e.1 == v).count();
         let mut size = size_of(&chart.nodes[m], sideways, degree);
+        // Left to right, a box with three arrows out or more is made tall enough to start them well apart.
+        let out = count(g.edges.iter().filter(|e| e.0 == v).count());
+        let shape = chart.nodes[m].shape;
+        if sideways && out >= 3 && matches!(shape, Shape::Step | Shape::State | Shape::Terminal) {
+            size.h = size.h.max(out * 16 + 14);
+        }
         if t.children.contains_key(&Some(m)) {
             let inner = layout(chart, t, Some(m));
             let (x0, y0, x1, y1) = bounds(&inner);
