@@ -11,7 +11,8 @@ All notable changes to this project are documented here. The format follows
   kept it, on a logarithmic scale. In the library: `model::View` gained `steps`, and `diagram::timeline` is new.
 - A relation can say its `kind`. Flowchart views draw each kind in its own colour and line pattern (light and dark),
   frame the arrow's label in the same colour, light both on hover or focus, and name the kinds in the legend. In the
-  library, `model::Relation` and `flow::FlowEdge` gained `kind`.
+  library, `model::Relation` and `flow::FlowEdge` gained `kind`. Parallel relations of different kinds share a plain
+  arrow whose label lines name the kinds.
 - Several SVGs can share one page: `render --id-prefix [p]` starts every id with the prefix, gives each box the id
   `<p>/<element id>`, marks the root with `data-atlas` and a box with an inside view with `data-atlas-view`;
   `interactive::PAGE_SCRIPT` runs all of them from one copy. Output without the flag is unchanged. In the library,

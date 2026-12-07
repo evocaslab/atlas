@@ -492,29 +492,48 @@ pub fn render(chart: &FlowChart) -> String {
 }
 
 /// Arrows with the same ends and line become one arrow, its labels one per line (two transitions between the same
-/// states would otherwise lie on top of each other).
+/// states would otherwise lie on top of each other). Arrows of different kinds merge into one of no kind, so no colour
+/// speaks for all of them, and each label line names its own.
 fn merge_parallel(chart: &FlowChart) -> FlowChart {
-    let mut edges: Vec<FlowEdge> = Vec::with_capacity(chart.edges.len());
+    let mut groups: Vec<Vec<&FlowEdge>> = Vec::with_capacity(chart.edges.len());
     for e in &chart.edges {
-        match edges
-            .iter_mut()
-            .find(|k| k.from == e.from && k.to == e.to && k.dashed == e.dashed)
-        {
-            Some(k) if !e.label.is_empty() => {
-                if !k.label.is_empty() {
-                    k.label.push('\n');
-                }
-                k.label.push_str(&e.label);
-            }
-            Some(_) => {}
-            None => edges.push(e.clone()),
+        let same = |g: &&mut Vec<&FlowEdge>| {
+            g.first()
+                .is_some_and(|k| k.from == e.from && k.to == e.to && k.dashed == e.dashed)
+        };
+        match groups.iter_mut().find(same) {
+            Some(group) => group.push(e),
+            None => groups.push(vec![e]),
         }
     }
+    let edges = groups.iter().filter_map(|g| merged(g)).collect();
     FlowChart {
         edges,
         marks: chart.marks || chart.interactive,
         ..chart.clone()
     }
+}
+
+/// The one arrow that stands for `group`; `None` for an empty group.
+fn merged(group: &[&FlowEdge]) -> Option<FlowEdge> {
+    let mut one = (*group.first()?).clone();
+    let mixed = group.iter().any(|e| e.kind != one.kind);
+    let lines: Vec<String> = group
+        .iter()
+        .map(
+            |e| match (mixed && !e.kind.is_empty(), e.label.is_empty()) {
+                (false, _) => e.label.clone(),
+                (true, true) => format!("({})", e.kind),
+                (true, false) => format!("{} ({})", e.label, e.kind),
+            },
+        )
+        .filter(|line| !line.is_empty())
+        .collect();
+    one.label = lines.join("\n");
+    if mixed {
+        one.kind.clear();
+    }
+    Some(one)
 }
 
 /// Lay out one level of the chart: the direct members of `holder` (`None` is the top), composites first from inside.
@@ -618,6 +637,38 @@ mod tests {
             id: String::new(),
             kind: String::new(),
         }
+    }
+
+    #[test]
+    fn arrows_of_different_kinds_that_merge_take_no_kind_and_name_each_in_the_label() {
+        let mut chart = loop_chart(Direction::Lr);
+        chart.edges = [("release", "tag"), ("follow-up", "timer"), ("", "plain")]
+            .map(|(kind, label)| FlowEdge {
+                kind: kind.into(),
+                ..edge("ask", "work", label)
+            })
+            .into();
+        let merged = merge_parallel(&chart);
+        assert_eq!(merged.edges.len(), 1);
+        assert_eq!(merged.edges[0].kind, "");
+        assert_eq!(
+            merged.edges[0].label,
+            "tag (release)\ntimer (follow-up)\nplain"
+        );
+    }
+
+    #[test]
+    fn arrows_of_one_kind_that_merge_keep_it() {
+        let mut chart = loop_chart(Direction::Lr);
+        chart.edges = ["tag", "timer"]
+            .map(|label| FlowEdge {
+                kind: "release".into(),
+                ..edge("ask", "work", label)
+            })
+            .into();
+        let merged = merge_parallel(&chart);
+        assert_eq!(merged.edges[0].kind, "release");
+        assert_eq!(merged.edges[0].label, "tag\ntimer");
     }
 
     #[test]
