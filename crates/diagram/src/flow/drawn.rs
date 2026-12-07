@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 
+use super::size::ICON;
 use super::{
     Band, Boxed, Direction, Drawing, Grid, LANE_GAP, LINE, Placed, Routed, Rows, count, widest,
 };
@@ -95,13 +96,18 @@ fn bands(
         );
         (p.0.min(q.0), p.1.min(q.1), p.0.max(q.0), p.1.max(q.1))
     };
+    let icon_of = |l: usize| {
+        let lane = chart.lanes.get(l)?;
+        lane.icon.clone()
+    };
     let head = band_x
         .iter()
         .map(|&(l, ..)| {
+            let icon = if icon_of(l).is_some() { ICON } else { 0 };
             if sideways {
-                widest(&lane_titles[l]) + 20
+                widest(&lane_titles[l]) + 20 + icon
             } else {
-                count(lane_titles[l].len()) * LINE + 12
+                (count(lane_titles[l].len()) * LINE).max(icon) + 12
             }
         })
         .max()
@@ -137,6 +143,7 @@ fn bands(
             body: rect((x0, -head - 10), (x1, bottom)),
             head: rect((x0, -head - 10), (x1, -10)),
             title: lane_titles[l].clone(),
+            icon: icon_of(l),
         });
     }
     bands

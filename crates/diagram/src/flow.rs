@@ -182,6 +182,9 @@ pub struct FlowLane {
     pub id: String,
     /// The heading of the lane.
     pub title: String,
+    /// A drawn icon before the heading: a name of [`crate::icons`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 /// A whole flowchart.
@@ -367,6 +370,8 @@ struct Band {
     body: (i32, i32, i32, i32),
     head: (i32, i32, i32, i32),
     title: Vec<String>,
+    /// The icon before the title.
+    icon: Option<String>,
 }
 
 type Label = (i32, i32, bool, Vec<String>);
@@ -754,6 +759,7 @@ mod tests {
             .map(|id| FlowLane {
                 id: id.into(),
                 title: id.into(),
+                icon: None,
             })
             .into();
         chart.nodes = vec![
@@ -1109,6 +1115,7 @@ mod tests {
                     .map(|id| FlowLane {
                         id: id.into(),
                         title: id.into(),
+                        icon: None,
                     })
                     .into(),
                 nodes: vec![
@@ -1271,10 +1278,12 @@ mod tests {
             FlowLane {
                 id: "red".into(),
                 title: "Red side".into(),
+                icon: None,
             },
             FlowLane {
                 id: "blue".into(),
                 title: "Blue side".into(),
+                icon: None,
             },
         ];
         chart.nodes[0].lane = Some("red".into());
@@ -1654,6 +1663,7 @@ mod tests {
                 .map(|id| FlowLane {
                     id: (*id).into(),
                     title: (*id).into(),
+                    icon: None,
                 })
                 .collect(),
             nodes: nodes
@@ -1844,10 +1854,12 @@ mod tests {
             FlowLane {
                 id: "red".into(),
                 title: "Red side".into(),
+                icon: None,
             },
             FlowLane {
                 id: "blue".into(),
                 title: "Blue side with a longer title".into(),
+                icon: None,
             },
         ];
         chart.nodes[0].lane = Some("red".into());

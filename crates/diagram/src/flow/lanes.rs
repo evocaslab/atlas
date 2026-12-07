@@ -3,6 +3,7 @@
 //! Only the top level of a chart has lanes. The bands in drawn space, which also reach the loop lanes at the sides,
 //! are made after the routing.
 
+use super::size::ICON;
 use super::{FlowChart, Graph, Item, LANE_GAP, LINE, count, plain, widest, wrap};
 
 /// Lanes (top level only, `laned`): the index of each member's partition; members without one go to an extra lane at
@@ -67,10 +68,11 @@ pub(super) fn lane_bands(
                 .map(|&i| items[i].x + items[i].w / 2)
                 .max()
                 .unwrap_or(0);
+            let icon = chart.lanes.get(l).is_some_and(|x| x.icon.is_some());
             let need = if sideways {
-                count(title.len()) * LINE + 12
+                (count(title.len()) * LINE).max(if icon { ICON } else { 0 }) + 12
             } else {
-                widest(title) + 24
+                widest(title) + 24 + if icon { ICON } else { 0 }
             };
             let width = (hi - lo + 2 * 12).max(need);
             let shift = cursor + (width - (hi - lo)) / 2 - lo;
