@@ -1034,6 +1034,38 @@ mod tests {
     }
 
     #[test]
+    fn a_loop_back_does_not_start_on_the_arrow_that_goes_on() {
+        for direction in [Direction::Tb, Direction::Lr] {
+            let chart = FlowChart {
+                nodes: ["a", "x", "b", "z", "c"]
+                    .map(|id| node(id, Shape::Step))
+                    .into(),
+                edges: vec![
+                    edge("a", "x", ""),
+                    edge("a", "b", ""),
+                    edge("a", "z", ""),
+                    edge("b", "c", "goes on"),
+                    edge("b", "a", "again"),
+                ],
+                direction,
+                ..FlowChart::default()
+            };
+            let t = tree(&chart);
+            let d = layout(&chart, &t, None);
+            let first_piece = |ce: usize| {
+                d.route_edge
+                    .iter()
+                    .position(|e| *e == Some(ce))
+                    .and_then(|i| d.routes.get(i))
+                    .map(|(_, pts)| (pts[0], pts[1]))
+                    .expect("the edge is drawn")
+            };
+            let (on, back) = (first_piece(3), first_piece(4));
+            assert_ne!(on.0, back.0, "{direction:?}: {:?}", d.routes);
+        }
+    }
+
+    #[test]
     fn symbols_without_a_glyph_become_ascii() {
         assert_eq!(plain("u ≤ 1 → ok …"), "u <= 1 -> ok ...");
         let mut chart = loop_chart(Direction::Tb);

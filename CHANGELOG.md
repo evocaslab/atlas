@@ -60,6 +60,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 - Flowcharts: the arrows out of one box no longer share a first stretch; each leaves from its own point, so a line can
   be followed from its box to its label.
+- Flowcharts: an arrow that loops back no longer starts on the arrow that goes on from the same box.
 - Swimlanes of a flow that loops back to its start are ordered from the `initial` node, not from whichever element
   sorts first.
 
