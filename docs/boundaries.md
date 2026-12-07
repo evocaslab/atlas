@@ -11,7 +11,7 @@ live in one workspace and meet at one published language, the diagram model YAML
 | relation | an arrow between two elements, id `<from>--<verb>--<to>` | not used; the drawn thing is an **edge** (`from>to`) |
 | view | a query over the model (`include`/`exclude` predicates); no positions | a named subset of one diagram model that is drawn (`views:` on nodes) |
 | layout | coordinates of one view (`layout/<view-id>.yaml`) | the computed placement (columns, bands, layers); never stored |
-| kind | the element type above | the node type above, plus `kinds:` shape settings |
+| kind | the element type above; on a relation, `kind` is its sort (`change`, `feedback`) | the node type above, plus `kinds:` shape settings; on a flowchart edge, `kind` picks a colour and line pattern |
 | group / parent | `parent`: containment of elements | `groups:`: a dashed frame around boxes of one column |
 | source | a source tag `{kind, ref}` tying an element to real code (`crate`, `file`, `table`) | a data source node with a colour (`kind: source`) |
 | wrap | a view's `wrap`: steps per row, a target shape `"W:H"` or `none` | `wrap: N`: columns of boxes per row (`layers`); elsewhere, breaking a label or a band of boxes into lines |

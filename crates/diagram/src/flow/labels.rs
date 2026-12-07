@@ -14,9 +14,10 @@ pub(super) fn label_place(
     let w = widest(lines);
     let h = count(lines.len()) * LINE;
     if vertical {
-        ("start", x + 7, y, [x + 7, y - h / 2, x + 7 + w, y + h / 2])
+        ("start", x + 5, y, [x + 5, y - h / 2, x + 5 + w, y + h / 2])
     } else {
-        let y_mid = y - 6 - h / 2;
+        // Two units off the line: close enough to read as its label, and the line itself stays uncovered.
+        let y_mid = y - 2 - h / 2;
         (
             "middle",
             x,
@@ -56,16 +57,32 @@ pub(super) type LabelHolder = (((i32, i32), (i32, i32)), usize, Vec<(i32, i32)>,
 
 /// Labels that lie on another label (several edges into one target, parallel buses) slide along the piece they sit on
 /// to the nearest place where no label and, if possible, no line is under the text; a label that has no such place
-/// stays. Labels are in layout space, top to bottom.
+/// stays. Labels are in layout space, top to bottom; whether two lie on each other is judged as drawn (`to_drawn`,
+/// and `sideways` when the chart is turned), because the text stays level when the geometry turns.
 pub(super) fn spread_labels(
     holders: &[LabelHolder],
     labels: &mut [Label],
     routes: &[(Line, Vec<(i32, i32)>)],
     boxes: &[[i32; 4]],
+    to_drawn: &dyn Fn((i32, i32)) -> (i32, i32),
+    sideways: bool,
 ) {
+    let boxes: Vec<[i32; 4]> = boxes
+        .iter()
+        .map(|b| {
+            let (p, q) = (to_drawn((b[0], b[1])), to_drawn((b[2], b[3])));
+            [p.0.min(q.0), p.1.min(q.1), p.0.max(q.0), p.1.max(q.1)]
+        })
+        .collect();
+    let routes: Vec<(Line, Vec<(i32, i32)>)> = routes
+        .iter()
+        .map(|(kind, pts)| (*kind, pts.iter().map(|&p| to_drawn(p)).collect()))
+        .collect();
+    let routes = routes.as_slice();
     // One unit of air, as the audit grows a label before it tests it.
     let rect = |l: &Label| {
-        let r = label_place(l.0, l.1, l.2, &l.3).3;
+        let (x, y) = to_drawn((l.0, l.1));
+        let r = label_place(x, y, l.2 != sideways, &l.3).3;
         [r[0] - 1, r[1] - 1, r[2] + 1, r[3] + 1]
     };
     let clash = |labels: &[Label], li: usize, r: [i32; 4]| {

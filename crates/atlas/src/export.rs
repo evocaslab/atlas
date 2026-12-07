@@ -528,6 +528,7 @@ fn flow_edges(r: &Resolved<'_>, lang: Option<&str>) -> Vec<FlowEdge> {
             to: rel.to.clone(),
             label: arrow_text(rel, lang),
             dashed: rel.is_async,
+            kind: rel.kind.clone().unwrap_or_default(),
         })
         .collect()
 }
