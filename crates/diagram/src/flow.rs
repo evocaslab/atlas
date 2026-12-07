@@ -202,6 +202,9 @@ pub struct FlowChart {
     pub nodes: Vec<FlowNode>,
     /// The arrows, in the order of the branches.
     pub edges: Vec<FlowEdge>,
+    /// What a relation kind means: `good`, `bad`, `warning` or `neutral`, over what its own word says.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub tones: BTreeMap<String, String>,
     /// The partitions, left to right (top to bottom when the layers run sideways). Nodes without a lane go to an
     /// untitled one after them. Empty: no partitions.
     pub lanes: Vec<FlowLane>,
@@ -738,11 +741,11 @@ mod tests {
         let svg = render(&chart);
         // Sorted names: `feedback` takes the first style (solid), `step` the second (long dashes).
         assert!(svg.contains(r##"class="k-line-0" stroke="#0B5CAD""##));
-        assert!(svg.contains(r##"class="k-line-1" stroke="#9A3B00" stroke-width="1.5""##));
+        assert!(svg.contains(r##"class="k-line-1" stroke="#5B3FB0" stroke-width="1.5""##));
         assert!(svg.contains(r#"stroke-dasharray="9 4""#));
         assert!(svg.contains(r#"class="k-frame k-line-"#));
         assert!(svg.contains(">feedback</text>") && svg.contains(">step</text>"));
-        assert!(svg.contains(".k-line-1{stroke:#FFA86B}"));
+        assert!(svg.contains(".k-line-1{stroke:#BBA6FF}"));
     }
 
     /// The (x, y, width, height) of every label plate of a drawn chart.
