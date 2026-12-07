@@ -112,7 +112,7 @@ fn tree<'a>(r: &Resolved<'a>) -> (Vec<&'a str>, BTreeMap<&'a str, Vec<&'a str>>)
 fn is_flow_view(r: &Resolved<'_>) -> bool {
     match r.view.style {
         Some(ViewStyle::Flow | ViewStyle::State) => true,
-        Some(ViewStyle::C4 | ViewStyle::Context) => false,
+        Some(ViewStyle::C4 | ViewStyle::Context | ViewStyle::Timeline) => false,
         None => r
             .elements
             .values()

@@ -30,6 +30,7 @@ pub mod serve;
 #[cfg(feature = "cli")]
 mod share;
 pub mod svg;
+pub mod timeline;
 pub mod validate;
 pub mod yaml;
 

@@ -2,8 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::load::{Code, Finding, Workspace};
-use crate::model::{FORMAT, MAX_CORNER_RADIUS, ViewStyle};
+use crate::load::{Code, Doc, Finding, Workspace};
+use crate::model::{FORMAT, MAX_CORNER_RADIUS, View, ViewStyle};
 use crate::query::{Index, Predicate, is_valid_id};
 
 /// The `<name>` of `elements/<name>.yaml`, from a path like `elements/x.yaml`.
@@ -232,6 +232,29 @@ fn relations(ws: &Workspace, end: &RefCheck<'_>, out: &mut Vec<Finding>) {
     }
 }
 
+/// A timeline view lists steps of known elements; no other view lists any.
+fn timeline_steps(v: &Doc<View>, ids: &BTreeSet<&str>, out: &mut Vec<Finding>) {
+    let view = &v.value;
+    let timeline = view.style == Some(ViewStyle::Timeline);
+    if timeline == view.steps.is_empty() {
+        let message = if timeline {
+            "a timeline view draws its `steps`, and there are none; list them"
+        } else {
+            "`steps` is drawn only by `style: timeline`; set the style or remove the list"
+        };
+        out.push(Finding::error(Code::ViewPredicate, &v.file, message));
+    }
+    for step in &view.steps {
+        if !ids.contains(step.element.as_str()) {
+            out.push(Finding::error(
+                Code::UnknownReference,
+                &v.file,
+                format!("step names unknown element `{}`; fix the id", step.element),
+            ));
+        }
+    }
+}
+
 fn views(ws: &Workspace, ids: &BTreeSet<&str>, out: &mut Vec<Finding>) {
     let mut seen: BTreeMap<&str, &str> = BTreeMap::new();
     for v in &ws.views {
@@ -272,7 +295,8 @@ fn views(ws: &Workspace, ids: &BTreeSet<&str>, out: &mut Vec<Finding>) {
                 ),
             ));
         }
-        if view.include.is_empty() {
+        timeline_steps(v, ids, out);
+        if view.style != Some(ViewStyle::Timeline) && view.include.is_empty() {
             out.push(Finding::error(Code::ViewPredicate, &v.file, "`include` is empty, so the view shows nothing; add a predicate such as `parent = <id>`"));
         }
         for (list, label) in [(&view.include, "include"), (&view.exclude, "exclude")] {

@@ -86,6 +86,13 @@
         }
       ]
     },
+    "steps": {
+      "description": "Timeline views: the rows, in the order the example went through them.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/TimelineStep"
+      }
+    },
     "style": {
       "description": "How the view is drawn; unset means a flowchart when a member is tagged step, decision or terminal.",
       "anyOf": [
@@ -163,6 +170,10 @@
         }
       ]
     },
+    "Duration": {
+      "description": "A length of time, written as `45s`, `3m`, `2h` or `1h30m`.",
+      "type": "string"
+    },
     "LineStyle": {
       "description": "How the bends of the lines in a flow view are drawn.",
       "oneOf": [
@@ -223,6 +234,50 @@
         }
       ]
     },
+    "TimelineStep": {
+      "description": "One row of a timeline view.",
+      "type": "object",
+      "properties": {
+        "element": {
+          "description": "The element the example passed through; its name heads the row.",
+          "type": "string"
+        },
+        "limit": {
+          "description": "The time limit of the step.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Duration"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "description": "Where the numbers come from, one line.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "took": {
+          "description": "How long it took; leave out when not measured.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Duration"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "element"
+      ]
+    },
     "ViewStyle": {
       "description": "How a view is drawn.",
       "oneOf": [
@@ -245,6 +300,11 @@
           "description": "A DDD context map: elements tagged `context` are bounded contexts and relations carry a `pattern`; drawn as\nC4 with the pattern in the arrow label and the glossaries beside the picture.",
           "type": "string",
           "const": "context"
+        },
+        {
+          "description": "One example run through the steps listed in `steps`: how long each took and its time limit.",
+          "type": "string",
+          "const": "timeline"
         }
       ]
     },
