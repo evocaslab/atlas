@@ -25,6 +25,7 @@ evocaslab-atlas-diagram.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+svgward.workspace = true
 tempfile.workspace = true
 
 [lints]
