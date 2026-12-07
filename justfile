@@ -38,6 +38,11 @@ q-doc:
 q-deny:
     cargo deny check
 
+# The browser test of page mode (not in the gate): one script runs several SVGs of a page apart
+[group('quality')]
+q-browser browser='chromium':
+    ./scripts/q-browser.sh "$@"
+
 # Bulwark static scan (Semgrep, osv, gitleaks); needs `bulwark` on PATH and BULWARK_RULES set to its rules directory
 [group('quality')]
 q-bulwark:
