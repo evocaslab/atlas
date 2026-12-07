@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 
 use super::drawn::to_drawn;
+use super::seat::{CHEVRON, STUB};
 use super::{
     FlowChart, FlowEdge, Graph, Item, LABEL_WRAP, LANE, LAYER_GAP, LINE, Label, LabelHolder, Line,
     PortGroup, PortOffsets, Scene, Shape, TRACK, count, label_place, plain, pull_guards,
@@ -368,10 +369,11 @@ pub(super) fn label_room(grid: &Grid<'_>) -> (Vec<i32>, Vec<i32>) {
         let a = &grid.items[chain[0]];
         if grid.side_exit(chain[0], chain[1]).is_none() {
             let lines = label_lines(e, LABEL_WRAP);
+            let seat = CHEVRON + 2 * STUB;
             let room = if grid.sideways {
-                widest(&lines) + 14
+                widest(&lines) + 8 + seat
             } else {
-                count(lines.len()) * LINE + 6
+                count(lines.len()) * LINE + seat
             };
             stub_room[a.layer] = stub_room[a.layer].max(room);
             // A fan branch whose track is too short for its text puts the label beside the drop that follows: the

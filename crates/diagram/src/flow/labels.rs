@@ -31,7 +31,7 @@ pub(super) fn label_place(
     }
 }
 
-fn rects_overlap(a: [i32; 4], b: [i32; 4]) -> bool {
+pub(super) fn rects_overlap(a: [i32; 4], b: [i32; 4]) -> bool {
     a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 }
 
@@ -58,7 +58,7 @@ fn on_a_line(r: [i32; 4], routes: &[(Line, Vec<(i32, i32)>)]) -> bool {
 
 /// The stretches of the piece `p`-`q` that no line but `route` runs along, as ranges of the coordinate that varies.
 /// Each end is drawn in a little, so a label does not sit where another line joins.
-fn own_spans(
+pub(super) fn own_spans(
     (p, q): Piece,
     route: &[(i32, i32)],
     routes: &[(Line, Vec<(i32, i32)>)],
