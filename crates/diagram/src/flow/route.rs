@@ -48,6 +48,36 @@ impl Grid<'_> {
         (ax, self.port(b, ax))
     }
 
+    /// Where the arrow from box `a` to slot `to` leaves it, off its centre: a box with several arrows gives each
+    /// its own point on the side of its target, so no two of them share a stretch. Diamonds leave by their corners
+    /// and bars along their length.
+    fn exit_offset(&self, a: usize, to: usize) -> i32 {
+        let item = &self.items[a];
+        let boxed = matches!(
+            self.shape_of(item),
+            Shape::Step | Shape::State | Shape::Terminal
+        );
+        if item.real.is_none() || !boxed {
+            return 0;
+        }
+        let side = |c: usize| (self.items[c].x - item.x).signum();
+        let mine = side(to);
+        let mut beside: Vec<(i32, usize)> = self.children[a]
+            .iter()
+            .filter(|&&c| side(c) == mine)
+            .map(|&c| ((self.items[c].x - item.x).abs(), c))
+            .collect();
+        beside.sort_unstable();
+        beside.dedup();
+        let alone = self.children[a].iter().all(|&c| c == to);
+        if mine == 0 || alone {
+            return 0;
+        }
+        let rank = beside.iter().position(|&(_, c)| c == to).unwrap_or(0);
+        let step = ((item.w / 2 - 6) / count(beside.len())).clamp(0, 14);
+        mine * step * count(rank + 1)
+    }
+
     /// The offset of a composite's port for an edge, if the edge runs on inside it.
     fn port_at(&self, i: usize, ce: usize, enters: bool) -> Option<i32> {
         self.port_off
@@ -60,8 +90,11 @@ impl Grid<'_> {
         let (a, b) = (chain[s], chain[s + 1]);
         let (mut ax, mut bx) = self.ports(a, b);
         let ce = self.chain_edge[k];
-        if let Some(o) = self.port_at(a, ce, false).filter(|_| s == 0) {
-            ax = self.items[a].x + o;
+        if s == 0 {
+            match self.port_at(a, ce, false) {
+                Some(o) => ax = self.items[a].x + o,
+                None => ax += self.exit_offset(a, b),
+            }
         }
         if let Some(o) = self.port_at(b, ce, true).filter(|_| s + 2 == chain.len()) {
             bx = self.items[b].x + o;
@@ -162,6 +195,8 @@ struct Piece {
     gap: usize,
     x1: i32,
     x2: i32,
+    /// Where its arrow starts in this gap.
+    from: i32,
     chain: usize,
     step: usize,
     src: usize,
@@ -189,6 +224,7 @@ pub(super) fn channels(grid: &Grid<'_>) -> (TrackOf, Vec<usize>) {
                     gap: a.layer,
                     x1: ax.min(bx),
                     x2: ax.max(bx),
+                    from: ax,
                     chain: k,
                     step: s,
                     src: w[0],
@@ -201,21 +237,30 @@ pub(super) fn channels(grid: &Grid<'_>) -> (TrackOf, Vec<usize>) {
     let mut tracks_in_gap = vec![0_usize; grid.order.len()];
     for (g, tracks) in tracks_in_gap.iter_mut().enumerate() {
         let mut mine: Vec<&Piece> = pieces.iter().filter(|p| p.gap == g).collect();
-        mine.sort_by_key(|p| (p.x1, p.x2));
-        // Arrows leaving one box share a track (a bus); others only when they do not touch. Two arrows that meet
+        // Of the arrows one box sends to the right from its own points, the farthest turns first (the upper track),
+        // so they do not cross each other; those to the left come out in that order by themselves.
+        mine.sort_by_key(|p| {
+            let centre = items[p.src].x;
+            if p.from > centre {
+                (centre, -p.x2)
+            } else {
+                (p.x1, p.x2)
+            }
+        });
+        // Arrows leaving one point share a track (a bus); others only when they do not touch. Two arrows that meet
         // exactly at the port of one target (one comes from each side) join there on one track, not 10 px apart.
-        let mut ends: Vec<(i32, usize, usize)> = Vec::new();
+        let mut ends: Vec<(i32, usize, usize, i32)> = Vec::new();
         for p in mine {
             let t = ends
                 .iter()
-                .position(|&(e, src, dst)| {
-                    src == p.src || e < p.x1 - 6 || (dst == p.dst && e == p.x1)
+                .position(|&(e, src, dst, from)| {
+                    (src, from) == (p.src, p.from) || e < p.x1 - 6 || (dst == p.dst && e == p.x1)
                 })
                 .unwrap_or_else(|| {
-                    ends.push((i32::MIN, p.src, p.dst));
+                    ends.push((i32::MIN, p.src, p.dst, p.from));
                     ends.len() - 1
                 });
-            ends[t] = (ends[t].0.max(p.x2), p.src, p.dst);
+            ends[t] = (ends[t].0.max(p.x2), p.src, p.dst, p.from);
             track_of.insert((p.chain, p.step), t);
         }
         *tracks = ends.len();
