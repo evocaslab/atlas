@@ -198,6 +198,9 @@ pub struct FlowChart {
     /// The partitions, left to right (top to bottom when the layers run sideways). Nodes without a lane go to an
     /// untitled one after them. Empty: no partitions.
     pub lanes: Vec<FlowLane>,
+    /// What the lanes are (`Stage`): drawn as a heading over them and named so in the legend.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lane_title: Option<String>,
     /// Draw a small legend of the shapes used below the picture.
     pub legend: bool,
     /// Language of the legend words (`uk` has its own; anything else is English).

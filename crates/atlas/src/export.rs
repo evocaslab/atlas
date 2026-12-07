@@ -423,9 +423,10 @@ pub const FLOW_TAGS: &[&str] = &[
 fn order_lanes(lanes: &mut [FlowLane], nodes: &[FlowNode], edges: &[FlowEdge]) {
     let mut seen = vec![false; nodes.len()];
     let index = |id: &str| nodes.iter().position(|n| n.id == id);
-    let mut queue: std::collections::VecDeque<usize> = (0..nodes.len())
-        .filter(|&i| !edges.iter().any(|e| e.to == nodes[i].id))
-        .collect();
+    // From the `initial` nodes, which a flow may loop back to; then from every node nothing leads to.
+    let starts = (0..nodes.len()).filter(|&i| nodes[i].shape == FlowShape::Initial);
+    let sources = (0..nodes.len()).filter(|&i| !edges.iter().any(|e| e.to == nodes[i].id));
+    let mut queue: std::collections::VecDeque<usize> = starts.chain(sources).collect();
     if queue.is_empty() && !nodes.is_empty() {
         queue.push_back(0);
     }
@@ -628,11 +629,18 @@ pub fn flow_chart(
     }
     let edges = flow_edges(&r, lang);
     order_lanes(&mut lanes, &nodes, &edges);
+    let place = |id: &str| r.view.lane_order.iter().position(|n| n == id);
+    lanes.sort_by_key(|l| place(&l.id).unwrap_or(usize::MAX));
     let heading = say(&r.view.labels, lang, &r.view.title).to_owned();
     Ok(FlowChart {
         title: title.then(|| heading.clone()),
         alt: Some(heading),
         lanes,
+        lane_title: r
+            .view
+            .lane_title
+            .as_ref()
+            .map(|t| say(&r.view.lane_title_labels, lang, t).to_owned()),
         legend: r.view.legend,
         lang: lang.map(str::to_owned),
         theme: FlowTheme::default(),

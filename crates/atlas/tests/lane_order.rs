@@ -1,0 +1,108 @@
+//! Swimlanes follow the flow: the default order starts at the `initial` node even when the flow loops back to it,
+//! `lane-order` states an order, and `lane-title` names the group of lanes.
+
+#![expect(clippy::unwrap_used, reason = "integration tests may panic")]
+
+use evocaslab_atlas::load::{self, Workspace};
+use evocaslab_atlas::render::{Format, Options, render_view_with};
+use evocaslab_atlas::validate;
+
+fn element(id: &str, name: &str, tag: &str, lane: &str) -> (String, String) {
+    (
+        format!("elements/d.{id}.yaml"),
+        format!(
+            "id: d.{id}\nkind: component\nname: \"{name}\"\ntags: [{tag}]\nlane: {lane}\nparent: d\n"
+        ),
+    )
+}
+
+fn relation(from: &str, to: &str) -> (String, String) {
+    (
+        format!("relations/d.{from}--then--d.{to}.yaml"),
+        format!("id: d.{from}--then--d.{to}\nfrom: d.{from}\nto: d.{to}\n"),
+    )
+}
+
+/// A parcel round trip: order -> pack -> load -> van, and the van's report leads back to the order. The element that
+/// sorts first (`d.load`) is in the middle of the flow.
+fn depot(view_extra: &str) -> Workspace {
+    let files = vec![
+        (
+            "atlas.yaml".into(),
+            "format: atlas/0\nworkspace: d\n".into(),
+        ),
+        (
+            "elements/d.yaml".into(),
+            "id: d\nkind: component\nname: D\n".into(),
+        ),
+        (
+            "views/flow.yaml".into(),
+            format!(
+                "id: flow\ntitle: Round\ninclude: [\"parent = d\"]\nstyle: flow\ndirection: LR\nlegend: true\n{view_extra}"
+            ),
+        ),
+        element("start", "Order", "initial", "Counter"),
+        element("pack", "Pack", "step", "Bench"),
+        element("load", "Load", "step", "Dock"),
+        element("van", "Deliver", "step", "Road"),
+        relation("start", "pack"),
+        relation("pack", "load"),
+        relation("load", "van"),
+        relation("van", "start"),
+    ];
+    load::load_texts(&files).unwrap().0
+}
+
+fn svg(ws: &Workspace) -> String {
+    render_view_with(ws, "flow", Format::Svg, &Options::default())
+        .unwrap()
+        .0
+}
+
+/// The lane names in the order of their headings, top to bottom.
+fn lanes(svg: &str) -> Vec<&str> {
+    let mut found: Vec<(usize, &str)> = ["Counter", "Bench", "Dock", "Road"]
+        .into_iter()
+        .map(|n| (svg.find(&format!(">{n}<")).unwrap(), n))
+        .collect();
+    found.sort_unstable();
+    found.into_iter().map(|(_, n)| n).collect()
+}
+
+#[test]
+fn lanes_start_at_the_initial_node_of_a_flow_that_loops_back() {
+    assert_eq!(
+        lanes(&svg(&depot(""))),
+        ["Counter", "Bench", "Dock", "Road"]
+    );
+}
+
+#[test]
+fn lane_order_states_the_order_and_the_other_lanes_follow() {
+    let out = svg(&depot("lane-order: [Road, Dock]\n"));
+    assert_eq!(lanes(&out), ["Road", "Dock", "Counter", "Bench"]);
+}
+
+#[test]
+fn a_lane_title_heads_the_lanes_and_replaces_the_legend_words() {
+    let plain = svg(&depot(""));
+    assert!(plain.contains(">who does it<"), "{plain}");
+    let named = svg(&depot("lane-title: Station\n"));
+    assert!(!named.contains("who does it"), "{named}");
+    assert_eq!(
+        named.matches(">Station<").count(),
+        2,
+        "the heading and the legend: {named}"
+    );
+}
+
+#[test]
+fn a_name_in_lane_order_that_no_lane_has_is_found() {
+    let found = validate::validate(&depot("lane-order: [Roof]\n"));
+    assert!(
+        found
+            .iter()
+            .any(|f| f.code.as_str() == "lane-order" && f.message.contains("Roof")),
+        "{found:?}"
+    );
+}
