@@ -58,6 +58,8 @@ All notable changes to this project are documented here. The format follows
 - `query drift` reads only paths inside the repo root: a model path that is absolute or holds `..` is skipped.
 
 ### Fixed
+- Flowcharts: the arrows out of one box no longer share a first stretch; each leaves from its own point, so a line can
+  be followed from its box to its label.
 - Swimlanes of a flow that loops back to its start are ordered from the `initial` node, not from whichever element
   sorts first.
 
