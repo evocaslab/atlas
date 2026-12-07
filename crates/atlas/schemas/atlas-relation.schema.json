@@ -25,6 +25,11 @@
       "type": "boolean",
       "default": false
     },
+    "default": {
+      "description": "Flow and state views: the outcome of a decision that is taken when no guard holds. Drawn with a slash near\nthe decision, and as `[else]` when the relation has no `guard`.",
+      "type": "boolean",
+      "default": false
+    },
     "from": {
       "description": "The calling end (an element id or `alias:id` of an import).",
       "type": "string"

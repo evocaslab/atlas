@@ -90,6 +90,29 @@ fn own_spans(
         .collect()
 }
 
+/// The first point of `route`, a little way in, from which no other line runs along it: where a mark on the line means
+/// this arrow and no other.
+pub(super) fn own_start(
+    route: &[(i32, i32)],
+    routes: &[(Line, Vec<(i32, i32)>)],
+) -> Option<(i32, i32)> {
+    const IN: i32 = 8;
+    route.windows(2).find_map(|w| {
+        let (a, b) = (w[0], w[1]);
+        let vertical = a.0 == b.0;
+        let (from, to) = if vertical { (a.1, b.1) } else { (a.0, b.0) };
+        let (s, e) = own_spans((a, b), route, routes)
+            .into_iter()
+            .min_by_key(|&(s, e)| (s - from).abs().min((e - from).abs()))?;
+        let v = if to >= from {
+            (s + IN).min(e)
+        } else {
+            (e - IN).max(s)
+        };
+        Some(if vertical { (a.0, v) } else { (v, a.1) })
+    })
+}
+
 /// Every stretch where `route` runs alone: those of the `preferred` pieces first, in their order, then those of its
 /// short pieces, because a stretch a label can only hang beside is still better than a shared one.
 fn own_pieces(

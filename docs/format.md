@@ -23,13 +23,18 @@ fixtures in `crates/atlas/tests/samples/`.
   `parent`, `tech`, `tags`, `sources`, `links`, `description`.
 - Source tag: `{kind, ref}` with kind `repo`, `crate`, `folder`, `file`, `systemd-unit`, `compose-service`, `table`,
   `symbol`.
-- Relation: `id`, `from`, `to`, optional `label`, `tech`, `async`, `kind`. An end may be `alias:id` of an import.
+- Relation: `id`, `from`, `to`, optional `label`, `tech`, `async`, `kind`, `guard`, `action`, `default`. An end may be `alias:id` of an import.
 - `kind` is one free word for what sort of relation it is (`change`, `feedback`). Flowchart views (`style: flow`, state
   and activity pictures) give each kind its own colour and line pattern on the arrow, the head and the label's frame, and
   name it in the legend (`legend: true`); colour is never the only sign. Kinds are styled in the order of their names; six
   styles repeat after that. An `async: true` arrow stays dashed. Box views ignore `kind`.
   Relations between the same two ends that merge into one arrow and differ in kind give a plain arrow, with each kind
   named after its label line.
+- `default: true` marks the outcome of a decision that is taken when no guard holds (if / else, the `default` case of
+  a switch). Flowchart views draw a slash across the arrow near its start, where no other arrow shares the line, and write `[else]` when it has no `guard`; the
+  Mermaid export writes the same text (the slash is lost there), and `walk` takes it for an answer that matches no
+  guard. One per decision, only out of an element tagged `decision` (finding `decision-default`). A decision may have
+  any number of outcomes, each an arrow with its own `guard`.
 - View: `id`, `title`, `include`, `exclude`, optional `direction` (`LR RL TB BT`; flowchart and state views), optional
   `wrap` (see "Long chains" below), optional `covers`.
 - `covers` (added in `atlas/0` by the implementation): `[{kind, match}]`, a name pattern with `*`. Every code thing of

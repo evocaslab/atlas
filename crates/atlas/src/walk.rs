@@ -63,20 +63,22 @@ pub struct Walk {
     pub forks: Vec<String>,
 }
 
-/// Outgoing arrows of a chart: node id to (target, label), not counting notes.
-fn outgoing(chart: &FlowChart) -> BTreeMap<&str, Vec<(&str, &str)>> {
+/// Outgoing arrows of a chart: node id to (target, label, is the default), not counting notes.
+fn outgoing(chart: &FlowChart) -> BTreeMap<&str, Vec<(&str, &str, bool)>> {
     let notes: BTreeSet<&str> = chart
         .nodes
         .iter()
         .filter(|n| n.shape == Shape::Note)
         .map(|n| n.id.as_str())
         .collect();
-    let mut out: BTreeMap<&str, Vec<(&str, &str)>> = BTreeMap::new();
+    let mut out: BTreeMap<&str, Vec<(&str, &str, bool)>> = BTreeMap::new();
     for e in &chart.edges {
         if !notes.contains(e.from.as_str()) && !notes.contains(e.to.as_str()) {
-            out.entry(e.from.as_str())
-                .or_default()
-                .push((e.to.as_str(), e.label.as_str()));
+            out.entry(e.from.as_str()).or_default().push((
+                e.to.as_str(),
+                e.label.as_str(),
+                e.default,
+            ));
         }
     }
     out
@@ -161,14 +163,16 @@ pub fn walk(ws: &Workspace, view: &str, answers: &Answers) -> Result<Walk, Strin
                 let lower = want.to_lowercase();
                 let starts: Vec<_> = arrows
                     .iter()
-                    .filter(|(_, l)| bare(l).to_lowercase().starts_with(&lower))
+                    .filter(|(_, l, _)| bare(l).to_lowercase().starts_with(&lower))
                     .collect();
                 let found = arrows
                     .iter()
-                    .find(|(_, l)| bare(l).eq_ignore_ascii_case(&want))
-                    .or_else(|| (starts.len() == 1).then(|| starts[0]));
-                let Some(&(to, label)) = found else {
-                    let known: Vec<&str> = arrows.iter().map(|(_, l)| bare(l)).collect();
+                    .find(|(_, l, _)| bare(l).eq_ignore_ascii_case(&want))
+                    .or_else(|| (starts.len() == 1).then(|| starts[0]))
+                    // No guard takes the answer: the `else` outcome does.
+                    .or_else(|| starts.is_empty().then(|| arrows.iter().find(|a| a.2)).flatten());
+                let Some(&(to, label, _)) = found else {
+                    let known: Vec<&str> = arrows.iter().map(|(_, l, _)| bare(l)).collect();
                     return Err(format!(
                         "`{}` has no arrow `{want}`; its arrows are: {}",
                         n.text,
@@ -177,18 +181,18 @@ pub fn walk(ws: &Workspace, view: &str, answers: &Answers) -> Result<Walk, Strin
                 };
                 lines.push(format!("{} -> {}", n.text, bare(label)));
                 to.clone_into(&mut at);
-            } else if let [(to, _)] = arrows.as_slice() {
+            } else if let [(to, _, _)] = arrows.as_slice() {
                 lines.push(n.text.clone());
                 (*to).clone_into(&mut at);
             } else {
                 // A fork: every arrow is taken. The first one goes on here, the others wait their turn.
                 let names: Vec<&str> = arrows
                     .iter()
-                    .map(|(to, _)| node(to).map_or(*to, |t| t.text.as_str()))
+                    .map(|(to, _, _)| node(to).map_or(*to, |t| t.text.as_str()))
                     .collect();
                 lines.push(format!("{} (fork: {})", n.text, names.join(" | ")));
                 forks.push(format!("{}: {}", n.text, names.join(", ")));
-                for (to, _) in arrows.iter().skip(1).rev() {
+                for (to, _, _) in arrows.iter().skip(1).rev() {
                     todo.push((*to).to_owned());
                 }
                 arrows[0].0.clone_into(&mut at);
@@ -271,13 +275,13 @@ fn lint_chart(file: &str, view: &str, chart: &FlowChart, out: &mut Vec<Finding>)
 /// Strongly connected groups that loop (more than one node, or a self-arrow) and have no arrow to a node outside.
 fn cycles<'a>(
     ids: &[&'a str],
-    next: &BTreeMap<&'a str, Vec<(&'a str, &'a str)>>,
+    next: &BTreeMap<&'a str, Vec<(&'a str, &'a str, bool)>>,
 ) -> Vec<Vec<&'a str>> {
     let reach = |from: &'a str| -> BTreeSet<&'a str> {
         let mut seen: BTreeSet<&str> = BTreeSet::new();
         let mut todo = vec![from];
         while let Some(x) = todo.pop() {
-            for (to, _) in next.get(x).into_iter().flatten() {
+            for (to, _, _) in next.get(x).into_iter().flatten() {
                 if seen.insert(to) {
                     todo.push(to);
                 }
@@ -302,7 +306,7 @@ fn cycles<'a>(
             next.get(g)
                 .into_iter()
                 .flatten()
-                .any(|(to, _)| !group.contains(to))
+                .any(|(to, _, _)| !group.contains(to))
         });
         if !leaves {
             found.push(group);
