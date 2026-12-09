@@ -1,0 +1,36 @@
+# T4, once a day on `main`: what can turn red with no commit. The prek hooks again, and a secret scan of the whole git
+# history. A red run blocks the next release tag, never a landing.
+# GitHub-hosted runner only (public repo); actions are pinned by full commit SHA; the token can only read.
+name: nightly
+
+on:
+  schedule:
+    - cron: "13 2 * * *" # 02:13 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The history scan needs every commit.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Run the hooks
+        run: uvx prek@0.5.10 run --all-files --show-diff-on-failure
+      - name: No fixer changed a file
+        run: git diff --exit-code
+      - name: Scan the whole history for secrets
+        run: uvx prek@0.5.10 run gitleaks-history --hook-stage manual --all-files
