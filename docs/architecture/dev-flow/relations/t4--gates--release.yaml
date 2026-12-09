@@ -1,0 +1,4 @@
+id: t4--gates--release
+from: t4
+to: release
+label: "a red run blocks the tag"
