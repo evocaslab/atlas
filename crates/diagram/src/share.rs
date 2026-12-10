@@ -298,10 +298,12 @@ mod tests {
 
     #[test]
     fn tailscale_status_becomes_urls() {
-        let v = serde_json::json!({"Web": {"a.ts.net:8443": {}, "b.ts.net:443": {}}});
+        // `example` hosts: a real tailnet name must never be in the repo, not even in a test
+        let v =
+            serde_json::json!({"Web": {"a.example.ts.net:8443": {}, "b.example.ts.net:443": {}}});
         let urls = serve_urls(&v);
-        assert!(urls.contains(&"https://a.ts.net:8443/".to_owned()));
-        assert!(urls.contains(&"https://b.ts.net/".to_owned()));
+        assert!(urls.contains(&"https://a.example.ts.net:8443/".to_owned()));
+        assert!(urls.contains(&"https://b.example.ts.net/".to_owned()));
         assert_eq!(serve_urls(&serde_json::json!({})), Vec::<String>::new());
     }
 }
