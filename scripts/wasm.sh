@@ -6,11 +6,12 @@
 #                                 the assets folder and rewrite the fingerprint beside it
 #   scripts/wasm.sh check         fast gate: compare the fingerprint of the sources with the recorded one (exit 1 when stale)
 #   scripts/wasm.sh fingerprint   print the fingerprint of the sources
+#   scripts/wasm.sh inputs        list the files the fingerprint covers
 #   scripts/wasm.sh write         record the fingerprint without building (only after a build you did by hand)
 #
-# The fingerprint is a SHA-256 over what can change the module's bytes: the engine sources the bridge reaches
-# (bridge, fold, layout, metrics, model, select, svg, validate, diff, lib, yaml; not the page, server, PDF, PlantUML
-# or editing code), the wasm crate's sources and manifest, the diagram manifest, the `[profile.wasm]` section of the
+# The fingerprint is a SHA-256 over what can change the module's bytes: lib.rs and the engine modules reachable from
+# bridge.rs through `crate::` paths (found, not listed; the page, server, PDF, PlantUML and editing code are not
+# reached), the wasm crate's sources and manifest, the diagram manifest, the `[profile.wasm]` section of the
 # root manifest (the `panic` line is ignored: `abort` is already the target's default) and the Cargo.lock entries
 # of the crates the module links. The compiler version is not part of it.
 # Run through `just wasm-build` / `just wasm-check`. Linux and macOS, bash 3.2.
@@ -32,13 +33,33 @@ sha() {
     fi
 }
 
-inputs() {
-    local src=crates/diagram/src
-    {
-        for f in bridge fold layout metrics model select svg validate diff lib yaml; do
-            echo "${src}/${f}.rs"
+# The engine's source files: every top-level module reachable from `bridge` through `crate::` paths, with its
+# submodule folder. A hand-written list went stale when new modules arrived. Reading every identifier after `crate::`
+# up to the next `;` can only add a file, never miss one.
+engine_sources() {
+    local src=crates/diagram/src queue=bridge seen=' lib ' m files word
+    echo "${src}/lib.rs"
+    while [[ -n "${queue// /}" ]]; do
+        read -r m queue <<<"${queue}"
+        [[ "${seen}" == *" ${m} "* ]] && continue
+        seen="${seen}${m} "
+        files="${src}/${m}.rs"
+        [[ -d "${src}/${m}" ]] && files="${files} $(find "${src}/${m}" -name '*.rs' -type f | tr '\n' ' ')"
+        # shellcheck disable=SC2086 # the paths are this repo's module files, none with a space
+        printf '%s\n' ${files}
+        # shellcheck disable=SC2086
+        for word in $(cat ${files} | grep -v '^[[:space:]]*//' | tr '\n' ' ' | grep -o 'crate::[^;]*' |
+            grep -o '[a-z_][a-z0-9_]*' | sort -u || true); do
+            if [[ -f "${src}/${word}.rs" ]]; then
+                queue="${queue} ${word}"
+            fi
         done
-        find "${src}/layout" -name '*.rs' -type f
+    done
+}
+
+inputs() {
+    {
+        engine_sources
         find crates/diagram-wasm/src -name '*.rs' -type f
         echo crates/diagram-wasm/Cargo.toml
         echo crates/diagram/Cargo.toml
@@ -92,6 +113,7 @@ check)
     fi
     ;;
 fingerprint) fingerprint ;;
+inputs) inputs ;;
 write) write_stamp ;;
 *)
     sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
