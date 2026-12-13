@@ -13,11 +13,13 @@ const FONT: &str = "DejaVu Sans, Arial, Helvetica, sans-serif";
 const INK: &str = "#1B1F24";
 const GREY: &str = "#444444";
 
-/// The border scale of the static picture: the default outline and the emphasised one (a source, a decision, the
-/// selected element). The interactive page reads the same numbers.
+/// The border scale: the default outline, the emphasised one (a source, a decision) and the selected element. The
+/// flowchart painter uses the first two; a test holds the pages' style sheets to the third.
 pub const BORDER: &str = "1";
 /// See [`BORDER`].
 pub const BORDER_STRONG: &str = "1.5";
+/// See [`BORDER`].
+pub const BORDER_SELECTED: &str = "2";
 
 /// Escape text for XML.
 #[must_use]

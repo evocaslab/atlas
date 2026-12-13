@@ -40,15 +40,15 @@ svg.atlas-i{--atlas-hl:#C2410C;--atlas-up:#1D4ED8;--atlas-hint:#57606A}
 :root[data-theme="dark"] svg.atlas-i{--atlas-hl:#FBBF24;--atlas-up:#60A5FA;--atlas-hint:#9AA4AF}
 svg.atlas-i .atlas-hint{fill:var(--atlas-hint);pointer-events:none}
 svg.atlas-i:not(.atlas-js) .atlas-hint{display:none}
-svg.atlas-i.atlas-dim .atlas-node,svg.atlas-i.atlas-dim .atlas-edge,svg.atlas-i.atlas-dim .atlas-label{opacity:.18}
+svg.atlas-i.atlas-dim .atlas-node,svg.atlas-i.atlas-dim .atlas-edge,svg.atlas-i.atlas-dim .atlas-label{opacity:.55}
 svg.atlas-i.atlas-dim .atlas-path{opacity:.75}
 svg.atlas-i.atlas-dim.atlas-pinned .atlas-path{opacity:1}
 svg.atlas-i.atlas-dim .atlas-seen{opacity:.8}
 svg.atlas-i.atlas-dim .atlas-on{opacity:1}
 svg.atlas-i .atlas-on.atlas-edge path:not(.atlas-hit){stroke-width:3}
 svg.atlas-i.atlas-c4 .atlas-on.atlas-edge path.ln,svg.atlas-i.atlas-c4 .atlas-on.atlas-edge.trunk path:not(.atlas-hit){stroke-width:4}
-svg.atlas-i .atlas-on.atlas-node>rect,svg.atlas-i .atlas-on.atlas-node>polygon,svg.atlas-i .atlas-on.atlas-node>circle{stroke-width:3}
-svg.atlas-i.atlas-c4 .atlas-on.atlas-node>rect:first-of-type,svg.atlas-i.atlas-c4 .atlas-on.atlas-node>path.form-database,svg.atlas-i.atlas-c4 .atlas-on.atlas-node>path.form-note{stroke-width:3.5}
+svg.atlas-i .atlas-on.atlas-node>rect,svg.atlas-i .atlas-on.atlas-node>polygon,svg.atlas-i .atlas-on.atlas-node>circle{stroke-width:2}
+svg.atlas-i.atlas-c4 .atlas-on.atlas-node>rect:first-of-type,svg.atlas-i.atlas-c4 .atlas-on.atlas-node>path.form-database,svg.atlas-i.atlas-c4 .atlas-on.atlas-node>path.form-note{stroke-width:2}
 svg.atlas-i.atlas-dim .atlas-on.atlas-edge path:not(.atlas-hit),svg.atlas-i.atlas-dim .atlas-path.atlas-edge path:not(.atlas-hit),svg.atlas-i.atlas-dim .atlas-seen.atlas-edge path:not(.atlas-hit){stroke:var(--atlas-hl)}
 svg.atlas-i.atlas-dim .atlas-path.atlas-edge path:not(.atlas-hit){stroke-width:2.5}
 svg.atlas-i.atlas-dim .atlas-up.atlas-edge path:not(.atlas-hit){stroke:var(--atlas-up)}
@@ -64,7 +64,7 @@ svg.atlas-i.atlas-dim .atlas-on.atlas-node{filter:drop-shadow(0 0 3px var(--atla
 svg.atlas-i.atlas-go.atlas-dim .atlas-path.atlas-edge path:not(.atlas-hit){stroke-dasharray:7 5;animation:atlas-flow .9s linear infinite}
 @keyframes atlas-flow{to{stroke-dashoffset:-12}}
 @media print{svg.atlas-i .atlas-bar{display:none}}
-svg.atlas-i .atlas-sel>rect:first-of-type,svg.atlas-i .atlas-sel>polygon,svg.atlas-i .atlas-sel>circle,svg.atlas-i .atlas-sel>path.form-database,svg.atlas-i .atlas-sel>path.form-note{stroke:#D97706;stroke-width:4}
+svg.atlas-i .atlas-sel>rect:first-of-type,svg.atlas-i .atlas-sel>polygon,svg.atlas-i .atlas-sel>circle,svg.atlas-i .atlas-sel>path.form-database,svg.atlas-i .atlas-sel>path.form-note{stroke:#D97706;stroke-width:2}
 svg.atlas-i .atlas-node:focus,svg.atlas-i .atlas-play:focus{outline:none}
 svg.atlas-i .atlas-node:focus-visible>rect:first-of-type,svg.atlas-i .atlas-node:focus-visible>polygon,svg.atlas-i .atlas-node:focus-visible>circle,svg.atlas-i .atlas-node:focus-visible>path.form-database,svg.atlas-i .atlas-node:focus-visible>path.form-note,svg.atlas-i .atlas-play:focus-visible rect{stroke:#D97706;stroke-width:3}
 @media (prefers-reduced-motion:no-preference){svg.atlas-i .atlas-node,svg.atlas-i .atlas-edge,svg.atlas-i .atlas-label{transition:opacity .18s}}
