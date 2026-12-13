@@ -18,7 +18,7 @@ Seed repo for the architecture-model tool (name `atlas` for now, R-2611251529-8a
   | `wasm-` | `wasm` | build and check the committed layout engine |
   | `atlas-` | `atlas` | run the CLI on a workspace |
 - Backlog: the tasks live in HQ's backlog hub, not in `docs/backlog/` files; see [Tasks live in HQ](#tasks-live-in-hq) below.
-- Needs: `needs.yaml` states what the repo needs per context; add a new need in the commit that introduces it, then run `scripts/needs.py lint` and `render` (the README table is generated; never copy a pinned version into it; [HQ needs-by-context](https://github.com/evocaslab/hq/blob/main/practices/needs-by-context.md)).
+- Needs: `needs.yaml` states what the repo needs per context; add a new need in the commit that introduces it, then run `needs lint` and `render` (the README table is generated; never copy a pinned version into it; [HQ needs-by-context](https://github.com/evocaslab/hq/blob/main/practices/needs-by-context.md)).
 - Push every commit right away; keep `main` equal to `origin/main`.
 - The README is the front door: it starts with how to run the repo and is updated in the same commit as any change to a command, recipe, config key, check or layout; run its Quick start once before landing ([HQ docs-match-code](https://github.com/evocaslab/hq/blob/main/practices/docs-match-code.md#the-readme-is-the-front-door)).
 - Change repo files with the Edit and Write tools, never `cat >`, `sed -i` or a heredoc through Bash: the command guard denies them and every denial costs a turn. For a change in many files, Write a script and run it. Reasons: [practices/agent-instructions.md](https://github.com/evocaslab/hq/blob/main/practices/agent-instructions.md).

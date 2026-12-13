@@ -8,7 +8,7 @@ needs:
   - {kind: tool, name: cargo, contexts: [develop, test, ci], level: required,
      why: "builds and tests the Rust workspace in crates/", check: command, pinned_by: rust-toolchain.toml,
      fix: "install rustup (https://rustup.rs)"}
-  - {kind: tool, name: uv, contexts: [develop, ci], level: required, why: "runs scripts/needs.py and prek",
+  - {kind: tool, name: uv, contexts: [develop, ci], level: required, why: "runs the needs app and prek",
      check: command, fix: "curl -LsSf https://astral.sh/uv/install.sh | sh"}  # bulwark:ignore agent-pipe-to-shell install hint text, never run by a script
   - {kind: tool, name: just, contexts: [develop], level: optional, fallback: "run the command in the justfile by hand",
      why: "the task runner for every recipe", check: command, fix: "install just (https://just.systems)"}

@@ -66,16 +66,18 @@ repos:
         files: ^crates/|^Cargo\.lock$|^scripts/wasm\.sh$
       - id: needs-lint
         name: needs.yaml is valid
-        entry: uv run --script scripts/needs.py lint
-        language: system
+        entry: needs lint
+        language: python
+        additional_dependencies: ["evocaslab-needs==0.1.2"]
         pass_filenames: false
-        files: ^(needs\.yaml|scripts/needs\.py)$
+        files: ^(needs\.yaml)$
       - id: needs-render
         name: README needs table is current
-        entry: uv run --script scripts/needs.py render --check
-        language: system
+        entry: needs render --check
+        language: python
+        additional_dependencies: ["evocaslab-needs==0.1.2"]
         pass_filenames: false
-        files: ^(needs\.yaml|README\.md|scripts/needs\.py)$
+        files: ^(needs\.yaml|README\.md)$
   - repo: local
     hooks:
       - id: no-backlog-files
