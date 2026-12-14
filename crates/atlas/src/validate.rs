@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::load::{Code, Doc, Finding, Workspace};
-use crate::model::{FORMAT, MAX_CORNER_RADIUS, View, ViewStyle};
+use crate::model::{FORMAT, MAX_CORNER_RADIUS, Pick, View, ViewStyle};
 use crate::query::{Index, Predicate, is_valid_id};
 
 /// The `<name>` of `elements/<name>.yaml`, from a path like `elements/x.yaml`.
@@ -359,6 +359,7 @@ fn views(ws: &Workspace, ids: &BTreeSet<&str>, out: &mut Vec<Finding>) {
     }
     guard_like_labels(ws, &index, out);
     default_outcomes(ws, out);
+    decision_blocks(ws, out);
     missing_languages(ws, &index, out);
     let view_ids: BTreeSet<&str> = ws.views.iter().map(|v| v.value.id.as_str()).collect();
     for e in &ws.elements {
@@ -440,6 +441,99 @@ fn default_outcomes(ws: &Workspace, out: &mut Vec<Finding>) {
                 Code::DecisionDefault,
                 &r.file,
                 format!("`{from}` has a second default outcome (the first is in {other})"),
+            ));
+        }
+    }
+}
+
+/// The `decision:` block of an element: only on a `decision`, `cases` and the outcome guards agree, and every outcome
+/// has a guard or is the default.
+fn decision_blocks(ws: &Workspace, out: &mut Vec<Finding>) {
+    for e in &ws.elements {
+        let el = &e.value;
+        let Some(block) = &el.decision else { continue };
+        if !el.tags.iter().any(|t| t == "decision") {
+            out.push(Finding::error(
+                Code::DecisionPick,
+                &e.file,
+                format!(
+                    "`{}` has a `decision:` block but is not tagged `decision`",
+                    el.id
+                ),
+            ));
+            continue;
+        }
+        let arrows: Vec<_> = ws
+            .relations
+            .iter()
+            .filter(|r| r.value.from == el.id)
+            .collect();
+        for r in &arrows {
+            if r.value.guard.is_none() && !r.value.default {
+                out.push(Finding::warning(
+                    Code::DecisionGuard,
+                    &r.file,
+                    format!(
+                        "an outcome of `{}` has neither a `guard` nor `default: true`",
+                        el.id
+                    ),
+                ));
+            }
+        }
+        let guards: Vec<String> = arrows
+            .iter()
+            .filter_map(|r| r.value.guard.as_deref())
+            .map(str::to_lowercase)
+            .collect();
+        if block.pick == Pick::First && block.cases.is_empty() {
+            out.push(Finding::error(
+                Code::DecisionCases,
+                &e.file,
+                format!(
+                    "`{}` picks `first` but lists no `cases` to say the order",
+                    el.id
+                ),
+            ));
+        }
+        let cases: Vec<String> = block.cases.iter().map(|c| c.to_lowercase()).collect();
+        for case in block
+            .cases
+            .iter()
+            .filter(|c| !guards.contains(&c.to_lowercase()))
+        {
+            out.push(Finding::error(
+                Code::DecisionCases,
+                &e.file,
+                format!(
+                    "case `{case}` of `{}` has no outcome arrow with that guard",
+                    el.id
+                ),
+            ));
+        }
+        if !cases.is_empty() {
+            for r in &arrows {
+                if let Some(g) = r
+                    .value
+                    .guard
+                    .as_deref()
+                    .filter(|g| !cases.contains(&g.to_lowercase()))
+                {
+                    out.push(Finding::error(
+                        Code::DecisionCases,
+                        &r.file,
+                        format!("guard `{g}` is not one of the `cases` of `{}`", el.id),
+                    ));
+                }
+            }
+        }
+        if block.pick == Pick::Any && !arrows.iter().any(|r| r.value.default) {
+            out.push(Finding::warning(
+                Code::DecisionDefault,
+                &e.file,
+                format!(
+                    "`{}` picks `any` but has no `default: true` outcome for when no guard holds",
+                    el.id
+                ),
             ));
         }
     }

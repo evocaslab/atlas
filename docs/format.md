@@ -41,6 +41,14 @@ fixtures in `crates/atlas/tests/samples/`.
   Mermaid export writes the same text (the slash is lost there), and `walk` takes it for an answer that matches no
   guard. One per decision, only out of an element tagged `decision` (finding `decision-default`). A decision may have
   any number of outcomes, each an arrow with its own `guard`.
+- `decision:` on an element tagged `decision`: `pick` (`one`, the default: exactly one guard holds; `first`: the guards
+  are tried in the order of `cases`, like if / else if; `any`: every guard that holds starts a path; `race`: the first
+  event to happen picks), `on` (what the guards test, in a few words) and `cases` (the guards in order; required for
+  `first`; each is the `guard` of one outcome arrow). A flow view shows `one of 3`, `first match of 3` and so on, with
+  `on`, in the node's tooltip; the Mermaid export numbers the guards of a `first` decision (`[1. letter]`). Findings:
+  `decision-pick` (a block on a non-decision), `decision-cases` (`first` without `cases`, a case with no arrow, a
+  guard outside `cases`), `decision-guard` (an outcome with neither `guard` nor `default: true`; warning), and
+  `decision-default` for `any` without a default (warning). `walk` does not yet fan out `any` or `race`.
 - View: `id`, `title`, `include`, `exclude`, optional `direction` (`LR RL TB BT`; flowchart and state views), optional
   `wrap` (see "Long chains" below), optional `covers`.
 - Icons: an element's `icon` puts a small drawing in its box: the name of a drawn icon (`check`, `cross`, `pencil`,

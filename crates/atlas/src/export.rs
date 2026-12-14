@@ -17,7 +17,7 @@ mod mermaid_flow;
 pub use likec4::likec4;
 pub use mermaid::mermaid;
 
-use crate::model::{Direction, Element, Kind, LineStyle, Relation, View, ViewStyle, Wrap};
+use crate::model::{Direction, Element, Kind, LineStyle, Pick, Relation, View, ViewStyle, Wrap};
 use crate::query::Index;
 
 /// Why an export could not run.
@@ -488,14 +488,17 @@ fn flow_shape(e: &Element, state: bool) -> FlowShape {
 }
 
 /// The words on an arrow: `label [guard] / action`, each part in `lang` when the files have it.
-fn arrow_text(rel: &Relation, lang: Option<&str>) -> String {
+///
+/// `order` is the place of the guard among the `cases` of a `pick: first` decision; it is written before the guard.
+fn arrow_text(rel: &Relation, lang: Option<&str>, order: Option<usize>) -> String {
     let mut parts: Vec<String> = Vec::new();
     let label = say(&rel.labels, lang, rel.label.as_deref().unwrap_or_default());
     if !label.is_empty() {
         parts.push(label.to_owned());
     }
     if let Some(g) = &rel.guard {
-        parts.push(format!("[{}]", say(&rel.guard_labels, lang, g)));
+        let number = order.map_or_else(String::new, |n| format!("{n}. "));
+        parts.push(format!("[{number}{}]", say(&rel.guard_labels, lang, g)));
     } else if rel.default {
         let word = if lang == Some("uk") {
             "інакше"
@@ -551,6 +554,33 @@ fn finish_lanes(r: &Resolved<'_>, lanes: &mut [FlowLane]) {
     }
 }
 
+/// The place (from 1) of an outcome's guard among the `cases` of its `pick: first` decision, else none.
+fn case_number(r: &Resolved<'_>, rel: &Relation) -> Option<usize> {
+    let block = r.elements.get(rel.from.as_str())?.decision.as_ref()?;
+    if block.pick != Pick::First {
+        return None;
+    }
+    let guard = rel.guard.as_deref()?.to_lowercase();
+    block
+        .cases
+        .iter()
+        .position(|c| c.to_lowercase() == guard)
+        .map(|i| i + 1)
+}
+
+/// The tooltip of a decision: how it picks and what it tests, in words.
+fn decision_tip(r: &Resolved<'_>, e: &Element) -> Option<String> {
+    let block = e.decision.as_ref()?;
+    let outcomes = r.relations.iter().filter(|x| x.from == e.id).count();
+    let badge = block.pick.badge(outcomes);
+    Some(
+        block
+            .on
+            .as_ref()
+            .map_or_else(|| badge.clone(), |on| format!("{badge}, on {on}")),
+    )
+}
+
 /// The arrows of a flowchart view.
 fn flow_edges(r: &Resolved<'_>, lang: Option<&str>) -> Vec<FlowEdge> {
     r.relations
@@ -559,7 +589,7 @@ fn flow_edges(r: &Resolved<'_>, lang: Option<&str>) -> Vec<FlowEdge> {
             id: rel.id.clone(),
             from: rel.from.clone(),
             to: rel.to.clone(),
-            label: arrow_text(rel, lang),
+            label: arrow_text(rel, lang, case_number(r, rel)),
             dashed: rel.is_async,
             default: rel.default,
             kind: rel.kind.clone().unwrap_or_default(),
@@ -657,6 +687,7 @@ pub fn flow_chart(
             let see = if lang == Some("uk") { "див." } else { "see" };
             format!("{see}: {target}")
         });
+        let tip = tip.or_else(|| decision_tip(&r, e));
         nodes.push(FlowNode {
             id: (*id).to_owned(),
             text: say(&e.labels, lang, &e.name).to_owned(),

@@ -20,6 +20,17 @@
       ],
       "default": null
     },
+    "decision": {
+      "description": "A decision (tagged `decision`): how it picks an outcome and what it tests. Flow views show it as a badge in\nthe tooltip; `pick: first` numbers the guards in the Mermaid export.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Decision"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "description": {
       "description": "Free text.",
       "type": [
@@ -141,6 +152,33 @@
     "name"
   ],
   "$defs": {
+    "Decision": {
+      "description": "What a decision tests and how it picks: the `decision:` block of an element tagged `decision`.",
+      "type": "object",
+      "properties": {
+        "cases": {
+          "description": "The guards in the order they are tried; required for `pick: first`. Each is the `guard` of one outcome arrow.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "on": {
+          "description": "What the guards test, in a few words (UML `decisionInput`).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "pick": {
+          "description": "How the outcome is picked (`one` by default).",
+          "$ref": "#/$defs/Pick"
+        }
+      },
+      "additionalProperties": false
+    },
     "Kind": {
       "description": "What an element is, in C4 words.",
       "oneOf": [
@@ -193,6 +231,31 @@
       "required": [
         "kind",
         "ref"
+      ]
+    },
+    "Pick": {
+      "description": "How a decision picks its outcome.",
+      "oneOf": [
+        {
+          "description": "Exactly one guard holds (the default; UML decision, BPMN exclusive).",
+          "type": "string",
+          "const": "one"
+        },
+        {
+          "description": "The guards are tried in the order of `cases`; the first that holds wins (if / else if).",
+          "type": "string",
+          "const": "first"
+        },
+        {
+          "description": "Every guard that holds starts a path (BPMN inclusive).",
+          "type": "string",
+          "const": "any"
+        },
+        {
+          "description": "The first event to happen picks the path (BPMN event-based); the guards name events.",
+          "type": "string",
+          "const": "race"
+        }
       ]
     },
     "Source": {

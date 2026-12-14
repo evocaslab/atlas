@@ -90,6 +90,9 @@ codes! {
     KindTone => "kind-tone", "Use the `kind` words of the view's relations in `kind-tones`.";
     LaneOrder => "lane-order", "Use the lane names of the view's elements in `lane-order` and `lane-icons`.";
     DecisionDefault => "decision-default", "Keep one `default: true` arrow, out of a `decision` element.";
+    DecisionPick => "decision-pick", "Tag the element `decision`, or drop its `decision:` block.";
+    DecisionCases => "decision-cases", "Make `cases` and the guards of the outcome arrows list the same words (required for `pick: first`).";
+    DecisionGuard => "decision-guard", "Give each outcome arrow a `guard` or `default: true`.";
     DecisionOutcomes => "decision-outcomes", "Give the decision one arrow per outcome, at least two.";
     DeadEnd => "dead-end", "Add the next step or tag the node `final`.";
     ClosedCycle => "closed-cycle", "Add an exit from the cycle.";
