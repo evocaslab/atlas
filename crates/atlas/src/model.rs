@@ -124,6 +124,60 @@ pub struct Term {
     pub meaning: String,
 }
 
+/// How a decision picks its outcome.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Pick {
+    /// Exactly one guard holds (the default; UML decision, BPMN exclusive).
+    #[default]
+    One,
+    /// The guards are tried in the order of `cases`; the first that holds wins (if / else if).
+    First,
+    /// Every guard that holds starts a path (BPMN inclusive).
+    Any,
+    /// The first event to happen picks the path (BPMN event-based); the guards name events.
+    Race,
+}
+
+impl Pick {
+    /// The word in the file.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::One => "one",
+            Self::First => "first",
+            Self::Any => "any",
+            Self::Race => "race",
+        }
+    }
+
+    /// A short badge for `outcomes` arrows, in English (`one of 3`, `first match of 3`).
+    #[must_use]
+    pub fn badge(self, outcomes: usize) -> String {
+        match self {
+            Self::One => format!("one of {outcomes}"),
+            Self::First => format!("first match of {outcomes}"),
+            Self::Any => format!("any of {outcomes}"),
+            Self::Race => "first to happen".to_owned(),
+        }
+    }
+}
+
+/// What a decision tests and how it picks: the `decision:` block of an element tagged `decision`.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Decision {
+    /// How the outcome is picked (`one` by default).
+    #[serde(default)]
+    pub pick: Pick,
+    /// What the guards test, in a few words (UML `decisionInput`).
+    #[serde(default)]
+    pub on: Option<String>,
+    /// The guards in the order they are tried; required for `pick: first`. Each is the `guard` of one outcome arrow.
+    #[serde(default)]
+    pub cases: Vec<String>,
+}
+
 /// One element: a box in the diagrams.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -166,6 +220,10 @@ pub struct Element {
     /// draws nothing. A decision in a flow view shows `question` when this is not set.
     #[serde(default)]
     pub icon: Option<String>,
+    /// A decision (tagged `decision`): how it picks an outcome and what it tests. Flow views show it as a badge in
+    /// the tooltip; `pick: first` numbers the guards in the Mermaid export.
+    #[serde(default)]
+    pub decision: Option<Decision>,
     /// Flow and state views: the id of another view this step stands for (drawn with the UML call rake).
     #[serde(default)]
     pub calls: Option<String>,

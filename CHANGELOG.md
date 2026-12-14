@@ -44,6 +44,10 @@ All notable changes to this project are documented here. The format follows
 - A relation may say `default: true`: the `else` outcome of a decision, drawn with a slash and `[else]`, taken by
   `walk` for an unmatched answer, and checked by the new finding `decision-default`. In the library, `flow::FlowEdge`
   gained the field `default`.
+- An element tagged `decision` may carry a `decision:` block (`pick: one|first|any|race`, `on`, `cases`). A flow view
+  shows how it picks in the node's tooltip, `pick: first` numbers the guards in the Mermaid export, and the new
+  findings `decision-pick`, `decision-cases` and `decision-guard` check it. In the library, `model::Element` gained
+  `decision`. `walk` handling of `any` and `race` is not built yet.
 - Flow views may set `lane-order` and `lane-title` (with `lane-title-labels`): the swimlanes in a stated order, and a
   heading that says what they are. New finding `lane-order`. In the library, `flow::FlowChart` gained `lane_title`.
 
