@@ -3,7 +3,8 @@
 #![expect(clippy::unwrap_used, reason = "integration tests may panic")]
 
 use evocaslab_atlas::load::{self, Workspace};
-use evocaslab_atlas::{export, validate};
+use evocaslab_atlas::{export, validate, walk};
+use evocaslab_atlas_diagram::flow::render;
 
 fn element(id: &str, name: &str, tag: &str, extra: &str) -> (String, String) {
     (
@@ -159,4 +160,82 @@ fn one_leaves_the_guards_unnumbered() {
         export::mermaid(&depot("decision:\n  pick: one\n", "decision"), Some("flow")).unwrap();
     assert!(text.contains("[letter]"), "{text}");
     assert!(!text.contains("1. letter"), "{text}");
+}
+
+fn picture(ws: &Workspace) -> String {
+    render(&export::flow_chart(ws, "flow", None, false).unwrap())
+}
+
+#[test]
+fn the_picture_says_under_the_question_what_is_tested_and_how_it_picks() {
+    let svg = picture(&depot(FIRST, "decision"));
+    for tag in svg.split("<text ").skip(1) {
+        let attrs = tag.split_once('>').unwrap().0;
+        assert_eq!(attrs.matches("class=").count(), 1, "{attrs}");
+    }
+    assert!(svg.contains(">on weight and girth</text>"), "{svg}");
+    assert!(svg.contains(">first match of 3</text>"), "{svg}");
+}
+
+#[test]
+fn two_outcomes_and_a_default_render_and_convert() {
+    let files = vec![
+        (
+            "atlas.yaml".to_owned(),
+            "format: atlas/0\nworkspace: t\n".to_owned(),
+        ),
+        (
+            "elements/f.yaml".to_owned(),
+            "id: f\nkind: component\nname: F\n".to_owned(),
+        ),
+        (
+            "views/flow.yaml".to_owned(),
+            "id: flow\ntitle: F\ninclude: [\"parent = f\"]\nstyle: flow\n".to_owned(),
+        ),
+        element("f.paid", "Paid?", "decision", "decision:\n  pick: one\n"),
+        element("f.ship", "Ship", "final", ""),
+        element("f.wait", "Wait", "final", ""),
+        relation("f.paid", "f.ship", "guard: yes\n"),
+        relation("f.paid", "f.wait", "default: true\n"),
+    ];
+    let ws = load::load_texts(&files).unwrap().0;
+    let svg = picture(&ws);
+    assert!(svg.contains(">one of 2</text>"), "{svg}");
+    let text = export::mermaid(&ws, Some("flow")).unwrap();
+    assert!(text.contains("one of 2"), "{text}");
+    assert!(text.contains("[yes]") && text.contains("[else]"), "{text}");
+}
+
+#[test]
+fn the_box_export_writes_each_outcome_on_its_arrow() {
+    let text = export::likec4(&depot(FIRST, "decision"), Some("flow")).unwrap();
+    assert!(text.contains("'[1. letter]'"), "{text}");
+    assert!(text.contains("'[2. small]'"), "{text}");
+    assert!(text.contains("'[else]'"), "{text}");
+}
+
+fn answers(list: &str) -> walk::Answers {
+    walk::parse_answers(&[format!("size={list}")]).unwrap()
+}
+
+#[test]
+fn walk_takes_a_numbered_guard_of_a_first_decision_by_its_name() {
+    let got = walk::walk(&depot(FIRST, "decision"), "flow", &answers("small")).unwrap();
+    assert_eq!(got.end, walk::End::Final("Van".to_owned()), "{got:?}");
+}
+
+#[test]
+fn walk_fans_out_every_answer_of_an_any_decision() {
+    let any = depot("decision:\n  pick: any\n", "decision");
+    let got = walk::walk(&any, "flow", &answers("letter,small")).unwrap();
+    assert!(
+        got.lines
+            .iter()
+            .any(|l| l == "Parcel size? -> letter + small"),
+        "{got:?}"
+    );
+    assert!(got.lines.iter().any(|l| l == "Post"), "{got:?}");
+    assert!(got.lines.iter().any(|l| l == "Van"), "{got:?}");
+    let none = walk::walk(&any, "flow", &answers("pallet")).unwrap();
+    assert_eq!(none.end, walk::End::Final("Freight".to_owned()), "{none:?}");
 }

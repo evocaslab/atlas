@@ -150,6 +150,9 @@ pub struct FlowNode {
     /// The name of a drawn icon (in [`crate::icons::ICONS`]) shown in the box; a shape without words shows none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
+    /// Short lines drawn small under the text of a decision (what it tests, how it picks); other shapes draw none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub detail: Vec<String>,
 }
 
 /// One arrow.

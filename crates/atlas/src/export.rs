@@ -555,8 +555,8 @@ fn finish_lanes(r: &Resolved<'_>, lanes: &mut [FlowLane]) {
 }
 
 /// The place (from 1) of an outcome's guard among the `cases` of its `pick: first` decision, else none.
-fn case_number(r: &Resolved<'_>, rel: &Relation) -> Option<usize> {
-    let block = r.elements.get(rel.from.as_str())?.decision.as_ref()?;
+fn case_number(from: Option<&Element>, rel: &Relation) -> Option<usize> {
+    let block = from?.decision.as_ref()?;
     if block.pick != Pick::First {
         return None;
     }
@@ -581,6 +581,22 @@ fn decision_tip(r: &Resolved<'_>, e: &Element) -> Option<String> {
     )
 }
 
+/// The text of an outcome arrow (`label [guard] / action`, `else` for the default) for the box exports, which draw
+/// no decision: `None` for a relation that is no outcome, so it keeps their plain label.
+fn outcome_text(from: Option<&Element>, rel: &Relation) -> Option<String> {
+    (rel.guard.is_some() || rel.default).then(|| arrow_text(rel, None, case_number(from, rel)))
+}
+
+/// The lines under a decision in the picture: what it tests, then how it picks.
+fn decision_detail(r: &Resolved<'_>, e: &Element) -> Vec<String> {
+    let Some(block) = e.decision.as_ref() else {
+        return Vec::new();
+    };
+    let outcomes = r.relations.iter().filter(|x| x.from == e.id).count();
+    let on = block.on.iter().map(|on| format!("on {on}"));
+    on.chain([block.pick.badge(outcomes)]).collect()
+}
+
 /// The arrows of a flowchart view.
 fn flow_edges(r: &Resolved<'_>, lang: Option<&str>) -> Vec<FlowEdge> {
     r.relations
@@ -589,7 +605,11 @@ fn flow_edges(r: &Resolved<'_>, lang: Option<&str>) -> Vec<FlowEdge> {
             id: rel.id.clone(),
             from: rel.from.clone(),
             to: rel.to.clone(),
-            label: arrow_text(rel, lang, case_number(r, rel)),
+            label: arrow_text(
+                rel,
+                lang,
+                case_number(r.elements.get(rel.from.as_str()).copied(), rel),
+            ),
             dashed: rel.is_async,
             default: rel.default,
             kind: rel.kind.clone().unwrap_or_default(),
@@ -701,6 +721,7 @@ pub fn flow_chart(
             calls: e.calls.is_some() || tagged(e, &["call"]),
             tip,
             icon: flow_icon(e, state),
+            detail: decision_detail(&r, e),
         });
     }
     let edges = flow_edges(&r, lang);

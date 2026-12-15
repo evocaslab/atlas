@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-use super::{ExportError, resolve, select};
+use super::{ExportError, outcome_text, resolve, select};
 use crate::load::Workspace;
 use crate::model::{Kind, Relation};
 use crate::query::Index;
@@ -124,13 +124,20 @@ pub fn likec4(ws: &Workspace, only: Option<&str>) -> Result<String, ExportError>
     relations.sort_by(|a, b| a.id.cmp(&b.id));
     out.push('\n');
     for r in relations {
-        let label = r.label.as_deref().unwrap_or("");
+        let from = ws
+            .elements
+            .iter()
+            .find(|e| e.value.id == r.from)
+            .map(|d| &d.value);
+        let label = outcome_text(from, r)
+            .or_else(|| r.label.clone())
+            .unwrap_or_default();
         write!(
             out,
             "  {} -> {} '{}'",
             c4_path(ws, &r.from),
             c4_path(ws, &r.to),
-            c4_text(label)
+            c4_text(&label)
         )
         .unwrap_or_default();
         let mut body = Vec::new();

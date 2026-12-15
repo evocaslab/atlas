@@ -7,7 +7,7 @@ use evocaslab_atlas_diagram::flow::{FlowChart, Shape};
 
 use crate::export::flow_chart;
 use crate::load::{Code, Doc, Finding, Workspace};
-use crate::model::{View, ViewStyle};
+use crate::model::{Pick, View, ViewStyle};
 
 /// Most nodes a walk visits before it stops (a loop with answers that never leave it).
 const MAX_STEPS: usize = 500;
@@ -97,6 +97,89 @@ fn bare(label: &str) -> &str {
         .trim()
 }
 
+/// The guard on an arrow's text; `numbered` drops the `1. ` a `pick: first` decision writes before it.
+fn guard_of(label: &str, numbered: bool) -> &str {
+    let text = bare(label);
+    match text.split_once(". ") {
+        Some((n, rest)) if numbered && n.chars().all(|c| c.is_ascii_digit()) => rest,
+        _ => text,
+    }
+}
+
+/// Whether the arrow's guard starts with `lower` (an answer in lower case).
+fn answers_to(label: &str, lower: &str, numbered: bool) -> bool {
+    guard_of(label, numbered).to_lowercase().starts_with(lower)
+}
+
+/// The arrow an answer names: an exact guard, else the one guard that starts with it (`no` for `no: back to worker`).
+fn arrow_for<'a>(
+    arrows: &[(&'a str, &'a str, bool)],
+    want: &str,
+    numbered: bool,
+) -> Option<(&'a str, &'a str, bool)> {
+    let lower = want.to_lowercase();
+    let exact = arrows
+        .iter()
+        .find(|a| guard_of(a.1, numbered).eq_ignore_ascii_case(want));
+    let mut starts = arrows.iter().filter(|a| answers_to(a.1, &lower, numbered));
+    exact
+        .or_else(|| starts.next().filter(|_| starts.next().is_none()))
+        .copied()
+}
+
+fn no_arrow(decision: &str, want: &str, arrows: &[(&str, &str, bool)]) -> String {
+    let known: Vec<&str> = arrows.iter().map(|a| bare(a.1)).collect();
+    format!(
+        "`{decision}` has no arrow `{want}`; its arrows are: {}",
+        known.join(", ")
+    )
+}
+
+/// An arrow of [`outgoing`]: (target, label, is the default).
+type Arrow<'a> = (&'a str, &'a str, bool);
+
+/// The arrows a decision takes with the answers `left` for it, `None` when it has none left. A `pick: any` decision
+/// takes one arrow per answer (all of its answers at once), every other decision takes the next answer's arrow. An
+/// answer that no guard takes goes to the `else` outcome.
+fn decide<'a>(
+    at: &str,
+    decision: &str,
+    arrows: &[Arrow<'a>],
+    pick: Pick,
+    left: &mut Answers,
+) -> Result<Option<Vec<Arrow<'a>>>, String> {
+    let queue = left.iter_mut().find(|(k, _)| matches_key(at, k));
+    let wants: Vec<String> = match queue {
+        Some((_, q)) if pick == Pick::Any => q.drain(..).collect(),
+        Some((_, q)) => q.pop_front().into_iter().collect(),
+        None => Vec::new(),
+    };
+    if wants.is_empty() {
+        return Ok(None);
+    }
+    let numbered = pick == Pick::First;
+    let mut taken: Vec<Arrow<'a>> = Vec::new();
+    let mut unmatched: Vec<&str> = Vec::new();
+    for want in &wants {
+        match arrow_for(arrows, want, numbered) {
+            Some(a) if !taken.contains(&a) => taken.push(a),
+            Some(_) => {}
+            None => unmatched.push(want),
+        }
+    }
+    let fallback = arrows.iter().find(|a| a.2).copied();
+    if let Some(&want) = unmatched.first() {
+        // An answer that fits several guards is not an answer for `else`.
+        let lower = want.to_lowercase();
+        let ambiguous = arrows.iter().any(|a| answers_to(a.1, &lower, numbered));
+        match fallback {
+            Some(a) if taken.is_empty() && !ambiguous => taken.push(a),
+            _ => return Err(no_arrow(decision, want, arrows)),
+        }
+    }
+    Ok(Some(taken))
+}
+
 /// Follow one path through a flow view, picking each decision's arrow from `answers`.
 ///
 /// # Errors
@@ -149,37 +232,29 @@ pub fn walk(ws: &Workspace, view: &str, answers: &Answers) -> Result<Walk, Strin
                 });
                 break;
             }
+            let pick = ws
+                .elements
+                .iter()
+                .find(|e| e.value.id == at)
+                .and_then(|e| e.value.decision.as_ref())
+                .map_or(Pick::One, |d| d.pick);
             if n.shape == Shape::Decision {
-                let want = left
-                    .iter_mut()
-                    .find(|(k, _)| matches_key(&at, k))
-                    .and_then(|(_, q)| q.pop_front());
-                let Some(want) = want else {
+                let Some(taken) = decide(&at, &n.text, &arrows, pick, &mut left)? else {
                     lines.push(n.text.clone());
                     ends.push(End::NeedsAnswer(at.clone()));
                     break;
                 };
-                // An exact guard, else the one guard that starts with the answer (`no` for `no: back to worker`).
-                let lower = want.to_lowercase();
-                let starts: Vec<_> = arrows
-                    .iter()
-                    .filter(|(_, l, _)| bare(l).to_lowercase().starts_with(&lower))
-                    .collect();
-                let found = arrows
-                    .iter()
-                    .find(|(_, l, _)| bare(l).eq_ignore_ascii_case(&want))
-                    .or_else(|| (starts.len() == 1).then(|| starts[0]))
-                    // No guard takes the answer: the `else` outcome does.
-                    .or_else(|| starts.is_empty().then(|| arrows.iter().find(|a| a.2)).flatten());
-                let Some(&(to, label, _)) = found else {
-                    let known: Vec<&str> = arrows.iter().map(|(_, l, _)| bare(l)).collect();
-                    return Err(format!(
-                        "`{}` has no arrow `{want}`; its arrows are: {}",
-                        n.text,
-                        known.join(", ")
-                    ));
+                let names: Vec<&str> = taken.iter().map(|a| bare(a.1)).collect();
+                lines.push(format!("{} -> {}", n.text, names.join(" + ")));
+                if taken.len() > 1 {
+                    forks.push(format!("{}: {}", n.text, names.join(", ")));
+                }
+                for (to, ..) in taken.iter().skip(1).rev() {
+                    todo.push((*to).to_owned());
+                }
+                let Some(&(to, ..)) = taken.first() else {
+                    break;
                 };
-                lines.push(format!("{} -> {}", n.text, bare(label)));
                 to.clone_into(&mut at);
             } else if let [(to, _, _)] = arrows.as_slice() {
                 lines.push(n.text.clone());

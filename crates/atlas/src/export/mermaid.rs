@@ -3,7 +3,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-use super::{ExportError, Resolved, flow_chart, is_flow_view, mermaid_flow, resolve, select, tree};
+use super::{
+    ExportError, Resolved, flow_chart, is_flow_view, mermaid_flow, outcome_text, resolve, select,
+    tree,
+};
 use crate::load::Workspace;
 use crate::model::{Direction, Element, Kind, ViewStyle};
 use crate::query::Index;
@@ -100,7 +103,9 @@ fn mermaid_view(r: &Resolved<'_>) -> String {
     out.push('\n');
     for rel in &r.relations {
         let arrow = if rel.is_async { "-.->" } else { "-->" };
-        let text = match (&rel.label, &rel.tech) {
+        let from = r.elements.get(rel.from.as_str()).copied();
+        let label = outcome_text(from, rel).or_else(|| rel.label.clone());
+        let text = match (&label, &rel.tech) {
             (Some(l), Some(t)) => Some(format!("{} [{}]", mm_text(l), mm_text(t))),
             (Some(l), None) => Some(mm_text(l)),
             (None, Some(t)) => Some(format!("[{}]", mm_text(t))),
