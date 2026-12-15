@@ -3,6 +3,7 @@
 //! Work happens in an abstract frame: `r` runs along the ranks (down for `TB`, right for `LR`), `c` across them.
 //! The picture is turned into x/y only when it is written.
 
+use crate::svg::BORDER_STRONG;
 use std::collections::BTreeMap;
 
 use super::{
@@ -873,7 +874,7 @@ fn draw(
         let d = path_d(&phys);
         emit!(
             edges_svg,
-            r#"<path d="{d}" fill="none" stroke="{LINE}" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>"#
+            r#"<path d="{d}" fill="none" stroke="{LINE}" stroke-width="{BORDER_STRONG}" stroke-linejoin="round" marker-end="url(#head)"/>"#
         );
         for &(x, y) in &phys {
             bounds.add(x, y);
@@ -901,7 +902,7 @@ fn draw(
         let d = path_d(&phys);
         emit!(
             edges_svg,
-            r#"<path d="{d}" fill="none" stroke="{LINE}" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>"#
+            r#"<path d="{d}" fill="none" stroke="{LINE}" stroke-width="{BORDER_STRONG}" stroke-linejoin="round" marker-end="url(#head)"/>"#
         );
         for &(x, y) in &phys {
             bounds.add(x, y);
@@ -1068,17 +1069,17 @@ fn shape_svg(shape: Shape, cx: i32, cy: i32, w: i32, h: i32) -> String {
     let (x, y) = (cx - w / 2, cy - h / 2);
     match shape {
         Shape::Process => format!(
-            r##"<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/>"##
+            r##"<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="{BORDER_STRONG}"/>"##
         ),
         Shape::State => format!(
-            r##"<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/>"##
+            r##"<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="{BORDER_STRONG}"/>"##
         ),
         Shape::Terminal => format!(
-            r##"<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{}" fill="#E6F4EA" stroke="#2E7D32" stroke-width="1.5"/>"##,
+            r##"<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{}" fill="#E6F4EA" stroke="#2E7D32" stroke-width="{BORDER_STRONG}"/>"##,
             h / 2
         ),
         Shape::Decision => format!(
-            r##"<polygon points="{cx},{} {},{cy} {cx},{} {},{cy}" fill="#FFF4D6" stroke="#A06A00" stroke-width="1.5"/>"##,
+            r##"<polygon points="{cx},{} {},{cy} {cx},{} {},{cy}" fill="#FFF4D6" stroke="#A06A00" stroke-width="{BORDER_STRONG}"/>"##,
             cy - h / 2,
             cx + w / 2,
             cy + h / 2,
@@ -1086,7 +1087,7 @@ fn shape_svg(shape: Shape, cx: i32, cy: i32, w: i32, h: i32) -> String {
         ),
         Shape::Start => format!(r#"<circle cx="{cx}" cy="{cy}" r="9" fill="{INK}"/>"#),
         Shape::End => format!(
-            r##"<circle cx="{cx}" cy="{cy}" r="10" fill="#FFFFFF" stroke="{INK}" stroke-width="1.5"/><circle cx="{cx}" cy="{cy}" r="5.5" fill="{INK}"/>"##
+            r##"<circle cx="{cx}" cy="{cy}" r="10" fill="#FFFFFF" stroke="{INK}" stroke-width="{BORDER_STRONG}"/><circle cx="{cx}" cy="{cy}" r="5.5" fill="{INK}"/>"##
         ),
     }
 }

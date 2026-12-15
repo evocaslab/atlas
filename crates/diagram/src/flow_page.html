@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="light dark">
 <title>@@TITLE@@</title>
 <style>
-:root{--bg:#fff;--ink:#1a202c;--muted:#4a5568;--line:#a0aec0;--accent:#0b5cad;--btn:#eef1f5;--dim:.16}
+:root{--bg:#fff;--ink:#1a202c;--muted:#4a5568;--line:#a0aec0;--accent:#0b5cad;--btn:#eef1f5;--dim:.55}
 @media (prefers-color-scheme:dark){:root{--bg:#0f141a;--ink:#e6edf3;--muted:#a9b4c2;--line:#4a5568;--accent:#79b8ff;--btn:#1b222c}}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif}
 header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
@@ -22,7 +22,7 @@ button:focus-visible,.m-node:focus-visible,.m-lane:focus-visible{outline:3px sol
 .m-node:focus-visible,.m-lane:focus-visible{outline:3px solid var(--accent)}
 /* highlight: everything off the path fades, the chosen box and the path keep their colours */
 svg.hl .m-node:not(.lit),svg.hl .m-edge:not(.lit){opacity:var(--dim)}
-.m-node.sel>:not(title):first-of-type{stroke:var(--accent)!important;stroke-width:3.5!important}
+.m-node.sel>:not(title):first-of-type{stroke:var(--accent)!important;stroke-width:2!important}
 .m-edge.lit path{stroke:var(--accent)!important;stroke-width:2.2}
 .m-edge.lit polygon,.m-edge.lit path[fill]:not([fill=none]){fill:var(--accent)!important}
 /* a folded lane: one dashed box */

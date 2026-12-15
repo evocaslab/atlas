@@ -67,6 +67,8 @@ All notable changes to this project are documented here. The format follows
   panel now writes `lang: uk` and clears the line for English.
 - The page's toolbar, panels and dialogs are written in English in the HTML; the in-browser dictionary now turns
   English into Ukrainian and runs only when the page language is Ukrainian.
+- Calmer highlight in interactive flowcharts: the chosen box has a 2 px border and the rest fades to 55 % opacity, so
+  its text stays readable.
 
 ### Security
 

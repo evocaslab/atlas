@@ -1,5 +1,6 @@
 //! Sequence diagram: participants across the top, a lifeline each, messages and notes in time order.
 
+use crate::svg::BORDER_STRONG;
 use std::collections::BTreeMap;
 
 use super::{
@@ -141,7 +142,7 @@ fn draw_rows(rows: &[Row], xs: &[i32], head_h: i32, mut max_x: i32) -> Body {
                     let x0 = xs[*from];
                     emit!(
                         svg,
-                        r#"<path d="M{x0},{ay} L{},{ay} L{},{} L{x0},{}" fill="none" stroke="{LINE}" stroke-width="1.5"{dash} marker-end="url(#{marker})"/>"#,
+                        r#"<path d="M{x0},{ay} L{},{ay} L{},{} L{x0},{}" fill="none" stroke="{LINE}" stroke-width="{BORDER_STRONG}"{dash} marker-end="url(#{marker})"/>"#,
                         x0 + SELF_W,
                         x0 + SELF_W,
                         ay + SELF_H,
@@ -155,7 +156,7 @@ fn draw_rows(rows: &[Row], xs: &[i32], head_h: i32, mut max_x: i32) -> Body {
                     let (x1, x2) = (xs[*from], xs[*to]);
                     emit!(
                         svg,
-                        r#"<path d="M{x1},{ay} L{x2},{ay}" fill="none" stroke="{LINE}" stroke-width="1.5"{dash} marker-end="url(#{marker})"/>"#
+                        r#"<path d="M{x1},{ay} L{x2},{ay}" fill="none" stroke="{LINE}" stroke-width="{BORDER_STRONG}"{dash} marker-end="url(#{marker})"/>"#
                     );
                     svg.push_str(&text_block(
                         i32::midpoint(x1, x2),
@@ -210,7 +211,7 @@ pub(super) fn render(b: &Behavior) -> String {
         for top in [0, end] {
             emit!(
                 frame,
-                r##"<g id="p-{id}-{top}"><rect x="{}" y="{top}" width="{}" height="{head_h}" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="1.5"/>"##,
+                r##"<g id="p-{id}-{top}"><rect x="{}" y="{top}" width="{}" height="{head_h}" rx="4" fill="#EEF3FA" stroke="#3B5B8C" stroke-width="{BORDER_STRONG}"/>"##,
                 xs[i] - head_w[i] / 2,
                 head_w[i],
                 id = esc(&p.id)
