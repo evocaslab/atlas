@@ -7,9 +7,9 @@ use std::fmt::Write as _;
 
 use super::seat;
 use super::{
-    COMPOSITE_PAD, CORNER, Corners, Direction, Drawing, FONT, FlowChart, LINE, Line, MARGIN, Role,
-    Shape, TEXT, Theme, Tree, bounds, count, dark_style, escape, kinds, line_paint, lines,
-    own_start, paint, plain, size::ICON, widest,
+    COMPOSITE_PAD, CORNER, Corners, Direction, Drawing, FONT, FlowChart, FlowNode, LINE, Line,
+    MARGIN, Role, Shape, TEXT, Theme, Tree, bounds, count, dark_style, escape, kinds, line_paint,
+    lines, own_start, paint, plain, size::ICON, widest,
 };
 use crate::metrics;
 
@@ -88,6 +88,57 @@ fn text_block(
             );
         }
         out.push_str("</text>");
+    }
+}
+
+/// The icon and the words of one box; a decision's detail lines end `lines` and are drawn smaller and lighter, so
+/// the question reads first.
+fn box_text(out: &mut String, node: &FlowNode, lines: &[String], (x, y): (i32, i32), theme: Theme) {
+    let decision = node.shape == Shape::Decision;
+    let mut tx = if node.calls { x - 8 } else { x };
+    let mut ty = y;
+    if let Some(name) = &node.icon {
+        if decision {
+            let top = y - (count(lines.len()) * LINE + ICON) / 2;
+            icon(out, name, (x - 8, top), theme);
+            ty += ICON / 2;
+        } else {
+            tx += ICON / 2;
+            let left = tx - widest(lines) / 2 - ICON;
+            icon(out, name, (left, y - 8), theme);
+        }
+    }
+    let small = if decision {
+        node.detail.len().min(lines.len())
+    } else {
+        0
+    };
+    let (words, detail) = lines.split_at(lines.len() - small);
+    if detail.is_empty() {
+        text_block(out, (tx, ty), "middle", words, false, theme);
+        return;
+    }
+    let top = ty - (count(lines.len()) - 1) * LINE / 2;
+    let middle = top + (count(words.len()) - 1) * LINE / 2;
+    text_block(out, (tx, middle), "middle", words, false, theme);
+    detail_block(
+        out,
+        (tx, top + count(words.len()) * LINE + 4),
+        detail,
+        theme,
+    );
+}
+
+/// The small lines under a decision's question, one baseline per [`LINE`] from `y`.
+fn detail_block(out: &mut String, (x, y): (i32, i32), lines: &[String], theme: Theme) {
+    for (i, line) in lines.iter().enumerate() {
+        put!(
+            out,
+            r#"<text x="{x}" y="{}" text-anchor="middle" font-size="10" font-style="italic" opacity="0.8"{}>{}</text>"#,
+            y + count(i) * LINE,
+            paint(Role::Ink, theme),
+            escape(line)
+        );
     }
 }
 
@@ -453,20 +504,7 @@ fn draw_boxes(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, 
         }
         shape_svg(out, node.shape, (x, y, b.w, b.h), theme);
         if !node.shape.wordless() {
-            let mut tx = if node.calls { x - 8 } else { x };
-            let mut ty = y;
-            if let Some(name) = &node.icon {
-                if node.shape == Shape::Decision {
-                    let top = y - (count(b.lines.len()) * LINE + ICON) / 2;
-                    icon(out, name, (x - 8, top), theme);
-                    ty += ICON / 2;
-                } else {
-                    tx += ICON / 2;
-                    let left = tx - widest(&b.lines) / 2 - ICON;
-                    icon(out, name, (left, y - 8), theme);
-                }
-            }
-            text_block(out, (tx, ty), "middle", &b.lines, false, theme);
+            box_text(out, node, &b.lines, (x, y), theme);
         }
         if node.calls {
             rake(out, x + b.w / 2 - 12, y + b.h / 2 - 11, theme);

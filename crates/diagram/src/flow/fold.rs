@@ -69,6 +69,7 @@ pub fn fold(chart: &FlowChart, ids: &[String]) -> FlowChart {
                 calls: false,
                 tip: None,
                 icon: None,
+                detail: Vec::new(),
             };
             (members, rep)
         } else if out.nodes.iter().any(|n| n.parent.as_ref() == Some(id)) {

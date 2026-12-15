@@ -41,8 +41,14 @@ fn size_of(node: &FlowNode, sideways: bool, degree: usize) -> Boxed {
         Shape::Decision => {
             // The text rectangle has to fit in the diamond: tw / w + th / h <= 1. Try a few wraps, keep the smallest.
             let mut best: Option<Boxed> = None;
+            let detail: Vec<String> = node.detail.iter().map(|d| plain(d)).collect();
+            let filled = |max| {
+                let mut lines = wrap(&text, max);
+                lines.extend(detail.iter().cloned());
+                lines
+            };
             for max in [110, 140, 170, 210, 260] {
-                let lines = wrap(&text, max);
+                let lines = filled(max);
                 let tw = widest(&lines);
                 let th = count(lines.len()) * LINE + icon;
                 let w = (tw * 5 / 3 + 24).max(110);
@@ -53,7 +59,7 @@ fn size_of(node: &FlowNode, sideways: bool, degree: usize) -> Boxed {
                 }
             }
             best.unwrap_or_else(|| {
-                let lines = wrap(&text, 140);
+                let lines = filled(140);
                 let w = widest(&lines) * 5 / 3 + 24;
                 let h = (count(lines.len()) * LINE + icon) * 5 / 2 + 8;
                 Boxed { lines, w, h }

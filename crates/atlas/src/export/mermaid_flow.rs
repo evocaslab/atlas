@@ -32,7 +32,13 @@ fn activity_node(n: &FlowNode) -> (String, &'static str) {
     match n.shape {
         Shape::Initial => (format!("{id}((\" \"))"), "dot"),
         Shape::Final => (format!("{id}(((\" \")))"), "dot"),
-        Shape::Decision => (format!("{id}{{\"{text}\"}}"), "service"),
+        Shape::Decision => {
+            let mut words = text;
+            for d in &n.detail {
+                write!(words, "<br/><small>{}</small>", mm_text(d)).unwrap_or_default();
+            }
+            (format!("{id}{{\"{words}\"}}"), "service")
+        }
         Shape::Merge => (format!("{id}{{\" \"}}"), "service"),
         Shape::Bar => (format!("{id}[\" \"]"), "bar"),
         Shape::Terminal => (format!("{id}([\"{text}\"])"), "service"),

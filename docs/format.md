@@ -38,17 +38,19 @@ fixtures in `crates/atlas/tests/samples/`.
   named after its label line.
 - `default: true` marks the outcome of a decision that is taken when no guard holds (if / else, the `default` case of
   a switch). Flowchart views draw a slash across the arrow near its start, where no other arrow shares the line, and write `[else]` when it has no `guard`; the
-  Mermaid export writes the same text (the slash is lost there), and `walk` takes it for an answer that matches no
+  Mermaid and LikeC4 exports write the same text (the slash is lost there), and `walk` takes it for an answer that matches no
   guard. One per decision, only out of an element tagged `decision` (finding `decision-default`). A decision may have
   any number of outcomes, each an arrow with its own `guard`.
 - `decision:` on an element tagged `decision`: `pick` (`one`, the default: exactly one guard holds; `first`: the guards
   are tried in the order of `cases`, like if / else if; `any`: every guard that holds starts a path; `race`: the first
   event to happen picks), `on` (what the guards test, in a few words) and `cases` (the guards in order; required for
-  `first`; each is the `guard` of one outcome arrow). A flow view shows `one of 3`, `first match of 3` and so on, with
-  `on`, in the node's tooltip; the Mermaid export numbers the guards of a `first` decision (`[1. letter]`). Findings:
+  `first`; each is the `guard` of one outcome arrow). A flow view writes `on ...` and `one of 3`, `first match of 3`
+  and so on small under the question (and in the tooltip), and numbers the guards of a `first` decision
+  (`[1. letter]`). Findings:
   `decision-pick` (a block on a non-decision), `decision-cases` (`first` without `cases`, a case with no arrow, a
   guard outside `cases`), `decision-guard` (an outcome with neither `guard` nor `default: true`; warning), and
-  `decision-default` for `any` without a default (warning). `walk` does not yet fan out `any` or `race`.
+  `decision-default` for `any` without a default (warning). `walk` starts a path for every answer of an `any`
+  decision (`size=letter,small`; none matching takes `else`) and follows the one answered outcome of a `race`.
 - View: `id`, `title`, `include`, `exclude`, optional `direction` (`LR RL TB BT`; flowchart and state views), optional
   `wrap` (see "Long chains" below), optional `covers`.
 - Icons: an element's `icon` puts a small drawing in its box: the name of a drawn icon (`check`, `cross`, `pencil`,
@@ -99,6 +101,20 @@ for a phone. A line over a row break goes down a lane on the right, back under t
 left. A box nothing points to sits in the column before the first box it feeds. A container that spans two rows has one
 frame in each. Flowchart and state views do not wrap yet: `render` says so and draws them as before. `export diagram`
 carries a number, not a shape.
+
+## What each format keeps
+
+| Meaning | `render` (SVG, HTML) | Mermaid flowchart | Mermaid state | LikeC4 (and box views in Mermaid) |
+| --- | --- | --- | --- | --- |
+| Outcomes and guards | arrows with labels | same | same | labels on plain arrows |
+| Default outcome | slash and `[else]` | `[else]`, no slash | `[else]`, no slash | `[else]`, no slash |
+| `pick` and `on` | under the question and in the tooltip | inside the diamond | lost (a `<<choice>>` holds no text) | lost |
+| `first` order | numbered guards | numbered guards | numbered guards | numbered guards |
+| Decision shape and icon | diamond, icon | diamond, no icon | choice, no icon | lost: an ordinary element |
+| Arrow `kind` colours | colour and legend | classes | lost or named in the label | lost |
+
+No export expands one block into several: a target that cannot say something drops it, as listed. `export diagram`
+is the box view's own file format and carries no decision meaning. PlantUML activity export is not built.
 
 ## Several pictures on one page
 

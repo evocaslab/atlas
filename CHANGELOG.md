@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- A `decision:` block is now readable in the picture: what it tests and how it picks stand under the question, in the
+  SVG and in the Mermaid flowchart. LikeC4 and Mermaid box views write each outcome's guard and `[else]` on its arrow.
+- `walk` starts a path for every answer of a `pick: any` decision, and takes a numbered guard of a `pick: first` one
+  by its name.
 - Flow views: arrow colours mean something. A kind that says how it went (`pass`, `refused`, `retry` and the like)
   is green, red or orange; a view's `kind-tones` sets it for any kind; other kinds never take those colours. New
   finding `kind-tone`. In the library, `flow::FlowChart` gained `tones` and `model::View` gained `kind_tones`.
