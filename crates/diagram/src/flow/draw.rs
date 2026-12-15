@@ -12,11 +12,12 @@ use super::{
     lines, own_start, paint, plain, size::ICON, widest,
 };
 use crate::metrics;
+use crate::svg::{BORDER, BORDER_STRONG};
 
 fn diamond(cx: i32, cy: i32, w: i32, h: i32, attrs: &str) -> String {
     let (hw, hh) = (w / 2, h / 2);
     format!(
-        r#"<polygon points="{cx},{} {},{cy} {cx},{} {},{cy}"{attrs} stroke-width="1.5"/>"#,
+        r#"<polygon points="{cx},{} {},{cy} {cx},{} {},{cy}"{attrs} stroke-width="{BORDER_STRONG}"/>"#,
         cy - hh,
         cx + hw,
         cy + hh,
@@ -147,7 +148,7 @@ fn rake(out: &mut String, x: i32, y: i32, theme: Theme) {
     let (top, mid, bot) = (y - 6, y, y + 5);
     put!(
         out,
-        r#"<path d="M{x},{top}V{bot}M{},{mid}H{}M{},{mid}V{bot}M{},{mid}V{bot}" fill="none"{} stroke-width="1.5"/>"#,
+        r#"<path d="M{x},{top}V{bot}M{},{mid}H{}M{},{mid}V{bot}M{},{mid}V{bot}" fill="none"{} stroke-width="{BORDER_STRONG}"/>"#,
         x - 5,
         x + 5,
         x - 5,
@@ -173,7 +174,7 @@ fn note_shape(x0: i32, y0: i32, x1: i32, y1: i32, theme: Theme) -> String {
 fn shape_svg(out: &mut String, s: Shape, (x, y, w, h): (i32, i32, i32, i32), theme: Theme) {
     let rect = |rx: i32, role: Role| {
         format!(
-            r#"<rect x="{}" y="{}" width="{w}" height="{h}" rx="{rx}"{} stroke-width="1"/>"#,
+            r#"<rect x="{}" y="{}" width="{w}" height="{h}" rx="{rx}"{} stroke-width="{BORDER}"/>"#,
             x - w / 2,
             y - h / 2,
             paint(role, theme)
@@ -195,7 +196,7 @@ fn shape_svg(out: &mut String, s: Shape, (x, y, w, h): (i32, i32, i32, i32), the
         ),
         Shape::Final => put!(
             out,
-            r#"<circle cx="{x}" cy="{y}" r="{}"{} stroke-width="1"/><circle cx="{x}" cy="{y}" r="{}"{}/>"#,
+            r#"<circle cx="{x}" cy="{y}" r="{}"{} stroke-width="{BORDER}"/><circle cx="{x}" cy="{y}" r="{}"{}/>"#,
             w / 2 - 1,
             paint(Role::Ring, theme),
             (w / 2 - 6).max(2),
@@ -235,7 +236,7 @@ fn draw_bands(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, 
         let (x0, y0, x1, y1) = band.body;
         put!(
             out,
-            r#"<rect x="{}" y="{}" width="{}" height="{}"{} stroke-width="1"/>"#,
+            r#"<rect x="{}" y="{}" width="{}" height="{}"{} stroke-width="{BORDER}"/>"#,
             x0 + dx,
             y0 + dy,
             x1 - x0,
@@ -259,7 +260,7 @@ fn draw_bands(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, 
         let (hx0, hy0, hx1, hy1) = band.head;
         put!(
             out,
-            r#"<rect x="{}" y="{}" width="{}" height="{}"{} stroke-width="1"/>"#,
+            r#"<rect x="{}" y="{}" width="{}" height="{}"{} stroke-width="{BORDER}"/>"#,
             hx0 + dx,
             hy0 + dy,
             hx1 - hx0,
@@ -379,7 +380,7 @@ fn draw_routes(
         };
         put!(
             out,
-            r#"<path d="{path}" fill="none"{} stroke-width="1.5" stroke-linejoin="round"{dash}/>"#,
+            r#"<path d="{path}" fill="none"{} stroke-width="{BORDER_STRONG}" stroke-linejoin="round"{dash}/>"#,
             styled.map_or_else(|| paint(Role::Arrow, theme), |k| kinds::stroke(k, theme)),
         );
         if head {
@@ -418,7 +419,7 @@ fn midway(from: (i32, i32), next: (i32, i32)) -> (i32, i32) {
 /// The short stroke across a decision's `else` arrow (the BPMN default-flow mark).
 fn default_slash((x, y): (i32, i32), ink: &str) -> String {
     format!(
-        r#"<path data-mark="default" d="M{} {}L{} {}" fill="none"{ink} stroke-width="1.5"/>"#,
+        r#"<path data-mark="default" d="M{} {}L{} {}" fill="none"{ink} stroke-width="{BORDER_STRONG}"/>"#,
         x - 5,
         y + 5,
         x + 5,
@@ -468,7 +469,7 @@ fn draw_boxes(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, 
             };
             put!(
                 out,
-                r#"<rect x="{left}" y="{top}" width="{}" height="{}" rx="14"{} stroke-width="1"/>"#,
+                r#"<rect x="{left}" y="{top}" width="{}" height="{}" rx="14"{} stroke-width="{BORDER}"/>"#,
                 b.w,
                 b.h,
                 paint(role, theme)
@@ -484,7 +485,7 @@ fn draw_boxes(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, 
             );
             put!(
                 out,
-                r#"<path d="M{left},{}H{}"{} stroke-width="1"/>"#,
+                r#"<path d="M{left},{}H{}"{} stroke-width="{BORDER}"/>"#,
                 top + head,
                 left + b.w,
                 line_paint(role, theme)
@@ -708,7 +709,7 @@ fn sample_svg(out: &mut String, s: Sample, (x, y): (i32, i32), theme: Theme) {
         Sample::Note => out.push_str(&note_shape(x - 10, y - 8, x + 10, y + 8, theme)),
         Sample::Composite => put!(
             out,
-            r#"<rect x="{}" y="{}" width="24" height="16" rx="5"{} stroke-width="1.2"/><rect x="{}" y="{}" width="12" height="6" rx="3"{} stroke-width="1"/>"#,
+            r#"<rect x="{}" y="{}" width="24" height="16" rx="5"{} stroke-width="1.2"/><rect x="{}" y="{}" width="12" height="6" rx="3"{} stroke-width="{BORDER}"/>"#,
             x - 12,
             y - 8,
             paint(Role::Composite, theme),
@@ -721,7 +722,7 @@ fn sample_svg(out: &mut String, s: Sample, (x, y): (i32, i32), theme: Theme) {
         Sample::Kind(_) => {}
         Sample::Dashed => put!(
             out,
-            r#"<polyline points="{},{y} {},{y}" fill="none"{} stroke-width="1.5" stroke-dasharray="4 3"/>{}"#,
+            r#"<polyline points="{},{y} {},{y}" fill="none"{} stroke-width="{BORDER_STRONG}" stroke-dasharray="4 3"/>{}"#,
             x - 12,
             x + 4,
             paint(Role::Arrow, theme),
@@ -735,7 +736,7 @@ fn sample_svg(out: &mut String, s: Sample, (x, y): (i32, i32), theme: Theme) {
         ),
         Sample::Lane => put!(
             out,
-            r#"<rect x="{}" y="{}" width="24" height="16"{} stroke-width="1"/><rect x="{}" y="{}" width="24" height="5"{} stroke-width="1"/>"#,
+            r#"<rect x="{}" y="{}" width="24" height="16"{} stroke-width="{BORDER}"/><rect x="{}" y="{}" width="24" height="5"{} stroke-width="{BORDER}"/>"#,
             x - 12,
             y - 8,
             paint(Role::LaneBody, theme),
@@ -827,7 +828,7 @@ fn legend_svg(chart: &FlowChart, t: &Tree, (mut w, mut h): (i32, i32)) -> (Strin
         let legend_h = count(rows.len()) * 24 + 8;
         put!(
             legend,
-            r#"<g aria-hidden="true"><rect x="{MARGIN}" y="{top}" width="{legend_w}" height="{legend_h}" rx="4"{} stroke-width="1"/>"#,
+            r#"<g aria-hidden="true"><rect x="{MARGIN}" y="{top}" width="{legend_w}" height="{legend_h}" rx="4"{} stroke-width="{BORDER}"/>"#,
             paint(Role::Legend, theme)
         );
         for (r, row) in rows.iter().enumerate() {
@@ -884,7 +885,7 @@ fn play_svg(chart: &FlowChart, (mut w, mut h): (i32, i32)) -> (String, i32, i32)
         let (x6, x7) = (x + 6, x + 7);
         put!(
             play,
-            r#"<g class="atlas-play" role="button" tabindex="0" aria-pressed="false" data-play="{play_w}" data-pause="{pause_w}" data-step="{step_w}"><rect x="{MARGIN}" y="{top}" width="{bw}" height="32" rx="16"{} stroke-width="1.5"/><g{}><path class="atlas-i-play" d="M{x},{y}l9,6l-9,6z"/><path class="atlas-i-pause" display="none" d="M{x},{y}h3.5v12h-3.5zM{x6},{y}h3.5v12h-3.5z"/><path class="atlas-i-step" display="none" d="M{x},{y}l7,6l-7,6zM{x7},{y}h2.5v12h-2.5z"/></g><text x="{}" y="{}" font-size="{TEXT}"{}>{play_w}</text></g>"#,
+            r#"<g class="atlas-play" role="button" tabindex="0" aria-pressed="false" data-play="{play_w}" data-pause="{pause_w}" data-step="{step_w}"><rect x="{MARGIN}" y="{top}" width="{bw}" height="32" rx="16"{} stroke-width="{BORDER_STRONG}"/><g{}><path class="atlas-i-play" d="M{x},{y}l9,6l-9,6z"/><path class="atlas-i-pause" display="none" d="M{x},{y}h3.5v12h-3.5zM{x6},{y}h3.5v12h-3.5z"/><path class="atlas-i-step" display="none" d="M{x},{y}l7,6l-7,6zM{x7},{y}h2.5v12h-2.5z"/></g><text x="{}" y="{}" font-size="{TEXT}"{}>{play_w}</text></g>"#,
             paint(Role::Legend, theme),
             paint(Role::Ink, theme),
             MARGIN + 32,

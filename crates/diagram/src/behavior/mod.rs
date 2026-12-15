@@ -41,6 +41,7 @@ mod text;
 
 pub use text::Text;
 
+use crate::svg::BORDER_STRONG;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -681,7 +682,7 @@ pub(crate) fn wrap(b: &Behavior, w: i32, h: i32, body: &str) -> String {
 <desc id="svg-desc">{desc}</desc>
 <defs>
 <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="{LINE}"/></marker>
-<marker id="head-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10" fill="none" stroke="{LINE}" stroke-width="1.5"/></marker>
+<marker id="head-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10" fill="none" stroke="{LINE}" stroke-width="{BORDER_STRONG}"/></marker>
 </defs>
 <rect width="{w}" height="{h}" fill="#FFFFFF"/>
 <text x="{MARGIN}" y="{y}" font-size="16" font-weight="bold" fill="{INK}">{title}</text>
