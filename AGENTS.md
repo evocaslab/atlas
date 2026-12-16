@@ -34,8 +34,8 @@ the model is `docs/architecture/dev-flow` (Atlas; `evocaslab-atlas validate docs
 
 | Tier | Where | What runs |
 | --- | --- | --- |
-| T0 commit | prek hooks (`.pre-commit-config.yaml`) | whitespace, YAML/JSON, gitleaks, zizmor, fmt, clippy, test, doc, wasm fingerprint, needs, no-backlog-files |
-| T1 push | `just q-check` | the same hooks on all files, before hand-back |
+| T0 commit | prek hooks (`.pre-commit-config.yaml`) | whitespace, YAML/JSON, gitleaks, zizmor, fmt, clippy, doc, wasm fingerprint, needs, no-backlog-files |
+| T1 push | `just q-check`, the pre-push hook | the same hooks on all files, plus `cargo test` (pre-push stage), before hand-back |
 | T2 landing | `check.yml` on a pull request, required check `gate` | the same hooks on a runner; no browser or e2e layer exists |
 | T3 main | `check.yml` on push to main | the same gate again; nothing heavier to add |
 | T4 nightly | `nightly.yml`, daily at 02:13 UTC and by hand | the same hooks, then `gitleaks-history` over the whole git history |

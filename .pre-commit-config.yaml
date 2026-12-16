@@ -1,5 +1,5 @@
 # Hooks run by prek; `just q-check` runs them on every file (the one gate).
-default_install_hook_types: [pre-commit]
+default_install_hook_types: [pre-commit, pre-push]
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -52,6 +52,8 @@ repos:
         language: system
         pass_filenames: false
         files: ^crates/|Cargo\.(toml|lock)$
+        # T1, not T0: a compile and the tests took 14 s to 25 s, over the 15 s commit limit; the gate runs this stage too.
+        stages: [pre-push]
       - id: cargo-doc
         name: cargo doc -D warnings
         entry: env RUSTDOCFLAGS=-Dwarnings cargo doc --workspace --no-deps --locked
