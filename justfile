@@ -12,6 +12,7 @@ set quiet
 [group('quality')]
 q-check:
     prek run --all-files
+    prek run --all-files --hook-stage pre-push
 
 # Format check of every crate (`cargo fmt --all` rewrites)
 [group('quality')]
