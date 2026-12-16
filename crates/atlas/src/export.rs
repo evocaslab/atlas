@@ -126,7 +126,8 @@ fn is_flow_view(r: &Resolved<'_>) -> bool {
 /// What [`diagram_model()`] could not carry over, so the caller can say it.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct DiagramNotes {
-    /// Relations dropped because an end is a container drawn as a frame (`evocaslab-atlas-diagram` edges join boxes).
+    /// Relations dropped because no line can be drawn: an end is a frame that holds the other end, or both ends are
+    /// one element.
     pub dropped_relations: Vec<String>,
     /// Anything else the reader should know about the picture, one sentence each.
     pub warnings: Vec<String>,
@@ -264,7 +265,34 @@ fn diagram_group(
     yaml_line(&g)
 }
 
-fn diagram_edge(rel: &Relation, lang: Option<&str>) -> String {
+/// One relation as drawn: its ends are boxes; an end that is a frame is the first box inside it plus the frame's id
+/// (`from_frame`, `to_frame`), which tells the layout to draw the line up to the frame's border.
+struct DrawnRelation<'a> {
+    rel: &'a Relation,
+    from: &'a str,
+    to: &'a str,
+    from_frame: Option<&'a str>,
+    to_frame: Option<&'a str>,
+}
+
+/// The first box inside the frame `id` (the id itself when it is a box).
+fn first_box<'a>(children: &BTreeMap<&'a str, Vec<&'a str>>, mut id: &'a str) -> &'a str {
+    while let Some(&first) = children.get(id).and_then(|c| c.first()) {
+        id = first;
+    }
+    id
+}
+
+/// Whether `id` is `frame` or lies inside it.
+fn is_inside<'a>(children: &BTreeMap<&'a str, Vec<&'a str>>, frame: &str, id: &str) -> bool {
+    frame == id
+        || children
+            .get(frame)
+            .is_some_and(|c| c.iter().any(|&k| is_inside(children, k, id)))
+}
+
+fn diagram_edge(d: &DrawnRelation<'_>, lang: Option<&str>) -> String {
+    let rel = d.rel;
     let said = rel
         .label
         .as_deref()
@@ -279,7 +307,15 @@ fn diagram_edge(rel: &Relation, lang: Option<&str>) -> String {
         (None, Some(t)) => format!("[{t}]"),
         (None, None) => String::new(),
     };
-    let mut edge = serde_json::json!({"from": rel.from, "to": rel.to, "label": label});
+    let mut edge = serde_json::json!({"from": d.from, "to": d.to, "label": label});
+    if let Some(map) = edge.as_object_mut() {
+        if let Some(f) = d.from_frame {
+            map.insert("from_frame".to_owned(), f.into());
+        }
+        if let Some(f) = d.to_frame {
+            map.insert("to_frame".to_owned(), f.into());
+        }
+    }
     if rel.is_async
         && let Some(map) = edge.as_object_mut()
     {
@@ -327,16 +363,24 @@ pub fn diagram_model_in(
     let (_, children) = tree(&r);
     let is_group = |id: &str| children.contains_key(id);
     let mut dropped = DiagramNotes::default();
-    let mut edges: Vec<&Relation> = Vec::new();
+    let mut edges: Vec<DrawnRelation<'_>> = Vec::new();
     for rel in &r.relations {
-        if is_group(&rel.from) || is_group(&rel.to) || rel.from == rel.to {
+        let (from, to) = (rel.from.as_str(), rel.to.as_str());
+        // A relation between a frame and something inside it, or from a frame to itself, has no line to draw.
+        if is_inside(&children, from, to) || is_inside(&children, to, from) {
             dropped.dropped_relations.push(rel.id.clone());
         } else {
-            edges.push(rel);
+            edges.push(DrawnRelation {
+                rel,
+                from: first_box(&children, from),
+                to: first_box(&children, to),
+                from_frame: is_group(from).then_some(from),
+                to_frame: is_group(to).then_some(to),
+            });
         }
     }
-    let incoming: BTreeSet<&str> = edges.iter().map(|e| e.to.as_str()).collect();
-    let outgoing: BTreeSet<&str> = edges.iter().map(|e| e.from.as_str()).collect();
+    let incoming: BTreeSet<&str> = edges.iter().map(|e| e.to).collect();
+    let outgoing: BTreeSet<&str> = edges.iter().map(|e| e.from).collect();
     let mut used: BTreeSet<&str> = BTreeSet::new();
     let mut boxes = String::new();
     let mut frames = String::new();
@@ -358,7 +402,7 @@ pub fn diagram_model_in(
     if !dropped.dropped_relations.is_empty() {
         writeln!(
             out,
-            "# Not drawn (an end is a frame): {}.",
+            "# Not drawn (a frame and what it holds): {}.",
             dropped.dropped_relations.join(", ")
         )
         .unwrap_or_default();
@@ -403,8 +447,8 @@ pub fn diagram_model_in(
     out.push_str(&boxes);
     if !edges.is_empty() {
         out.push_str("edges:\n");
-        for rel in edges {
-            out.push_str(&diagram_edge(rel, lang));
+        for d in &edges {
+            out.push_str(&diagram_edge(d, lang));
         }
     }
     Ok((out, dropped))

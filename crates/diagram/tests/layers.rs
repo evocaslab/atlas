@@ -376,3 +376,58 @@ fn labels_sit_inside_a_straight_run_of_their_line() {
         }
     }
 }
+
+#[test]
+fn a_line_with_a_frame_end_stops_at_the_frame_border() {
+    let text = SMALL
+        .replace(
+            "edges:\n",
+            "edges:\n  - {from: e, to: b, label: \"into\", to_frame: g}\n  - {from: c, to: d, label: \"out\", from_frame: g}\n",
+        )
+        .replace(
+            "nodes:\n",
+            "nodes:\n  - {id: e, kind: program, role: collector, label: \"E\"}\n",
+        );
+    let m = Model::parse(&text).unwrap();
+    // (SMALL is not a valid lineage model; only the frame ends matter here.)
+    let problems = evocaslab_atlas_diagram::validate::validate(&m);
+    assert!(
+        problems.iter().all(|p| !p.message.contains("_frame")),
+        "{problems:?}"
+    );
+    let l = layers(&m);
+    let g = l.groups.iter().find(|g| g.id == "g").unwrap().rect;
+    let into = l.edges.iter().find(|e| e.from == "e").unwrap();
+    let end = into.points.last().unwrap();
+    assert_eq!(end.0, g.x, "the line ends on the frame's left border");
+    let out = l.edges.iter().find(|e| e.label == "out").unwrap();
+    assert_eq!(
+        out.points.first().unwrap().0,
+        g.x + g.w,
+        "and starts on the right border"
+    );
+}
+
+#[test]
+fn a_frame_end_that_is_not_around_the_box_is_refused() {
+    let text = SMALL.replace(
+        "{from: a, to: b, label: \"ab\"}",
+        "{from: a, to: b, label: \"ab\", to_frame: nope}",
+    );
+    let m = Model::parse(&text).unwrap();
+    let problems = evocaslab_atlas_diagram::validate::validate(&m);
+    assert!(problems.iter().any(|p| p.message.contains("to_frame")));
+}
+
+#[test]
+fn a_frame_heading_draws_its_icon_and_needs_no_emoji_font() {
+    let svg = svg::render(&layers(&Model::parse(SMALL).unwrap()));
+    assert!(
+        svg.contains("ico-folder"),
+        "the default frame icon is drawn"
+    );
+    assert!(
+        !svg.contains('\u{1F4C1}'),
+        "no folder emoji is left as text"
+    );
+}

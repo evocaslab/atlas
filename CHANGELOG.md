@@ -75,6 +75,13 @@ All notable changes to this project are documented here. The format follows
 - `query drift` reads only paths inside the repo root: a model path that is absolute or holds `..` is skipped.
 
 ### Fixed
+- Box views (layers layout): a relation whose end is a frame is drawn, up to the frame's border; before, it was left
+  out (the `render` note listed it). An `evocaslab-atlas-diagram` edge may carry `from_frame` / `to_frame` (a group
+  around its end box), which is how the export says it; in the library, `model::Edge` gained both.
+- Box views: a frame's heading draws its folder icon as a small drawing, not as an emoji, so PNG exports without an
+  emoji font no longer show an empty box there.
+- State charts, top to bottom: the title of a composite stands clear of the arrows that cross its top edge; the title
+  moves to a side and the frame grows when it has to.
 - Flowcharts: a loop back from a decision (a refused gate) no longer shares the diamond's corner with the arrow that
   goes on.
 - Flowcharts: a flow reads from its start dot even when an arrow loops back to it; before, such a chart could start in

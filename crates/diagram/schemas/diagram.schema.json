@@ -316,6 +316,13 @@
           "description": "Cardinality (or any short text) written at the start of the line, by the `from` box (`1`, `0..1`).",
           "type": "string"
         },
+        "from_frame": {
+          "description": "A group that contains `from`: the line starts at that frame's border, not at the box (the box only places it).\nLayers layout only.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "label": {
           "description": "Short label on the line.",
           "type": "string",
@@ -339,6 +346,13 @@
         "to_card": {
           "description": "Cardinality written at the end of the line, by the `to` box (`0..*`).",
           "type": "string"
+        },
+        "to_frame": {
+          "description": "A group that contains `to`: the line ends at that frame's border, not at the box. Layers layout only.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "width": {
           "description": "Line width in pixels (1 to 8); unset keeps 2.5.",

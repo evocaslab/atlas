@@ -12,6 +12,11 @@ use super::{
 /// The room an icon takes, with the gap to the text.
 pub(super) const ICON: i32 = 20;
 
+/// The space between a composite's title and an arrow that crosses its top edge.
+pub(super) const TITLE_AIR: i32 = 8;
+/// How far a title moved aside stands from the frame's side.
+pub(super) const TITLE_INSET: i32 = 12;
+
 /// A box with its wrapped text and size, in the real (drawn) orientation.
 #[derive(Debug, Clone)]
 pub(super) struct Boxed {
@@ -119,8 +124,28 @@ pub(super) fn box_sizes(chart: &FlowChart, t: &Tree, g: &Graph, sideways: bool) 
             let (x0, y0, x1, y1) = bounds(&inner);
             let title = wrap(&plain(&chart.nodes[m].text), 240);
             let head = count(title.len()) * LINE + 14;
+            let mut w = (x1 - x0 + 2 * COMPOSITE_PAD).max(widest(&title) + 32);
+            if !sideways {
+                // Wide enough for the title to stand beside every arrow that crosses the top edge (the inside is
+                // centred, so a port is `px - centre` from the middle of the frame).
+                let centre = (x0 + x1) / 2;
+                let room = widest(&title) + TITLE_INSET + TITLE_AIR + 1;
+                let offs: Vec<i32> = inner
+                    .ports
+                    .iter()
+                    .filter_map(|&(_, enters, ri)| {
+                        let pts = &inner.routes.get(ri)?.1;
+                        let p = if enters { pts.first() } else { pts.last() };
+                        p.map(|p| p.0 - centre)
+                    })
+                    .collect();
+                let beside = |sign: i32| offs.iter().map(|o| 2 * (room - sign * o)).max();
+                if let (Some(l), Some(r)) = (beside(1), beside(-1)) {
+                    w = w.max(l.min(r));
+                }
+            }
             size = Boxed {
-                w: (x1 - x0 + 2 * COMPOSITE_PAD).max(widest(&title) + 32),
+                w,
                 h: head + COMPOSITE_PAD + (y1 - y0) + COMPOSITE_PAD,
                 lines: title,
             };

@@ -731,9 +731,14 @@ fn diagram_export_maps_parents_stores_async_and_unknown_views() {
     write(dir.path(), &files);
     let ws = load::load(dir.path()).unwrap().0;
     let (text, notes) = export::diagram_model(&ws, "v").unwrap();
-    assert_eq!(notes.dropped_relations, ["u--uses--s"]);
-    assert!(text.contains("# Not drawn (an end is a frame): u--uses--s."));
+    // A relation that ends at a frame is drawn up to its border: its end is the first box inside, plus `to_frame`.
+    assert_eq!(notes.dropped_relations, Vec::<String>::new());
     let model = assert_diagram_renders(&text);
+    let framed = model.edges.iter().find(|e| e.to_frame.is_some()).unwrap();
+    assert_eq!(
+        (framed.from.as_str(), framed.to_frame.as_deref()),
+        ("u", Some("s"))
+    );
     assert_eq!(model.groups.len(), 1);
     assert_eq!(model.groups[0].id, "s");
     let db = model.nodes.iter().find(|n| n.id == "s.db").unwrap();
