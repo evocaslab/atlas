@@ -626,7 +626,7 @@ pub fn icon_name(icon: &str) -> Option<&'static str> {
         // The default icons per kind (`layout::default_icon`).
         "🏢" => Some("building"),
         "📄" => Some("page"),
-        "🗂" => Some("folder"),
+        "🗂" | "📁" => Some("folder"),
         "▶" => Some("play"),
         _ => None,
     }
@@ -938,10 +938,13 @@ fn when_chip(x: i32, y: i32, when: &str, shown: &str) -> String {
 /// A container frame: a tinted header band with the icon, the label and the number of boxes inside.
 fn group(g: &PlacedGroup, nodes: &[PlacedNode]) -> String {
     let r = g.rect;
-    let head = g
-        .icon
-        .as_ref()
-        .map_or_else(|| g.label.clone(), |i| format!("{i} {}", g.label));
+    // A drawn icon (the default folder too) is a small drawing before the text, so the picture needs no emoji font;
+    // any other icon stays text.
+    let drawn = g.icon.as_deref().and_then(icon_svg);
+    let head = match (&g.icon, drawn) {
+        (Some(i), None) => format!("{i} {}", g.label),
+        _ => g.label.clone(),
+    };
     let count = nodes
         .iter()
         .filter(|n| {
@@ -963,6 +966,14 @@ fn group(g: &PlacedGroup, nodes: &[PlacedNode]) -> String {
         };
         (fill.to_owned(), band.to_owned(), line.to_owned())
     };
+    let ink = if g.color.is_some() { "#1B1F24" } else { &line };
+    let glyph = drawn.map_or_else(String::new, |(name, body)| {
+        format!(
+            r#"<g class="ico ico-{name}" transform="translate({} {}) scale(0.875)" fill="none" stroke="{ink}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">{body}</g>"#,
+            r.x + 9,
+            r.y + 6
+        )
+    });
     let badge = format!(
         "{head} {}",
         if count > 0 {
@@ -972,7 +983,7 @@ fn group(g: &PlacedGroup, nodes: &[PlacedNode]) -> String {
         }
     );
     format!(
-        r#"<g class="group d{depth}" data-id="{id}" data-parent="{parent}" data-depth="{depth}" tabindex="0" role="button" aria-label="{label}"><title>{label}</title><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" fill="{fill}" stroke="{line}" stroke-width="1.2" stroke-dasharray="7 4"/><rect class="band" x="{bx}" y="{by}" width="{bw}" height="24" rx="8" fill="{band}"/>{t}</g>"#,
+        r#"<g class="group d{depth}" data-id="{id}" data-parent="{parent}" data-depth="{depth}" tabindex="0" role="button" aria-label="{label}"><title>{label}</title><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" fill="{fill}" stroke="{line}" stroke-width="1.2" stroke-dasharray="7 4"/><rect class="band" x="{bx}" y="{by}" width="{bw}" height="24" rx="8" fill="{band}"/>{glyph}{t}</g>"#,
         id = esc(&g.id),
         parent = esc(g.parent.as_deref().unwrap_or("")),
         depth = g.depth,
@@ -985,15 +996,12 @@ fn group(g: &PlacedGroup, nodes: &[PlacedNode]) -> String {
         by = r.y + 2,
         bw = r.w - 4,
         t = text(
-            r.x + 10,
+            r.x + if drawn.is_some() { 28 } else { 10 },
             r.y + 18,
             12,
             "700",
             &badge,
-            &format!(
-                r#" fill="{}""#,
-                if g.color.is_some() { "#1B1F24" } else { &line }
-            )
+            &format!(r#" fill="{ink}""#)
         ),
     )
 }
@@ -1712,7 +1720,18 @@ mod tests {
 
     #[test]
     fn emoji_icons_become_drawings() {
-        for e in ["👤", "🌐", "⚙", "🗄", "🗄\u{fe0f}", "🏢", "📄", "🗂", "▶"] {
+        for e in [
+            "👤",
+            "🌐",
+            "⚙",
+            "🗄",
+            "🗄\u{fe0f}",
+            "🏢",
+            "📄",
+            "🗂",
+            "📁",
+            "▶",
+        ] {
             assert!(icon_svg(e).is_some(), "{e}");
         }
         assert!(icon_svg("🦄").is_none());

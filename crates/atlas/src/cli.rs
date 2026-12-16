@@ -624,7 +624,7 @@ fn run_export(
                 if !notes.dropped_relations.is_empty() {
                     writeln!(
                         err,
-                        "atlas: {} relation(s) not drawn (an end is a frame): {}",
+                        "atlas: {} relation(s) not drawn (a frame and what it holds): {}",
                         notes.dropped_relations.len(),
                         notes.dropped_relations.join(", ")
                     )
@@ -686,7 +686,7 @@ fn run_render(
     if !notes.dropped_relations.is_empty() {
         writeln!(
             err,
-            "atlas: {} relation(s) not drawn (an end is a frame): {}",
+            "atlas: {} relation(s) not drawn (a frame and what it holds): {}",
             notes.dropped_relations.len(),
             notes.dropped_relations.join(", ")
         )

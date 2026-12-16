@@ -517,6 +517,13 @@ pub struct Edge {
     /// Cardinality written at the end of the line, by the `to` box (`0..*`).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub to_card: String,
+    /// A group that contains `from`: the line starts at that frame's border, not at the box (the box only places it).
+    /// Layers layout only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_frame: Option<String>,
+    /// A group that contains `to`: the line ends at that frame's border, not at the box. Layers layout only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to_frame: Option<String>,
 }
 
 /// How the end of a line is drawn.

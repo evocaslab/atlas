@@ -193,6 +193,25 @@ fn check_node_sources(
     }
 }
 
+/// Whether the group `frame` is `group` or one of its parents (a loop in the parents stops after a few levels).
+fn holds(model: &Model, frame: &str, group: Option<&str>) -> bool {
+    let mut cur = group;
+    for _ in 0..9 {
+        let Some(id) = cur else {
+            return false;
+        };
+        if id == frame {
+            return true;
+        }
+        cur = model
+            .groups
+            .iter()
+            .find(|g| g.id == id)
+            .and_then(|g| g.parent.as_deref());
+    }
+    false
+}
+
 fn check_edges(model: &Model, out: &mut Vec<Problem>) {
     for e in &model.edges {
         let at = format!("edge {} -> {}", e.from, e.to);
@@ -213,6 +232,20 @@ fn check_edges(model: &Model, out: &mut Vec<Problem>) {
                 "an end is not a node",
                 "use node ids in `from` and `to`",
             )),
+        }
+        for (frame, end, node) in [
+            (&e.from_frame, "from_frame", &from),
+            (&e.to_frame, "to_frame", &to),
+        ] {
+            if let Some(frame) = frame
+                && !node.is_some_and(|n| holds(model, frame, n.group.as_deref()))
+            {
+                out.push(problem(
+                    &at,
+                    &format!("{end} {frame:?} is not a group around that box"),
+                    "name a group the box sits in, directly or through its parents",
+                ));
+            }
         }
         if e.width.is_some_and(|w| !(1..=8).contains(&w)) {
             out.push(problem(

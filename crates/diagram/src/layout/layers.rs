@@ -628,7 +628,7 @@ impl Ctx<'_, '_> {
         let at = self.stack(keys);
         let sheet = self.sheet(&at);
         let rects = sheet.rects(self, &at);
-        let routed = self.route(&sheet, &rects);
+        let routed = self.route(&sheet, &rects, &[]);
         cross::count(&routed.trunks, &routed.edges)
     }
 }
@@ -902,7 +902,7 @@ impl Ctx<'_, '_> {
     }
 
     /// Route every line over the given rectangles (boxes possibly moved by `pos:`).
-    fn route(&self, sheet: &Sheet, rects: &[Rect]) -> Routed {
+    fn route(&self, sheet: &Sheet, rects: &[Rect], frames: &[PlacedGroup]) -> Routed {
         let (port, bends) = self.bends(rects);
         // The lane x of every bend, by (link, step).
         let mut lane_x: BTreeMap<(usize, usize), i32> = BTreeMap::new();
@@ -954,7 +954,7 @@ impl Ctx<'_, '_> {
         }
         Routed {
             trunks: self.trunks(rects, &lines),
-            edges: self.edges(sheet, &port, rects, lines),
+            edges: self.edges(sheet, &port, rects, lines, frames),
         }
     }
 
@@ -1004,8 +1004,16 @@ impl Ctx<'_, '_> {
         sheet: &Sheet,
         port: &[(i32, i32)],
         rects: &[Rect],
-        lines: Vec<Vec<(i32, i32)>>,
+        mut lines: Vec<Vec<(i32, i32)>>,
+        frames: &[PlacedGroup],
     ) -> Vec<PlacedEdge> {
+        for (l, points) in self.g.links.iter().zip(&mut lines) {
+            if let What::Edge(e) = l.what
+                && let Some(e) = self.live.get(e)
+            {
+                end_at_frames(points, e, frames);
+            }
+        }
         let all_lines = lines.clone();
         let mut edges: Vec<PlacedEdge> = Vec::new();
         for ((i, l), points) in self.g.links.iter().enumerate().zip(lines) {
@@ -1042,6 +1050,55 @@ impl Ctx<'_, '_> {
         let boxes: Vec<Rect> = rects.iter().copied().filter(|r| r.h > 0).collect();
         centre_labels(&mut edges, &boxes, &all_lines);
         edges
+    }
+}
+
+/// Cut `points` (a line from its start to its end) where it first enters `frame` from outside; a line that starts
+/// inside the frame is left alone.
+fn enter_frame(points: &mut Vec<(i32, i32)>, frame: Rect) {
+    let inside = |p: (i32, i32)| {
+        p.0 > frame.x && p.0 < frame.x + frame.w && p.1 > frame.y && p.1 < frame.y + frame.h
+    };
+    let Some(i) = (1..points.len()).find(|&i| inside(points[i]) && !inside(points[i - 1])) else {
+        return;
+    };
+    let (a, b) = (points[i - 1], points[i]);
+    let cut = if a.0 == b.0 {
+        (
+            a.0,
+            if a.1 < b.1 {
+                frame.y
+            } else {
+                frame.y + frame.h
+            },
+        )
+    } else {
+        (
+            if a.0 < b.0 {
+                frame.x
+            } else {
+                frame.x + frame.w
+            },
+            a.1,
+        )
+    };
+    points.truncate(i);
+    points.push(cut);
+}
+
+/// A line whose end names a frame (`to_frame`, `from_frame`) stops at that frame's border; the box only placed it.
+fn end_at_frames(points: &mut Vec<(i32, i32)>, edge: &Edge, frames: &[PlacedGroup]) {
+    let rect_of = |id: &Option<String>| {
+        let id = id.as_deref()?;
+        frames.iter().find(|f| f.id == id).map(|f| f.rect)
+    };
+    if let Some(r) = rect_of(&edge.to_frame) {
+        enter_frame(points, r);
+    }
+    if let Some(r) = rect_of(&edge.from_frame) {
+        points.reverse();
+        enter_frame(points, r);
+        points.reverse();
     }
 }
 
@@ -1258,7 +1315,7 @@ pub(super) fn layout(input: Input<'_, '_>, spacing: Spacing) -> Placed {
         width = width.max(all().map(|r| r.x + r.w).max().unwrap_or(0) + MARGIN);
         bottom = bottom.max(all().map(|r| r.y + r.h).max().unwrap_or(0) + spacing.gap);
     }
-    let routed = ctx.route(&sheet, &rects);
+    let routed = ctx.route(&sheet, &rects, &groups);
     Placed {
         width,
         bottom,

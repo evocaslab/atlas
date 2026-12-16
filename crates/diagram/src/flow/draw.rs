@@ -9,7 +9,9 @@ use super::seat;
 use super::{
     COMPOSITE_PAD, CORNER, Corners, Direction, Drawing, FONT, FlowChart, FlowNode, LINE, Line,
     MARGIN, Role, Shape, TEXT, Theme, Tree, bounds, count, dark_style, escape, kinds, line_paint,
-    lines, own_start, paint, plain, size::ICON, widest,
+    lines, own_start, paint, plain,
+    size::{ICON, TITLE_AIR, TITLE_INSET},
+    widest,
 };
 use crate::metrics;
 use crate::svg::{BORDER, BORDER_STRONG};
@@ -475,10 +477,13 @@ fn draw_boxes(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, 
                 paint(role, theme)
             );
             let head = count(b.lines.len()) * LINE + 14;
+            let (x0, y0, x1, _) = bounds(inner);
+            let ox = left + (b.w - (x1 - x0)) / 2 - x0;
+            let (title_x, anchor) = title_seat(chart, inner, (left, b.w, ox), &b.lines);
             text_block(
                 out,
-                (x, top + head / 2 + 1),
-                "middle",
+                (title_x, top + head / 2 + 1),
+                anchor,
                 &b.lines,
                 false,
                 theme,
@@ -490,8 +495,6 @@ fn draw_boxes(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, 
                 left + b.w,
                 line_paint(role, theme)
             );
-            let (x0, y0, x1, _) = bounds(inner);
-            let ox = left + (b.w - (x1 - x0)) / 2 - x0;
             let oy = top + head + COMPOSITE_PAD - y0;
             out.push_str("</g>");
             draw(
@@ -511,6 +514,45 @@ fn draw_boxes(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, 
             rake(out, x + b.w / 2 - 12, y + b.h / 2 - 11, theme);
         }
         out.push_str("</g>");
+    }
+}
+
+/// Where a composite's title stands: centred, unless an arrow that crosses the frame's top runs through the text (top
+/// to bottom and bottom to top); then it moves to the left or the right end of the heading, whichever is clear.
+fn title_seat(
+    chart: &FlowChart,
+    inner: &Drawing,
+    (left, width, ox): (i32, i32, i32),
+    lines: &[String],
+) -> (i32, &'static str) {
+    let centre = (left + width / 2, "middle");
+    if matches!(chart.direction, Direction::Lr | Direction::Rl) {
+        return centre;
+    }
+    let crossings: Vec<i32> = inner
+        .ports
+        .iter()
+        .filter_map(|&(_, enters, ri)| {
+            let pts = &inner.routes.get(ri)?.1;
+            let p = if enters { pts.first() } else { pts.last() };
+            p.map(|p| ox + p.0)
+        })
+        .collect();
+    let text = widest(lines);
+    let clear = |lo: i32| {
+        crossings
+            .iter()
+            .all(|&c| c < lo - TITLE_AIR || c > lo + text + TITLE_AIR)
+    };
+    let centred = left + (width - text) / 2;
+    if clear(centred) {
+        centre
+    } else if clear(left + TITLE_INSET) {
+        (left + TITLE_INSET, "start")
+    } else if clear(left + width - TITLE_INSET - text) {
+        (left + width - TITLE_INSET, "end")
+    } else {
+        centre
     }
 }
 

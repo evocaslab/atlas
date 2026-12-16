@@ -1892,6 +1892,32 @@ mod tests {
         chart
     }
 
+    /// Top to bottom, the title of a composite stands clear of the arrows that cross its top edge.
+    #[test]
+    fn a_composite_title_stays_clear_of_arrows_through_the_frame() {
+        let n = |id: &str, shape: Shape, parent: Option<&str>| FlowNode {
+            parent: parent.map(Into::into),
+            text: id.to_owned(),
+            ..node(id, shape)
+        };
+        let chart = FlowChart {
+            direction: Direction::Tb,
+            nodes: vec![
+                n("a", Shape::State, None),
+                n("Frame title", Shape::State, None),
+                n("x1", Shape::State, Some("Frame title")),
+            ],
+            edges: vec![edge("a", "x1", "enter")],
+            ..FlowChart::default()
+        };
+        let svg = render(&chart);
+        let (before, _) = svg
+            .split_once(">Frame title</tspan>")
+            .unwrap_or_else(|| panic!("{svg}"));
+        let tag = before.rsplit("<text").next().unwrap_or_default();
+        assert!(!tag.contains("text-anchor=\"middle\""), "{tag}");
+    }
+
     /// Composites two deep, with arrows into, out of and back through their frames.
     fn composite_chart(d: Direction) -> FlowChart {
         let n = |id: &str, shape: Shape, parent: Option<&str>| FlowNode {
