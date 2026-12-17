@@ -25,6 +25,14 @@
       "type": "boolean",
       "default": false
     },
+    "color": {
+      "description": "Box views: the colour of this line as `#RRGGBB` (the label's frame and the head follow it). Unset:\nthe colour a `kind` that says how it went has (green, red, orange; the view's `kind-tones` sets it), else the\nusual colour of the line.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
     "default": {
       "description": "Flow and state views: the outcome of a decision that is taken when no guard holds. Drawn with a slash near\nthe decision, and as `[else]` when the relation has no `guard`.",
       "type": "boolean",

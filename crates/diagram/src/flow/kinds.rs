@@ -4,6 +4,7 @@
 //! takes a colour that means nothing. Colour is never the only signal: every kind also has its own line pattern and a
 //! legend line with its name. Every colour keeps a contrast of at least 4.5:1 against the page of its theme.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use super::{FlowChart, Theme};
@@ -45,7 +46,18 @@ pub(super) struct Style {
 
 /// The colour a kind means by the chart's `tones`, else by its own word; `None` for a neutral kind.
 fn tone(chart: &FlowChart, kind: &str) -> Option<usize> {
-    if let Some(said) = chart.tones.get(kind) {
+    tone_in(&chart.tones, kind)
+}
+
+/// The light colour a box view draws a relation of `kind` in (`#RRGGBB`): green, red or orange when `tones` or the
+/// kind's own word says how it went, else `None` (the line keeps its usual colour; box views draw no legend of kinds).
+#[must_use]
+pub fn tone_colour(tones: &BTreeMap<String, String>, kind: &str) -> Option<&'static str> {
+    tone_in(tones, kind).map(|i| COLOURS[i % COLOURS.len()].0)
+}
+
+fn tone_in(tones: &BTreeMap<String, String>, kind: &str) -> Option<usize> {
+    if let Some(said) = tones.get(kind) {
         return match said.as_str() {
             "good" => Some(GOOD),
             "bad" => Some(BAD),

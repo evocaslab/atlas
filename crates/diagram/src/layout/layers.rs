@@ -27,8 +27,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::bands::{Input, place_box};
 use super::{
     Branch, ColumnItem, GROUP_HEAD, GROUP_PAD, LabelTurn, MARGIN, Placed, PlacedEdge, PlacedGroup,
-    PlacedNode, Rect, Spacing, TOP, Trunk, UNKNOWN_ID, cross, edge_color, first_label,
-    levels_below, n, nudge, source_items,
+    PlacedNode, Rect, Spacing, TOP, Trunk, UNKNOWN_ID, cross, first_label, levels_below,
+    line_color, n, nudge, source_items,
 };
 use crate::metrics;
 use crate::model::{Edge, Model};
@@ -1037,7 +1037,7 @@ impl Ctx<'_, '_> {
                 arrow: e.arrow,
                 from_card: String::new(),
                 to_card: String::new(),
-                color: edge_color(self.input.model, &e.from),
+                color: line_color(self.input.model, e),
                 points,
                 joints: Vec::new(),
                 label_at: (x, port[i].0 + 4),

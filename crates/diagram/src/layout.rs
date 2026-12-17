@@ -933,7 +933,7 @@ fn columns_layout<'a>(
         &model.edges,
         &columns,
         nudged.bottom,
-        &|id| edge_color(model, id),
+        &|e| line_color(model, e),
     );
     let col_y = vec![COL_HEAD_Y; cols.len()];
     Placed {
@@ -1452,6 +1452,13 @@ fn group_color<'a>(model: &'a Model, mut id: Option<&'a str>) -> Option<String> 
     None
 }
 
+/// Colour of one line: its own `color:` when the model sets one, else the colour of what leaves its source.
+fn line_color(model: &Model, e: &crate::model::Edge) -> String {
+    e.color
+        .clone()
+        .unwrap_or_else(|| edge_color(model, &e.from))
+}
+
 /// Colour of the lines that leave `id`: the colour of its one source, else its group's colour, else a neutral dark.
 fn edge_color(model: &Model, id: &str) -> String {
     let mut seen: Vec<&str> = Vec::new();
@@ -1653,7 +1660,7 @@ fn place_edges(
     model_edges: &[crate::model::Edge],
     columns: &Columns<'_>,
     bottom: i32,
-    color_of: &dyn Fn(&str) -> String,
+    color_of: &dyn Fn(&crate::model::Edge) -> String,
 ) -> Vec<PlacedEdge> {
     let (cols, col_of) = (columns.cols, columns.of);
     let live = live_edges(placed, model_edges);
@@ -1680,9 +1687,9 @@ fn place_edges(
             let lane = (ca == cb, return_lanes(&edges, ca == cb));
             let mut back = if lane.0 {
                 let lx = a.x + a.w + 12 + 5 * (n(lane.1) % 5);
-                same_column_line(a, b, (ay, by), lx, color_of(&e.from))
+                same_column_line(a, b, (ay, by), lx, color_of(e))
             } else {
-                return_line(a, b, by, bottom, n(lane.1), color_of(&e.from))
+                return_line(a, b, by, bottom, n(lane.1), color_of(e))
             };
             let from_y = if lane.0 { ay } else { back.points[3].1 };
             back.label_at.1 = label_y(&mut taken, back.label_at.0 + 5, from_y, by, &shown_label);
@@ -1730,7 +1737,7 @@ fn place_edges(
             arrow: e.arrow,
             from_card: String::new(),
             to_card: String::new(),
-            color: color_of(&e.from),
+            color: color_of(e),
             joints: points
                 .get(2)
                 .copied()

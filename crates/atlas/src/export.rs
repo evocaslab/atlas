@@ -291,7 +291,11 @@ fn is_inside<'a>(children: &BTreeMap<&'a str, Vec<&'a str>>, frame: &str, id: &s
             .is_some_and(|c| c.iter().any(|&k| is_inside(children, k, id)))
 }
 
-fn diagram_edge(d: &DrawnRelation<'_>, lang: Option<&str>) -> String {
+fn diagram_edge(
+    d: &DrawnRelation<'_>,
+    lang: Option<&str>,
+    tones: &BTreeMap<String, String>,
+) -> String {
     let rel = d.rel;
     let said = rel
         .label
@@ -320,6 +324,20 @@ fn diagram_edge(d: &DrawnRelation<'_>, lang: Option<&str>) -> String {
         && let Some(map) = edge.as_object_mut()
     {
         map.insert("style".to_owned(), "dotted".into());
+    }
+    // An explicit colour wins; else a kind that says how it went (green, red, orange).
+    let colour = rel
+        .color
+        .as_deref()
+        .filter(|c| crate::model::is_hex_colour(c))
+        .or_else(|| {
+            let kind = rel.kind.as_deref()?;
+            evocaslab_atlas_diagram::flow::tone_colour(tones, kind)
+        });
+    if let Some(c) = colour
+        && let Some(map) = edge.as_object_mut()
+    {
+        map.insert("color".to_owned(), c.into());
     }
     yaml_line(&edge)
 }
@@ -446,9 +464,10 @@ pub fn diagram_model_in(
     out.push_str("nodes:\n");
     out.push_str(&boxes);
     if !edges.is_empty() {
+        let tones = tones_of(r.view);
         out.push_str("edges:\n");
         for d in &edges {
-            out.push_str(&diagram_edge(d, lang));
+            out.push_str(&diagram_edge(d, lang, &tones));
         }
     }
     Ok((out, dropped))

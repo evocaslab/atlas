@@ -31,6 +31,7 @@ mod fold;
 mod lines;
 
 pub use fold::fold;
+pub use kinds::tone_colour;
 pub use lines::Audit;
 
 // Writing to a `String` cannot fail.

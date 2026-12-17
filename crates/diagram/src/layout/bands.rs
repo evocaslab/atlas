@@ -10,7 +10,7 @@
 use super::{
     Branch, ColumnItem, GROUP_HEAD, GROUP_PAD, Group, LabelTurn, MARGIN, Model, Node, Placed,
     PlacedEdge, PlacedGroup, PlacedNode, Rect, Shape, Source, Spacing, TOP, Trunk, UNKNOWN_ID,
-    box_height, edge_color, levels_below, n, source_items, text_room, wrap,
+    box_height, levels_below, line_color, n, source_items, text_room, wrap,
 };
 use crate::metrics;
 use crate::model::Edge;
@@ -517,7 +517,7 @@ impl Router<'_, '_> {
                 arrow: e.arrow,
                 from_card: String::new(),
                 to_card: String::new(),
-                color: edge_color(model, &e.from),
+                color: line_color(model, e),
                 joints: if out_count(&e.from) > 1 {
                     points.get(2).copied().into_iter().collect()
                 } else {

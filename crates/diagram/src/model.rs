@@ -511,6 +511,10 @@ pub struct Edge {
     /// The end of the line; unset keeps the filled triangle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arrow: Option<ArrowStyle>,
+    /// Line colour as `#RRGGBB`; unset keeps the colour of the line's source. The label's frame and the head follow it,
+    /// so the label reads as part of its own line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     /// Cardinality (or any short text) written at the start of the line, by the `from` box (`1`, `0..1`).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub from_card: String,

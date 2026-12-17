@@ -303,6 +303,13 @@
             }
           ]
         },
+        "color": {
+          "description": "Line colour as `#RRGGBB`; unset keeps the colour of the line's source. The label's frame and the head follow it,\nso the label reads as part of its own line.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "covered": {
           "description": "`false` draws it dotted: not covered today.",
           "type": "boolean",

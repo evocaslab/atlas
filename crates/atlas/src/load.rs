@@ -88,6 +88,7 @@ codes! {
     StalePage => "stale-page", "Rewrite the generated block with `--write` and commit it.";
     Icon => "icon", "Use a drawn icon name, an emoji that has one, or `none`.";
     KindTone => "kind-tone", "Use the `kind` words of the view's relations in `kind-tones`.";
+    RelationColor => "relation-color", "Write the relation's `color` as `#RRGGBB`.";
     LaneOrder => "lane-order", "Use the lane names of the view's elements in `lane-order` and `lane-icons`.";
     DecisionDefault => "decision-default", "Keep one `default: true` arrow, out of a `decision` element.";
     DecisionPick => "decision-pick", "Tag the element `decision`, or drop its `decision:` block.";

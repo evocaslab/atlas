@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Box views: a relation can be coloured, by `color: "#RRGGBB"` or by a `kind` that says how it went (`pass` green,
+  `blocked` red, `retry` orange; the view's `kind-tones` sets it). The label's frame, start dot and head take the
+  line's colour. New finding `relation-color`; in the library `Relation` gained `color` and the diagram model's `Edge`
+  gained `color`. The dev-flow model uses both.
 - A `decision:` block is now readable in the picture: what it tests and how it picks stand under the question, in the
   SVG and in the Mermaid flowchart. LikeC4 and Mermaid box views write each outcome's guard and `[else]` on its arrow.
 - `walk` starts a path for every answer of a `pick: any` decision, and takes a numbered guard of a `pick: first` one
