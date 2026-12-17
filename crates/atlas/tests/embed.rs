@@ -205,7 +205,7 @@ fn one_page_script_runs_three_pictures_apart() {
     );
     let path = Path::new(&dir).join("atlas-embed.html");
     fs::write(&path, page).unwrap();
-    // bulwark:ignore rust-command-dynamic the developer's own browser, named by their own environment, no shell
+    // omma:ignore rust-command-dynamic the developer's own browser, named by their own environment, no shell
     let out = Command::new(browser)
         .args(["--headless", "--disable-gpu", "--no-sandbox", "--dump-dom"])
         .arg(format!("file://{}", path.display()))
