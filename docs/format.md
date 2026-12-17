@@ -28,6 +28,11 @@ fixtures in `crates/atlas/tests/samples/`.
   and activity pictures) give each kind a colour and a line pattern on the arrow, the head and the label's frame, and
   name it in the legend (`legend: true`); colour is never the only sign. Line patterns go in the order of the kind names; six
   patterns repeat after that. An `async: true` arrow stays dashed. Box views ignore `kind`.
+- Box views (no `style: flow`) colour a line two ways: `color: "#RRGGBB"` on the relation, or a `kind` that says how it
+  went (`pass` is green, `blocked` red, `retry` orange; the view's `kind-tones` sets it as below). `color` wins over
+  `kind`; neither changes the line pattern, and other kinds keep the line's usual colour. The label's frame, the start
+  dot and the head take the line's colour, so a label reads as part of its own line. A `color` that is not `#RRGGBB`
+  is the warning `relation-color`.
 - A flow view's `kind-tones` says what a kind means: `{deploy: good, rollback: bad, wait: warning, change: neutral}`.
   `good` is green, `bad` red, `warning` orange. Without it a kind named `pass`, `passed`, `ok`, `success`,
   `approved`, `accepted`, `good` or `green` is good; `fail`, `failed`, `failure`, `refused`, `rejected`, `denied`,

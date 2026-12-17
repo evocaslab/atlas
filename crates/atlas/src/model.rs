@@ -338,6 +338,11 @@ pub struct Relation {
     /// line pattern, named in the legend.
     #[serde(default)]
     pub kind: Option<String>,
+    /// Box views: the colour of this line as `#RRGGBB` (the label's frame and the head follow it). Unset:
+    /// the colour a `kind` that says how it went has (green, red, orange; the view's `kind-tones` sets it), else the
+    /// usual colour of the line.
+    #[serde(default)]
+    pub color: Option<String>,
     /// Context views: the DDD pattern between the two contexts (`from` is downstream, `to` upstream).
     #[serde(default)]
     pub pattern: Option<Pattern>,
@@ -347,6 +352,13 @@ pub struct Relation {
     /// Context views: the id of the boundary smell this coupling is (a smell number or a backlog item).
     #[serde(default)]
     pub smell: Option<String>,
+}
+
+/// Whether `s` is a colour written `#RRGGBB`.
+#[must_use]
+pub fn is_hex_colour(s: &str) -> bool {
+    s.strip_prefix('#')
+        .is_some_and(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 /// How the bends of the lines in a flow view are drawn.

@@ -231,6 +231,18 @@ fn relations(ws: &Workspace, end: &RefCheck<'_>, out: &mut Vec<Finding>) {
                 format!("`{}` relates to itself; remove it or fix `to`", v.from),
             ));
         }
+        if let Some(c) = v.color.as_deref()
+            && !crate::model::is_hex_colour(c)
+        {
+            out.push(Finding::warning(
+                Code::RelationColor,
+                &r.file,
+                format!(
+                    "color `{c}` of `{}` is not `#RRGGBB`; the line keeps its usual colour",
+                    v.id
+                ),
+            ));
+        }
         if !v.from.contains(':') && !v.to.contains(':') {
             let verb =
                 v.id.strip_prefix(&format!("{}--", v.from))
