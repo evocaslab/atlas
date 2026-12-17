@@ -44,10 +44,10 @@ q-deny:
 q-browser browser='chromium':
     ./scripts/q-browser.sh "$@"
 
-# Bulwark static scan (Semgrep, osv, gitleaks); needs `bulwark` on PATH and BULWARK_RULES set to its rules directory
+# Ommascan static scan (Semgrep, osv, gitleaks); needs `ommascan` on PATH and OMMASCAN_RULES set to its rules directory
 [group('quality')]
-q-bulwark:
-    BULWARK_SEMGREP="${BULWARK_SEMGREP:-uvx --from semgrep semgrep}" bulwark scan static . --rules "${BULWARK_RULES:?set BULWARK_RULES to the bulwark rules directory}" --fail-on medium
+q-ommascan:
+    OMMASCAN_SEMGREP="${OMMASCAN_SEMGREP:-uvx --from semgrep semgrep}" ommascan scan static . --rules "${OMMASCAN_RULES:?set OMMASCAN_RULES to the ommascan rules directory}" --fail-on medium
 
 # Rebuild the committed layout engine crates/diagram/assets/diagram.wasm (needs wasm-opt)
 [group('wasm')]

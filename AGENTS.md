@@ -14,7 +14,7 @@ Seed repo for the architecture-model tool (name `atlas` for now, R-2611251529-8a
 
   | Prefix | Group | Area |
   | --- | --- | --- |
-  | `q-` | `quality` | gate and its parts: fmt, clippy, test, doc, deny, bulwark |
+  | `q-` | `quality` | gate and its parts: fmt, clippy, test, doc, deny, ommascan |
   | `wasm-` | `wasm` | build and check the committed layout engine |
   | `atlas-` | `atlas` | run the CLI on a workspace |
 - Backlog: the tasks live in HQ's backlog hub, not in `docs/backlog/` files; see [Tasks live in HQ](#tasks-live-in-hq) below.
@@ -40,7 +40,7 @@ the model is `docs/architecture/dev-flow` (Atlas; `evocaslab-atlas validate docs
 | T3 main | `check.yml` on push to main | the same gate again; nothing heavier to add |
 | T4 nightly | `nightly.yml`, daily at 02:13 UTC and by hand | the same hooks, then `gitleaks-history` over the whole git history |
 
-- A red T4 blocks the next release tag, never a landing. `just q-deny` and `q-bulwark` stay manual.
+- A red T4 blocks the next release tag, never a landing. `just q-deny` and `q-ommascan` stay manual.
 - Environments: none. A tag `vX.Y.Z` runs `release.yml`, which creates a GitHub release with generated notes; nothing is
   built or published yet. No release recipe and no smoke recipe exist (none needed until a binary is published).
 - Changelog: every user-visible change adds its entry under `## [Unreleased]` in `CHANGELOG.md` in the same commit; the
