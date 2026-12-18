@@ -34,6 +34,14 @@ repos:
       - id: zizmor
   - repo: local
     hooks:
+      - id: diagrams
+        name: refresh the dev-flow timeline
+        entry: cargo run --locked -p evocaslab-atlas -- render timeline docs/architecture/dev-flow --format svg -o docs/architecture/dev-flow/timeline.svg
+        language: system
+        pass_filenames: false
+        # Model changes only, to spare the commit time limit; a renderer change is caught by the
+        # dev_flow_timeline_is_current test (cargo test, T1 and CI).
+        files: ^docs/architecture/dev-flow/
       - id: cargo-fmt
         name: cargo fmt
         entry: cargo fmt --all --check

@@ -1,7 +1,7 @@
 //! A timeline of one example run: a row per step with how long it took, its time limit and whether it kept it.
 //!
-//! The scale is logarithmic, so a step of seconds and one of hours are both visible. Whether a step is over its limit
-//! is said in words and by a hatched bar, never by colour alone.
+//! Actor lanes show cumulative time. Without actors, rows use a logarithmic scale
+//! and hatch over-limit bars. Both layouts describe limit breaches in words.
 
 use crate::flow::Theme;
 use crate::svg::esc;
@@ -9,6 +9,8 @@ use crate::svg::esc;
 /// One row of the picture, in the order the example went through it.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Step {
+    /// Actor label. Supplying one switches the chart to actor lanes.
+    pub actor: Option<String>,
     /// The step's name.
     pub name: String,
     /// How long it took, in seconds; `None` is "not measured".
@@ -163,9 +165,112 @@ fn row(out: &mut String, (number, y): (i32, i32), longest: u32, step: &Step) {
     }
 }
 
+fn actor(step: &Step) -> &str {
+    step.actor
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .unwrap_or("Unassigned")
+}
+
+fn label_width(label: &str) -> i32 {
+    i32::try_from(label.chars().count()).unwrap_or(1000) * 11
+}
+
+// Give short steps enough room for their start time, even next to a long step.
+fn span(step: &Step, longest: u32) -> i32 {
+    let seconds = u64::from(step.took.unwrap_or_default());
+    i32::try_from(seconds * 240 / u64::from(longest))
+        .unwrap_or(240)
+        .max(160)
+}
+
+fn lanes(chart: &Timeline) -> String {
+    let mut actors = Vec::new();
+    let mut details = Vec::new();
+    let mut width = SCALE.max(label_width(&chart.title));
+    for (number, step) in (1..).zip(&chart.steps) {
+        if !actors.contains(&actor(step)) {
+            actors.push(actor(step));
+        }
+        let name = format!("{number}. {}", step.name);
+        let mut detail = verdict(step);
+        if !step.note.is_empty() {
+            detail.push_str(" · ");
+            detail.push_str(&step.note);
+        }
+        width = width.max(label_width(&name)).max(label_width(&detail));
+        details.push((name, detail));
+    }
+    let longest = chart
+        .steps
+        .iter()
+        .filter_map(|s| s.took)
+        .max()
+        .unwrap_or(1)
+        .max(1);
+    let labels = actors.iter().map(|a| label_width(a)).max().unwrap_or(0);
+    let left = MARGIN * 2 + labels.max(80);
+    let end = left + chart.steps.iter().map(|s| span(s, longest)).sum::<i32>();
+    let width = (width + 2 * MARGIN).max(end + 144);
+    let bottom = 92 + i32::try_from(actors.len()).unwrap_or(0) * 48;
+    let height = bottom + i32::try_from(details.len()).unwrap_or(0) * 52 + MARGIN;
+    let mut out = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" font-family="system-ui, sans-serif" font-size="14" role="img" aria-label="{}">"#,
+        esc(&chart.title)
+    );
+    out.push_str(&style(chart.theme));
+    add(
+        &mut out,
+        format_args!(r#"<rect class="t-bg" width="{width}" height="{height}"/>"#),
+    );
+    let bold = r#" font-weight="700""#;
+    text(&mut out, (MARGIN, 36), "t-ink", bold, &chart.title);
+    text(&mut out, (MARGIN, 76), "t-muted", "", "Elapsed →");
+    for (y, name) in (92..).step_by(48).zip(&actors) {
+        text(&mut out, (MARGIN, y + 28), "t-ink", bold, name);
+        add(
+            &mut out,
+            format_args!(r#"<path class="t-grid" d="M{left} {y}H{end}"/>"#),
+        );
+    }
+    let mut x = left;
+    let mut elapsed = Some(0_u32);
+    for (number, step) in (1..).zip(&chart.steps) {
+        let time = elapsed.map_or_else(|| "?".to_owned(), spoken);
+        text(&mut out, (x, 76), "t-muted", "", &time);
+        let lane = actors.iter().position(|&a| a == actor(step)).unwrap_or(0);
+        let y = 100 + i32::try_from(lane).unwrap_or(0) * 48;
+        let size = span(step, longest);
+        let bar = size - 4;
+        add(
+            &mut out,
+            format_args!(
+                r#"<path class="t-grid" d="M{x} 84V{bottom}"/><rect class="t-bar" x="{x}" y="{y}" width="{bar}" height="32" rx="5"/>"#
+            ),
+        );
+        let label = step.took.map_or_else(|| "?".to_owned(), spoken);
+        let words = format!("{number} · {label}");
+        text(&mut out, (x + 8, y + 21), "t-bg", bold, &words);
+        elapsed = elapsed.zip(step.took).and_then(|(a, b)| a.checked_add(b));
+        x += size;
+    }
+    let time = elapsed.map_or_else(|| "?".to_owned(), spoken);
+    text(&mut out, (end, 76), "t-muted", "", &time);
+    for (y, (name, detail)) in (bottom + 24..).step_by(52).zip(details) {
+        text(&mut out, (MARGIN, y), "t-ink", bold, &name);
+        text(&mut out, (MARGIN, y + 19), "t-muted", "", &detail);
+    }
+    out.push_str("</svg>\n");
+    out
+}
+
 /// The picture as an SVG document. The same input gives the same bytes.
 #[must_use]
 pub fn render(chart: &Timeline) -> String {
+    if chart.steps.iter().any(|step| step.actor.is_some()) {
+        return lanes(chart);
+    }
     let longest = chart
         .steps
         .iter()
@@ -229,6 +334,7 @@ mod tests {
 
     fn step(name: &str, took: Option<u32>, limit: Option<u32>) -> Step {
         Step {
+            actor: None,
             name: name.into(),
             took,
             limit,

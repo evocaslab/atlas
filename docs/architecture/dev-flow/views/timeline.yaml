@@ -1,0 +1,8 @@
+id: timeline
+title: "One change from commit to main (illustrative timings)"
+style: timeline
+steps:
+  - {element: t0, actor: Local hooks, took: 10s, limit: 15s}
+  - {element: t1, actor: Local hooks, took: 20s}
+  - {element: t2, actor: GitHub Actions, took: 40s}
+  - {element: t3, actor: GitHub Actions, took: 35s}
