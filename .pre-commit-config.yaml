@@ -15,6 +15,11 @@ repos:
       - id: check-shebang-scripts-are-executable
       - id: check-added-large-files
         args: [--maxkb=1024]
+  # Every file has a licence and a copyright holder (REUSE.toml).
+  - repo: https://github.com/fsfe/reuse-tool
+    rev: v6.2.0
+    hooks:
+      - id: reuse
   # Secret scan of the staged changes on every commit; the whole history runs nightly (nightly.yml):
   # `prek run gitleaks-history --hook-stage manual --all-files`. Never allowlist a real secret: rotate it.
   - repo: https://github.com/gitleaks/gitleaks
