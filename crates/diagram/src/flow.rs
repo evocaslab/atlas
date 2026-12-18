@@ -33,6 +33,7 @@ mod lines;
 pub use fold::fold;
 pub use kinds::tone_colour;
 pub use lines::Audit;
+pub use tier::{Tier, tier_lines};
 
 // Writing to a `String` cannot fail.
 macro_rules! put {
@@ -53,6 +54,7 @@ mod route;
 mod seat;
 mod size;
 mod style;
+mod tier;
 
 use align::{pav, straighten_chains, straighten_jogs};
 use draw::write_svg;
@@ -154,6 +156,9 @@ pub struct FlowNode {
     /// Short lines drawn small under the text of a decision (what it tests, how it picks); other shapes draw none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub detail: Vec<String>,
+    /// Time limit, measured time and effect, drawn as rows under the title of a step, state or terminal.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tier: Option<Tier>,
 }
 
 /// One arrow.
@@ -396,6 +401,8 @@ struct Drawing {
     label_edge: Vec<usize>,
     /// The heading of the line through each label that sits on it, same order as `labels`.
     seats: Vec<Option<seat::Heading>>,
+    /// The words of the numbered labels, as (label index, words); the number is the position in this list plus one.
+    key: Vec<(usize, String)>,
     bands: Vec<Band>,
     /// The inner drawing of each composite box, in its own coordinates.
     nested: BTreeMap<usize, Self>,
@@ -404,6 +411,20 @@ struct Drawing {
     ports: Vec<(usize, bool, usize)>,
     /// Routes drawn without an arrow head: the head belongs to the piece that reaches the state inside a frame.
     headless: Vec<usize>,
+}
+
+impl Drawing {
+    /// The numbered labels of this level and of the levels inside it, as (number, words).
+    fn key_entries(&self) -> Vec<(usize, String)> {
+        let mut out: Vec<(usize, String)> =
+            self.nested.values().flat_map(Self::key_entries).collect();
+        out.extend(self.key.iter().filter_map(|(i, words)| {
+            let number = self.labels.get(*i)?.3.first()?.parse().ok()?;
+            Some((number, words.clone()))
+        }));
+        out.sort();
+        out
+    }
 }
 
 /// The rectangle a drawing covers: boxes, lines, labels and bands.

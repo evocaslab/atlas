@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Elements take `limit`, `took` and `effect`. A flow or box view draws them as their own rows under the title, and
+  marks a measured time over the limit. The dev-flow model now has short tier names and these rows. In the library,
+  `model::Element` and `flow::FlowNode` changed (`flow::Tier` is new).
+- Flow views: a label with no free stretch of its line is now a number on the line, with the words in a key below the
+  picture. This moves labels in existing flow pictures.
+- The diagram library takes the `layout: by-group` frame padding and box gap as `layout::GroupTheme`
+  (`layout::layout_themed`); the defaults are unchanged.
 - Diagram model: `layout: by-group` draws each top-level group as one box in the layers arrangement, ordered left to
   right by the edges, with roomier group padding, and long back lines in lanes above the picture. The `Model` type
   gained `layout` and `start_orientation()`.

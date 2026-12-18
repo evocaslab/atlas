@@ -29,6 +29,16 @@ fn descendants(chart: &FlowChart, root: &str) -> BTreeSet<String> {
     }
 }
 
+/// The number a folded lane shows: its members that say something, or all of them when none does.
+fn counted(chart: &FlowChart, members: &BTreeSet<String>) -> usize {
+    let spoken = chart
+        .nodes
+        .iter()
+        .filter(|n| members.contains(&n.id) && !n.shape.wordless() && n.shape != Shape::Note)
+        .count();
+    if spoken == 0 { members.len() } else { spoken }
+}
+
 /// A copy of the chart with each named lane or composite box folded into one box.
 ///
 /// A lane becomes a box `fold-<lane>` that stays in its lane (the heading remains, so the lane can be expanded again);
@@ -49,14 +59,7 @@ pub fn fold(chart: &FlowChart, ids: &[String]) -> FlowChart {
             if members.is_empty() {
                 continue;
             }
-            let counted = out
-                .nodes
-                .iter()
-                .filter(|n| {
-                    members.contains(&n.id) && !n.shape.wordless() && n.shape != Shape::Note
-                })
-                .count();
-            let counted = if counted == 0 { members.len() } else { counted };
+            let counted = counted(&out, &members);
             let first = out.nodes.iter().find(|n| members.contains(&n.id));
             let rep = FlowNode {
                 id: folded_id(id),
@@ -70,6 +73,7 @@ pub fn fold(chart: &FlowChart, ids: &[String]) -> FlowChart {
                 tip: None,
                 icon: None,
                 detail: Vec::new(),
+                tier: None,
             };
             (members, rep)
         } else if out.nodes.iter().any(|n| n.parent.as_ref() == Some(id)) {
