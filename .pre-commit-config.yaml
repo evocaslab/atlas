@@ -79,6 +79,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^crates/|^Cargo\.lock$|^scripts/wasm\.sh$
+      - id: wasm-imports
+        name: committed diagram.wasm has no compact imports
+        entry: cargo test --locked -q -p evocaslab-atlas-diagram --test wasm_imports
+        language: system
+        pass_filenames: false
+        files: ^crates/diagram/(assets/diagram\.wasm|tests/wasm_imports\.rs)$
       - id: needs-lint
         name: needs.yaml is valid
         entry: needs lint
