@@ -78,6 +78,7 @@ codes! {
     EmptyView => "empty-view", "Fix the predicates so the view matches an element.";
     GuardInLabel => "guard-in-label", "Move the condition from `label` to `guard`.";
     StaleLayout => "stale-layout", "Delete the layout entry of the missing element.";
+    DirectionIgnored => "direction-ignored", "Remove `direction` or set it to `LR`: `render` draws box views left to right.";
     DefaultLanguage => "default-language", "List `default-language` in `languages`.";
     MissingTranslation => "missing-translation", "Add the text in the named language.";
     ContextWithoutSource => "context-without-source", "Give the context a `sources` entry.";

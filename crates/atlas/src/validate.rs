@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::load::{Code, Doc, Finding, Workspace};
-use crate::model::{FORMAT, MAX_CORNER_RADIUS, Pick, View, ViewStyle};
+use crate::model::{Direction, FORMAT, MAX_CORNER_RADIUS, Pick, View, ViewStyle};
 use crate::query::{Index, Predicate, is_valid_id};
 
 /// The `<name>` of `elements/<name>.yaml`, from a path like `elements/x.yaml`.
@@ -36,6 +36,7 @@ pub fn validate(ws: &Workspace) -> Vec<Finding> {
     parent_cycles(ws, &mut out);
     relations(ws, &end, &mut out);
     views(ws, &ids, &mut out);
+    ignored_direction(ws, &mut out);
     layouts(ws, &mut out);
     crate::context::validate(ws, &mut out);
     crate::walk::lint(ws, &mut out);
@@ -279,6 +280,23 @@ fn timeline_steps(v: &Doc<View>, ids: &BTreeSet<&str>, out: &mut Vec<Finding>) {
                 Code::UnknownReference,
                 &v.file,
                 format!("step names unknown element `{}`; fix the id", step.element),
+            ));
+        }
+    }
+}
+
+/// A box view is drawn left to right: another `direction` is read only by flowchart and state views (a timeline has
+/// its own reading of it).
+fn ignored_direction(ws: &Workspace, out: &mut Vec<Finding>) {
+    for v in &ws.views {
+        if v.value.direction.is_some_and(|d| d != Direction::Lr)
+            && v.value.style != Some(ViewStyle::Timeline)
+            && !crate::export::is_flow(ws, &v.value.id)
+        {
+            out.push(Finding::warning(
+                Code::DirectionIgnored,
+                &v.file,
+                "`render` draws a box view left to right and ignores this `direction` (the Mermaid export reads it)",
             ));
         }
     }

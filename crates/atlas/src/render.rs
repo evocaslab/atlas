@@ -53,17 +53,56 @@ pub struct Options {
 const MOST_PER_ROW: u32 = 40;
 
 /// The `wrap` of the diagram model that brings the picture closest to `width:height`; `None` is one row.
-fn fit(model: &Model, (width, height): (u32, u32)) -> Result<Option<u32>, String> {
+fn fit(model: &Model, shape: (u32, u32)) -> Result<Option<u32>, String> {
     let mut trial = model.clone();
-    let boxes = u32::try_from(model.nodes.len()).unwrap_or(MOST_PER_ROW);
-    // How far from the target, as a ratio of at least 1000; ties go to the longer row.
-    let mut best: Option<(u128, Option<u32>)> = None;
-    for wrap in std::iter::once(None).chain((1..=boxes.min(MOST_PER_ROW)).rev().map(Some)) {
+    closest(model.nodes.len(), shape, |wrap| {
         trial.wrap = wrap;
         let placed = layout::layout_in(&trial, FULL_VIEW, Density::Normal, Orientation::Layers)
             .map_err(|e| e.to_string())?;
-        let got = u128::from(placed.width.unsigned_abs()) * u128::from(height);
-        let want = u128::from(placed.height.unsigned_abs()) * u128::from(width);
+        Ok((placed.width, placed.height))
+    })
+}
+
+/// The steps per row of a flowchart or state view asked to wrap as `wrap`.
+fn flow_wrap(
+    chart: &evocaslab_atlas_diagram::flow::FlowChart,
+    wrap: Option<Wrap>,
+) -> Result<Option<u32>, String> {
+    Ok(match wrap {
+        None | Some(Wrap::Off) => None,
+        Some(Wrap::Steps(steps)) => Some(steps),
+        Some(Wrap::Shape(w, h)) => {
+            let mut trial = chart.clone();
+            closest(chart.nodes.len(), (w, h), |wrap| {
+                trial.wrap = wrap;
+                Ok(evocaslab_atlas_diagram::flow::size(&trial))
+            })?
+        }
+    })
+}
+
+/// What to say when `chart` should be cut into rows and cannot be.
+fn uncut_note(chart: &evocaslab_atlas_diagram::flow::FlowChart) -> Option<String> {
+    evocaslab_atlas_diagram::flow::cannot_wrap(chart).then(|| {
+        "wrap: no place to cut the chart into rows (it needs a single arrow between two steps, and \
+         no lanes)"
+            .to_owned()
+    })
+}
+
+/// The `wrap`, up to `boxes`, whose `size` is closest to `width:height`.
+fn closest(
+    boxes: usize,
+    (width, height): (u32, u32),
+    mut size: impl FnMut(Option<u32>) -> Result<(i32, i32), String>,
+) -> Result<Option<u32>, String> {
+    let boxes = u32::try_from(boxes).unwrap_or(MOST_PER_ROW);
+    // How far from the target, as a ratio of at least 1000; ties go to the longer row.
+    let mut best: Option<(u128, Option<u32>)> = None;
+    for wrap in std::iter::once(None).chain((1..=boxes.min(MOST_PER_ROW)).rev().map(Some)) {
+        let (w, h) = size(wrap)?;
+        let got = u128::from(w.unsigned_abs()) * u128::from(height);
+        let want = u128::from(h.unsigned_abs()) * u128::from(width);
         let off = got.max(want) * 1000 / got.min(want).max(1);
         if best.is_none_or(|(least, _)| off < least) {
             best = Some((off, wrap));
@@ -121,6 +160,7 @@ pub fn render_view_with(
         chart.interactive = options.interactive;
         // The anchors need the per-box hooks, with or without the script.
         chart.marks |= prefix.is_some();
+        chart.wrap = flow_wrap(&chart, wrap).map_err(|e| fail(&e))?;
         let out = match format {
             Format::Svg => marked(evocaslab_atlas_diagram::flow::render(&chart)),
             // The page folds lanes and lights paths; the static SVG above stays as it was.
@@ -131,11 +171,7 @@ pub fn render_view_with(
         };
         let mut notes = DiagramNotes::default();
         notes.warnings.extend(page_has_no_marks);
-        if wrap.is_some_and(|w| w != Wrap::Off) {
-            notes
-                .warnings
-                .push("wrap is not drawn on flowchart and state views yet".to_owned());
-        }
+        notes.warnings.extend(uncut_note(&chart));
         return Ok((out, notes));
     }
     let (text, mut notes) =

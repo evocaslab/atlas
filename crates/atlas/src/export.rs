@@ -761,6 +761,14 @@ fn tones_of(view: &View) -> BTreeMap<String, String> {
         .collect()
 }
 
+/// A numeric `wrap`. A shape needs the drawn size, so `render` picks the number.
+const fn wrap_steps(wrap: Option<Wrap>) -> Option<u32> {
+    match wrap {
+        Some(Wrap::Steps(steps)) => Some(steps),
+        _ => None,
+    }
+}
+
 /// [`ExportError`] when the view does not exist.
 pub fn flow_chart(
     ws: &Workspace,
@@ -864,6 +872,7 @@ pub fn flow_chart(
         corners: corners_of(r.view.line_style.or(ws.manifest.value.line_style)),
         corner_radius: r.view.corner_radius.or(ws.manifest.value.corner_radius),
         direction: flow_direction(r.view.direction),
+        wrap: wrap_steps(r.view.wrap),
         nodes,
         edges,
     })

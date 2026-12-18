@@ -51,6 +51,7 @@ mod labels;
 mod lanes;
 mod order;
 mod route;
+mod rows;
 mod seat;
 mod size;
 mod style;
@@ -207,6 +208,9 @@ pub struct FlowChart {
     pub alt: Option<String>,
     /// The direction of the layers.
     pub direction: Direction,
+    /// Cut a long chart into rows of about this many layers (see the `rows` module); `None` is one row.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wrap: Option<u32>,
     /// The boxes, in the order they are first met.
     pub nodes: Vec<FlowNode>,
     /// The arrows, in the order of the branches.
@@ -460,6 +464,7 @@ fn bounds(d: &Drawing) -> (i32, i32, i32, i32) {
 }
 
 /// The chart's nodes as a tree: children per holder (`None` is the top), in chart order.
+#[derive(Clone)]
 struct Tree {
     index: BTreeMap<String, usize>,
     parent: Vec<Option<usize>>,
@@ -521,7 +526,7 @@ impl Tree {
 pub fn audit(chart: &FlowChart) -> Audit {
     let chart = &merge_parallel(chart);
     let t = tree(chart);
-    let d = layout(chart, &t, None);
+    let d = layout_chart(chart, &t);
     lines::audit_drawing(&d, &|v| {
         (chart.nodes[v].id.clone(), chart.nodes[v].shape.diamond())
     })
@@ -532,8 +537,23 @@ pub fn audit(chart: &FlowChart) -> Audit {
 pub fn render(chart: &FlowChart) -> String {
     let chart = &merge_parallel(chart);
     let t = tree(chart);
-    let drawing = layout(chart, &t, None);
+    let drawing = layout_chart(chart, &t);
     write_svg(chart, &t, &drawing)
+}
+
+/// The width and height of the boxes and lines of `chart`, without its heading, legend or key.
+#[must_use]
+pub fn size(chart: &FlowChart) -> (i32, i32) {
+    let chart = &merge_parallel(chart);
+    let (x0, y0, x1, y1) = bounds(&layout_chart(chart, &tree(chart)));
+    (x1 - x0, y1 - y0)
+}
+
+/// Whether `wrap` asks for more than one row and the chart has no place to cut it (or has partitions).
+#[must_use]
+pub fn cannot_wrap(chart: &FlowChart) -> bool {
+    let chart = &merge_parallel(chart);
+    chart.wrap.is_some() && rows::plan(chart, &tree(chart)).is_err()
 }
 
 /// Arrows with the same ends and line become one arrow, its labels one per line (two transitions between the same
@@ -582,8 +602,47 @@ fn merged(group: &[&FlowEdge]) -> Option<FlowEdge> {
     Some(one)
 }
 
+/// The whole chart, in one row or cut into several.
+fn layout_chart(chart: &FlowChart, t: &Tree) -> Drawing {
+    let Ok(Some(plan)) = rows::plan(chart, t) else {
+        return layout(chart, t, None);
+    };
+    let parts = plan
+        .rows
+        .iter()
+        .map(|row| {
+            let mut one = t.clone();
+            if let Some(top) = one.children.get_mut(&None) {
+                top.retain(|v| row.contains(v));
+            }
+            place(chart, &one, None)
+        })
+        .collect();
+    let mut drawing = rows::compose(chart, &plan, parts);
+    seat(chart, &mut drawing);
+    drawing
+}
+
 /// Lay out one level of the chart: the direct members of `holder` (`None` is the top), composites first from inside.
 fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
+    let mut drawing = place(chart, t, holder);
+    seat(chart, &mut drawing);
+    drawing
+}
+
+/// Move the labels onto their lines.
+fn seat(chart: &FlowChart, drawing: &mut Drawing) {
+    seat::seat_labels(drawing, &|ce| {
+        let from = chart.edges.get(ce).map(|e| e.from.as_str());
+        chart
+            .nodes
+            .iter()
+            .any(|n| Some(n.id.as_str()) == from && n.shape.diamond())
+    });
+}
+
+/// [`layout`] before the labels are seated.
+fn place(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
     let sideways = matches!(chart.direction, Direction::Lr | Direction::Rl);
     let g = level_graph(chart, t, holder);
     let Sizes {
@@ -641,15 +700,7 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
     route_loops(&grid, &rows, &plan, &mut out);
     route_notes(&grid, &rows, &mut out);
     slide_labels(&grid, &rows, &mut out);
-    let mut drawing = into_drawn(&grid, &rows, &boxes, nested, &lane_titles, &band_x, out);
-    seat::seat_labels(&mut drawing, &|ce| {
-        let from = chart.edges.get(ce).map(|e| e.from.as_str());
-        chart
-            .nodes
-            .iter()
-            .any(|n| Some(n.id.as_str()) == from && n.shape.diamond())
-    });
-    drawing
+    into_drawn(&grid, &rows, &boxes, nested, &lane_titles, &band_x, out)
 }
 
 /// One level's graph: its members (chart node indices), their shapes, the arrows between them, the notes attached to
