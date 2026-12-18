@@ -38,24 +38,40 @@ pub const ICON_W: i32 = 22;
 const GROUP_HEAD: i32 = 34;
 /// How far a container frame reaches around its boxes.
 const GROUP_PAD: i32 = 14;
-/// `layout: by-group` reads as a few big frames, so the frame keeps this much more room around its boxes.
-const BY_GROUP_PAD: i32 = 22;
-/// `layout: by-group`: extra room between two boxes of a layer, so a label and a frame edge never touch a box.
-const BY_GROUP_GAP: i32 = 6;
+/// The room around and inside the frames of a `layout: by-group` picture, in pixels. The defaults are the built-in
+/// look; [`layout_themed`] takes another one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GroupTheme {
+    /// How far a frame reaches around its boxes: more than in the other layouts, as there are few big frames.
+    pub pad: i32,
+    /// Extra room between two boxes of a layer, so a label and a frame edge never touch a box.
+    pub gap: i32,
+}
 
-/// How far a container frame reaches around its boxes in this model (the theme's group padding).
-const fn group_pad(model: &Model) -> i32 {
+impl GroupTheme {
+    /// The built-in look.
+    pub const DEFAULT: Self = Self { pad: 22, gap: 6 };
+}
+
+impl Default for GroupTheme {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+/// How far a container frame reaches around its boxes in this model.
+const fn group_pad(model: &Model, theme: GroupTheme) -> i32 {
     if model.layout.is_some() {
-        BY_GROUP_PAD
+        theme.pad
     } else {
         GROUP_PAD
     }
 }
 
 /// The room between two boxes of a layer in this model.
-const fn box_gap(model: &Model, gap: i32) -> i32 {
+const fn box_gap(model: &Model, theme: GroupTheme, gap: i32) -> i32 {
     if model.layout.is_some() {
-        gap + BY_GROUP_GAP
+        gap + theme.gap
     } else {
         gap
     }
@@ -760,6 +776,7 @@ pub enum Density {
 struct Spacing {
     gap: i32,
     min_h: i32,
+    groups: GroupTheme,
 }
 
 impl Density {
@@ -768,8 +785,13 @@ impl Density {
             Self::Normal => Spacing {
                 gap: GAP,
                 min_h: 36,
+                groups: GroupTheme::DEFAULT,
             },
-            Self::Compact => Spacing { gap: 10, min_h: 28 },
+            Self::Compact => Spacing {
+                gap: 10,
+                min_h: 28,
+                groups: GroupTheme::DEFAULT,
+            },
         }
     }
 }
@@ -818,7 +840,25 @@ pub fn layout_in(
     density: Density,
     orientation: Orientation,
 ) -> Result<Layout, RenderError> {
-    let d = density.spacing();
+    layout_themed(model, view, density, orientation, GroupTheme::default())
+}
+
+/// Like [`layout_in`], with the frame spacing of `theme` (read by `layout: by-group` models).
+///
+/// # Errors
+///
+/// Returns [`RenderError::UnknownView`] when the view is not defined.
+pub fn layout_themed(
+    model: &Model,
+    view: &str,
+    density: Density,
+    orientation: Orientation,
+    theme: GroupTheme,
+) -> Result<Layout, RenderError> {
+    let d = Spacing {
+        groups: theme,
+        ..density.spacing()
+    };
     if view != crate::model::FULL_VIEW && !model.views.iter().any(|v| v.id == view) {
         return Err(RenderError::UnknownView(view.to_owned()));
     }

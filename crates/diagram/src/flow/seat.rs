@@ -1,7 +1,8 @@
 //! Seating a label on its own line: the line runs into the plate and out of it, and a chevron on the plate points the
 //! way the arrow goes, so the words and their line read as one thing without colour.
 //!
-//! A label that finds no stretch long and free enough stays beside its line.
+//! A label that finds no stretch long and free enough becomes a number on its line, and its words move to the key
+//! below the picture. Only a line with no room for the number either keeps its words beside it.
 
 use super::labels::{label_place, own_spans, rects_overlap};
 use super::lines::runs_through;
@@ -11,7 +12,7 @@ use super::{Drawing, LINE, count, widest};
 pub(super) const CHEVRON: i32 = 10;
 /// The line left to see on each side of a plate.
 pub(super) const STUB: i32 = 8;
-/// Longer labels stay beside their line: a tall plate no longer reads as part of it.
+/// A longer label is numbered: a tall plate no longer reads as part of its line.
 const MOST_LINES: usize = 2;
 /// A decision's guard does not move farther than this from its diamond to find a seat.
 const GUARD_REACH: i32 = 105;
@@ -84,6 +85,49 @@ pub(super) fn seat_labels(d: &mut Drawing, from_decision: &dyn Fn(usize) -> bool
             d.seats[i] = Some(heading);
         }
     }
+    // Then, with every seat taken, the others get numbers in the order of the labels, so a number is stable.
+    for i in 0..d.labels.len() {
+        if d.seats[i].is_some() {
+            continue;
+        }
+        let number = (d.key_entries().len() + 1).to_string();
+        let words = std::mem::replace(&mut d.labels[i].3, vec![number]);
+        if let Some((at, heading)) = find_number(d, i, from_decision) {
+            d.labels[i].0 = at.0;
+            d.labels[i].1 = at.1;
+            d.labels[i].2 = heading.0 == 0;
+            d.seats[i] = Some(heading);
+            d.key.push((i, words.join(" ")));
+        } else {
+            d.labels[i].3 = words;
+        }
+    }
+}
+
+/// A place for a number on any piece of its line: the piece the label was beside first, then the longest ones.
+fn find_number(
+    d: &Drawing,
+    i: usize,
+    from_decision: &dyn Fn(usize) -> bool,
+) -> Option<((i32, i32), Heading)> {
+    if let Some(found) = find(d, i, from_decision) {
+        return Some(found);
+    }
+    let edge = *d.label_edge.get(i)?;
+    let ri = d.route_edge.iter().position(|e| *e == Some(edge))?;
+    let mut pieces: Vec<_> = d
+        .routes
+        .get(ri)?
+        .1
+        .windows(2)
+        .map(|w| (w[0], w[1]))
+        .filter(|&(a, b)| a != b)
+        .collect();
+    pieces.sort_by_key(|&(a, b)| std::cmp::Reverse((a.0 - b.0).abs() + (a.1 - b.1).abs()));
+    pieces.into_iter().find_map(|(a, b)| {
+        let middle = (i32::midpoint(a.0, b.0), i32::midpoint(a.1, b.1));
+        on_piece(d, i, (ri, (a, b)), (middle, a.0 == b.0), from_decision)
+    })
 }
 
 /// The nearest place on its own line where label `i` can sit.
@@ -104,6 +148,23 @@ fn find(
         .windows(2)
         .map(|w| (w[0], w[1]))
         .find(|&(a, b)| a != b && runs_through(a, b, (x, y), vertical))?;
+    on_piece(d, i, (ri, (a, b)), ((x, y), vertical), from_decision)
+}
+
+/// A straight piece of a route: the route's index and the piece's two ends.
+type Piece = (usize, ((i32, i32), (i32, i32)));
+
+/// The free place nearest to `(x, y)` on the piece `a`-`b` of route `ri` where label `i`'s plate fits.
+fn on_piece(
+    d: &Drawing,
+    i: usize,
+    (ri, (a, b)): Piece,
+    ((x, y), vertical): ((i32, i32), bool),
+    from_decision: &dyn Fn(usize) -> bool,
+) -> Option<((i32, i32), Heading)> {
+    let lines = &d.labels.get(i)?.3;
+    let edge = *d.label_edge.get(i)?;
+    let route = &d.routes.get(ri)?.1;
     let heading = ((b.0 - a.0).signum(), (b.1 - a.1).signum());
     let size = seated((0, 0), heading, lines).3;
     let half = if vertical {
@@ -199,6 +260,27 @@ mod tests {
             let audit = audit(&chart(direction));
             assert_eq!(audit.label_hits, 0, "{direction:?}: {:?}", audit.notes);
         }
+    }
+
+    #[test]
+    fn a_label_with_no_free_stretch_is_a_number_on_its_line_with_a_key_below() {
+        let words =
+            "only after the baker has checked the crust, the crumb and the bottom of every loaf";
+        for direction in [Direction::Tb, Direction::Lr] {
+            let mut chart = chart(direction);
+            chart.edges[0].label = words.to_owned();
+            let svg = render(&chart);
+            // On the line: a seated plate with its chevron, holding the number alone.
+            assert!(svg.contains(r#"class="f-chevron""#), "{direction:?}: {svg}");
+            assert!(svg.contains(">1</"), "{direction:?}: {svg}");
+            let (picture, key) = svg.split_once(r#"<g class="f-key">"#).unwrap_or_default();
+            assert!(!picture.contains(">only after"), "{direction:?}: {svg}");
+            assert!(key.contains(">1.</text>"), "{direction:?}: {svg}");
+            assert!(key.contains(">only after"), "{direction:?}: {svg}");
+            assert_eq!(audit(&chart).label_hits, 0, "{direction:?}");
+        }
+        // A label that does fit its line stays words, and there is no key.
+        assert!(!render(&chart(Direction::Tb)).contains("f-key"));
     }
 
     #[test]

@@ -26,9 +26,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::bands::{Input, place_box};
 use super::{
-    Branch, ColumnItem, GROUP_HEAD, LabelTurn, MARGIN, Placed, PlacedEdge, PlacedGroup, PlacedNode,
-    Rect, Spacing, TOP, Trunk, UNKNOWN_ID, box_gap, cross, first_label, group_pad, levels_below,
-    line_color, n, nudge, source_items,
+    Branch, ColumnItem, GROUP_HEAD, GroupTheme, LabelTurn, MARGIN, Placed, PlacedEdge, PlacedGroup,
+    PlacedNode, Rect, Spacing, TOP, Trunk, UNKNOWN_ID, box_gap, cross, first_label, group_pad,
+    levels_below, line_color, n, nudge, source_items,
 };
 use crate::metrics;
 use crate::model::{Edge, LayoutMode, Model};
@@ -1345,13 +1345,13 @@ fn centre_labels(edges: &mut [PlacedEdge], boxes: &[Rect], lines: &[Vec<(i32, i3
 }
 
 /// The frames of the containers over the placed layers.
-fn frames(model: &Model, sheet: &Sheet, spans: Vec<Span>) -> Vec<PlacedGroup> {
+fn frames(model: &Model, theme: GroupTheme, sheet: &Sheet, spans: Vec<Span>) -> Vec<PlacedGroup> {
     let groups = &model.groups;
     spans
         .into_iter()
         .filter_map(|s| {
             let g = groups.iter().find(|g| g.id == s.group)?;
-            let inset = group_pad(model) * (1 + n(levels_below(groups, &g.id, 0)));
+            let inset = group_pad(model, theme) * (1 + n(levels_below(groups, &g.id, 0)));
             let x = sheet.x[s.lo] - inset;
             Some(PlacedGroup {
                 id: s.group,
@@ -1423,7 +1423,7 @@ pub(super) fn layout(input: Input<'_, '_>, spacing: Spacing) -> Placed {
     let pad = model
         .groups
         .iter()
-        .map(|g| group_pad(model) * (1 + n(levels_below(&model.groups, &g.id, 0))))
+        .map(|g| group_pad(model, spacing.groups) * (1 + n(levels_below(&model.groups, &g.id, 0))))
         .max()
         .unwrap_or(0)
         + 6;
@@ -1434,9 +1434,9 @@ pub(super) fn layout(input: Input<'_, '_>, spacing: Spacing) -> Placed {
         h,
         live,
         labels,
-        gap: box_gap(model, spacing.gap),
+        gap: box_gap(model, spacing.groups, spacing.gap),
         pad,
-        group_pad: group_pad(model),
+        group_pad: group_pad(model, spacing.groups),
     };
     let keys = ctx.search();
     let at = ctx.stack(&keys);
@@ -1452,7 +1452,7 @@ pub(super) fn layout(input: Input<'_, '_>, spacing: Spacing) -> Placed {
             b
         })
         .collect();
-    let mut groups = frames(model, &sheet, at.spans);
+    let mut groups = frames(model, spacing.groups, &sheet, at.spans);
     let outcome = nudge::apply(model, &mut nodes, &mut groups);
     let (mut width, mut bottom) = (sheet.width, at.bottom);
     if outcome.moved {

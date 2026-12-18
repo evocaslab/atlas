@@ -1,7 +1,9 @@
 id: t0
 kind: container
-name: "T0 commit: prek hooks (fmt, clippy, doc, wasm, needs)"
+name: "T0 commit: prek hooks"
 parent: atlas
 tech: "prek"
 sources:
   - {kind: file, ref: .pre-commit-config.yaml}
+limit: 15s
+effect: refuses the commit

@@ -240,6 +240,16 @@ pub struct Element {
     /// Context views: the stores (files, tables) the context is the one writer of.
     #[serde(default)]
     pub stores: Vec<String>,
+    /// A step with a time budget (a gate tier): its limit (`15s`, `3m`); the box shows it as its own row, so keep
+    /// `name` short.
+    #[serde(default)]
+    pub limit: Option<Duration>,
+    /// The measured time of the step; a measured time over `limit` is marked on the box.
+    #[serde(default)]
+    pub took: Option<Duration>,
+    /// What a run of the step does, in a few words (`blocks the commit`); the box shows it as its own row.
+    #[serde(default)]
+    pub effect: Option<String>,
 }
 
 /// The DDD pattern of a relation between two bounded contexts. `from` is the downstream side, `to` the upstream one

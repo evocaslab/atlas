@@ -137,3 +137,34 @@ fn golden_work_scheme_svg() {
         "layout changed; rerun with UPDATE_GOLDEN=1 and look at the SVG"
     );
 }
+
+#[test]
+fn a_theme_value_changes_the_by_group_layout() {
+    let (m, built_in) = work();
+    let themed = |theme: layout::GroupTheme| {
+        layout::layout_themed(
+            &m,
+            FULL_VIEW,
+            layout::Density::Normal,
+            m.start_orientation(),
+            theme,
+        )
+        .unwrap()
+    };
+    let defaults = layout::GroupTheme::default();
+    assert_eq!((defaults.pad, defaults.gap), (22, 6));
+    let same = themed(defaults);
+    assert_eq!(same.height, built_in.height);
+    assert_eq!(same.width, built_in.width);
+    let frame = |l: &Layout| l.groups[0].rect;
+    let wider = themed(layout::GroupTheme {
+        pad: 40,
+        ..defaults
+    });
+    assert!(frame(&wider).w > frame(&built_in).w);
+    let looser = themed(layout::GroupTheme {
+        gap: 30,
+        ..defaults
+    });
+    assert!(looser.height > built_in.height);
+}

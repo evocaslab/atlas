@@ -11,7 +11,7 @@ use super::{
     MARGIN, Role, Shape, TEXT, Theme, Tree, bounds, count, dark_style, escape, kinds, line_paint,
     lines, own_start, paint, plain,
     size::{ICON, TITLE_AIR, TITLE_INSET},
-    widest,
+    tier, widest, wrap,
 };
 use crate::metrics;
 use crate::svg::{BORDER, BORDER_STRONG};
@@ -507,7 +507,16 @@ fn draw_boxes(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, 
             continue;
         }
         shape_svg(out, node.shape, (x, y, b.w, b.h), theme);
-        if !node.shape.wordless() {
+        let rows = node
+            .tier
+            .as_ref()
+            .filter(|_| matches!(node.shape, Shape::Step | Shape::State | Shape::Terminal));
+        if let Some(t) = rows {
+            let uk = chart.lang.as_deref() == Some("uk");
+            let title = y - tier::room(t, uk).1 / 2;
+            box_text(out, node, &b.lines, (x, title), theme);
+            tier::draw(out, t, uk, (x - b.w / 2, y + b.h / 2, b.w), theme);
+        } else if !node.shape.wordless() {
             box_text(out, node, &b.lines, (x, y), theme);
         }
         if node.calls {
@@ -903,6 +912,39 @@ fn legend_svg(chart: &FlowChart, t: &Tree, (mut w, mut h): (i32, i32)) -> (Strin
     (legend, w, h)
 }
 
+/// The key of the numbered labels below the picture and the legend: one row per number, its words wrapped to the
+/// page. Returns the SVG and the page size grown to hold it; empty and unchanged when no label is numbered.
+fn key_svg(chart: &FlowChart, d: &Drawing, (w, mut h): (i32, i32)) -> (String, i32, i32) {
+    const NUMBER: i32 = 28;
+    let entries = d.key_entries();
+    let mut key = String::new();
+    if entries.is_empty() {
+        return (key, w, h);
+    }
+    let w = w.max(280 + 2 * MARGIN);
+    let ink = paint(Role::Ink, chart.theme);
+    let mut y = h - MARGIN + 12 + LINE;
+    put!(key, r#"<g class="f-key">"#);
+    for (number, words) in entries {
+        put!(
+            key,
+            r#"<text x="{MARGIN}" y="{y}" font-size="{TEXT}"{ink}>{number}.</text>"#
+        );
+        for line in wrap(&words, w - 2 * MARGIN - NUMBER) {
+            put!(
+                key,
+                r#"<text x="{}" y="{y}" font-size="{TEXT}"{ink}>{}</text>"#,
+                MARGIN + NUMBER,
+                escape(&line)
+            );
+            y += LINE;
+        }
+    }
+    key.push_str("</g>");
+    h = y - LINE + 4 + MARGIN;
+    (key, w, h)
+}
+
 /// The play button for a page of size (w, h): its own row below the picture (hidden until the script runs). Returns
 /// the SVG and the page size grown to hold it; empty and unchanged when the chart is not interactive.
 fn play_svg(chart: &FlowChart, (mut w, mut h): (i32, i32)) -> (String, i32, i32) {
@@ -958,6 +1000,7 @@ pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
     let w = (hi_x - lo_x + 2 * MARGIN).max(title_w);
     let h = hi_y - lo_y + 2 * MARGIN + title_h + heading_h;
     let (legend, w, h) = legend_svg(chart, t, (w, h));
+    let (key, w, h) = key_svg(chart, d, (w, h));
     let (play, w, h) = play_svg(chart, (w, h));
 
     let alt = chart
@@ -1010,6 +1053,7 @@ pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
     }
     draw(&mut out, chart, d, (dx, dy), None);
     out.push_str(&legend);
+    out.push_str(&key);
     out.push_str(&play);
     if chart.interactive {
         out.push_str(&crate::interactive::elements());

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use super::{
     COMPOSITE_PAD, Drawing, FlowChart, FlowNode, Graph, LINE, PortOffsets, Shape, Tree, bounds,
-    count, layout, plain, widest, wrap,
+    count, layout, plain, tier, widest, wrap,
 };
 
 /// The room an icon takes, with the gap to the text.
@@ -25,12 +25,13 @@ pub(super) struct Boxed {
     pub(super) h: i32,
 }
 
-fn size_of(node: &FlowNode, sideways: bool, degree: usize) -> Boxed {
+fn size_of(node: &FlowNode, uk: bool, sideways: bool, degree: usize) -> Boxed {
     let text = plain(&node.text);
     let rake = if node.calls { 16 } else { 0 };
     // Beside the text of a box, above the text of a diamond.
     let icon = if node.icon.is_some() { ICON } else { 0 };
     match node.shape {
+        // (A note draws no tier rows.)
         Shape::Step | Shape::Terminal | Shape::State | Shape::Note => {
             let lines = wrap(&text, if node.shape == Shape::Note { 180 } else { 200 });
             let pad = match node.shape {
@@ -39,8 +40,14 @@ fn size_of(node: &FlowNode, sideways: bool, degree: usize) -> Boxed {
                 _ => 28,
             };
             let min = if node.shape == Shape::Note { 60 } else { 84 };
-            let w = (widest(&lines) + pad + rake + icon).max(min);
-            let h = (count(lines.len()) * LINE + 18).max(36);
+            let mut w = (widest(&lines) + pad + rake + icon).max(min);
+            let mut h = (count(lines.len()) * LINE + 18).max(36);
+            // A tier box grows by its rows under the title.
+            if let Some(t) = node.tier.as_ref().filter(|_| node.shape != Shape::Note) {
+                let (rows_w, rows_h) = tier::room(t, uk);
+                w = w.max(rows_w + 28);
+                h += rows_h;
+            }
             Boxed { lines, w, h }
         }
         Shape::Decision => {
@@ -112,7 +119,8 @@ pub(super) fn box_sizes(chart: &FlowChart, t: &Tree, g: &Graph, sideways: bool) 
     let mut boxes: Vec<Boxed> = Vec::with_capacity(g.members.len());
     for (v, &m) in g.members.iter().enumerate() {
         let degree = g.edges.iter().filter(|e| e.0 == v || e.1 == v).count();
-        let mut size = size_of(&chart.nodes[m], sideways, degree);
+        let uk = chart.lang.as_deref() == Some("uk");
+        let mut size = size_of(&chart.nodes[m], uk, sideways, degree);
         // Left to right, a box with three arrows out or more is made tall enough to start them well apart.
         let out = count(g.edges.iter().filter(|e| e.0 == v).count());
         let shape = chart.nodes[m].shape;

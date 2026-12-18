@@ -1,6 +1,6 @@
 id: release
 kind: container
-name: "Release: tag vX.Y.Z creates a GitHub release with generated notes"
+name: "Release: tag vX.Y.Z"
 parent: atlas
 tech: "GitHub Actions"
 sources:

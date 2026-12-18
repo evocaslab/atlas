@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use crate::load::{Doc, Workspace};
 use evocaslab_atlas_diagram::flow::{
     Corners as FlowCorners, Direction as FlowDirection, FlowChart, FlowEdge, FlowLane, FlowNode,
-    Shape as FlowShape, Theme as FlowTheme,
+    Shape as FlowShape, Theme as FlowTheme, Tier, tier_lines,
 };
 use evocaslab_atlas_diagram::icons;
 
@@ -239,11 +239,55 @@ fn diagram_node(
         if !detail.is_empty() {
             map.insert("detail".to_owned(), detail.into());
         }
+        let rows = tier_rows(e, lang);
+        if !rows.is_empty() {
+            map.insert("members".to_owned(), rows.into());
+        }
         if let Some(p) = diagram_frame(r, e, is_group) {
             map.insert("group".to_owned(), p.into());
         }
     }
     (kind, yaml_line(&node))
+}
+
+/// A step with a time budget in a box view: limit, measured time and effect are rows under the title; a time over
+/// the limit also gets a sign, so it does not rest on the words alone.
+fn tier_rows(e: &Element, lang: Option<&str>) -> Vec<String> {
+    let Some(t) = tier_of(e) else {
+        return Vec::new();
+    };
+    let over = t
+        .took
+        .zip(t.limit)
+        .is_some_and(|(took, limit)| took > limit);
+    tier_lines(&t, lang == Some("uk"))
+        .into_iter()
+        .enumerate()
+        .flat_map(|(i, row)| {
+            let row = if over && i == 1 {
+                format!("▲ {row}")
+            } else {
+                row
+            };
+            wrap_row(&row)
+        })
+        .collect()
+}
+
+/// A compartment row cut at spaces into rows a box has room for (a box cuts a longer one off with an ellipsis).
+fn wrap_row(row: &str) -> Vec<String> {
+    const CHARS: usize = 22;
+    let mut out: Vec<String> = Vec::new();
+    for word in row.split_whitespace() {
+        match out.last_mut() {
+            Some(line) if line.chars().count() + 1 + word.chars().count() <= CHARS => {
+                line.push(' ');
+                line.push_str(word);
+            }
+            _ => out.push(word.to_owned()),
+        }
+    }
+    out
 }
 
 fn diagram_group(
@@ -652,6 +696,15 @@ fn outcome_text(from: Option<&Element>, rel: &Relation) -> Option<String> {
 }
 
 /// The lines under a decision in the picture: what it tests, then how it picks.
+fn tier_of(e: &Element) -> Option<Tier> {
+    let tier = Tier {
+        limit: e.limit.map(|d| d.0),
+        took: e.took.map(|d| d.0),
+        effect: e.effect.clone(),
+    };
+    (tier != Tier::default()).then_some(tier)
+}
+
 fn decision_detail(r: &Resolved<'_>, e: &Element) -> Vec<String> {
     let Some(block) = e.decision.as_ref() else {
         return Vec::new();
@@ -786,6 +839,7 @@ pub fn flow_chart(
             tip,
             icon: flow_icon(e, state),
             detail: decision_detail(&r, e),
+            tier: tier_of(e),
         });
     }
     let edges = flow_edges(&r, lang);

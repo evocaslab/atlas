@@ -43,6 +43,8 @@ The `diagrams` hook regenerates the [timeline](docs/architecture/dev-flow/views/
 model changes; after a renderer change, `cargo test` fails until you run the command above. Stage the
 refreshed SVG with the change. Its example times are illustrative.
 See [actor lanes and durations](docs/format.md#timeline).
+The tier boxes of the dev-flow view come from the elements' `limit`, `took` and `effect`
+([format](docs/format.md#layout-of-a-workspace)).
 
 ## Use with AI agents
 

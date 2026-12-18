@@ -1,7 +1,8 @@
 id: t2
 kind: container
-name: "T2 landing: PR check, job gate, required check"
+name: "T2 landing: PR check"
 parent: atlas
 tech: "GitHub Actions"
 sources:
   - {kind: file, ref: .github/workflows/check.yml}
+effect: blocks the merge
