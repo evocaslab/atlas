@@ -172,6 +172,13 @@ containers.
 - **Portrait (bands):** `render --orientation bands` (wasm request field `orientation: "bands"`) stacks the roles as
   horizontal bands (sources, collectors, outputs, consumers), wraps boxes into rows about 760 px wide and routes the
   lines down through the gaps between rows, for a phone screen. `columns` stays the default and is unchanged.
+- **One box per group:** a top-level `layout: by-group` in the model starts it in the layers arrangement (an explicit
+  `orientation:` or `--orientation` wins) and draws each top-level group as ONE frame, ordered left to right by the
+  edges between groups; a box sits in its group's strip, its layer follows its chain inside the group. Group padding is
+  22 px (14 px otherwise) and boxes get 6 px more room. A back line over more than one layer runs in its own lane above
+  the picture (the longer line on the higher lane) instead of on tracks through every layer. A `kind: operation` with
+  another role, or a `role: consumer` with another kind, is refused with the exact one-line fix. Example:
+  `tests/fixtures/work-scheme.diagram.yaml`, pinned by `tests/by_group.rs` and its golden SVG.
 - **Layers:** `render --orientation layers` (wasm request field `orientation: "layers"`, the page's orientation
   button cycles columns → bands → layers) is for models whose boxes chain through many steps, such as the Atlas
   views from `atlas export evocaslab-atlas-diagram`. Code: `src/layout/layers.rs`.

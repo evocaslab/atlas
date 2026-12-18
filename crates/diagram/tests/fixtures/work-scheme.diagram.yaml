@@ -1,0 +1,47 @@
+# Synthetic work scheme (an invented studio): one group per team, each with boxes of several roles.
+title: "Studio work scheme"
+layout: by-group
+groups:
+  - {id: owner, label: "Owner", color: "#E69F00"}
+  - {id: planning, label: "Planning", color: "#0072B2"}
+  - {id: build, label: "Build", color: "#009E73"}
+  - {id: landing, label: "Landing", color: "#CC79A7"}
+  - {id: review, label: "Review", color: "#D55E00"}
+nodes:
+  - {id: ask, kind: document, role: collector, group: owner, unknown: true, label: "Request"}
+  - {id: wish, kind: document, role: collector, group: owner, unknown: true, label: "Wish list"}
+  - {id: item, kind: document, role: output, group: planning, label: "Work item"}
+  - {id: plan, kind: operation, role: consumer, group: planning, label: "Plan the item"}
+  - {id: spec, kind: document, role: output, group: planning, label: "Spec"}
+  - {id: branch, kind: program, role: output, group: build, label: "Branch"}
+  - {id: code, kind: operation, role: consumer, group: build, label: "Write the code"}
+  - {id: tests, kind: document, role: output, group: build, label: "Tests"}
+  - {id: gate, kind: program, role: output, group: landing, label: "Gate"}
+  - {id: land, kind: operation, role: consumer, group: landing, label: "Land the branch"}
+  - {id: main, kind: datum, role: output, group: landing, label: "Main branch"}
+  - {id: close, kind: operation, role: consumer, group: landing, label: "Close the item"}
+  - {id: look, kind: operation, role: consumer, group: review, label: "Review the diff"}
+  - {id: notes, kind: document, role: output, group: review, label: "Review notes"}
+  - {id: retro, kind: operation, role: consumer, group: owner, label: "Retrospective"}
+  - {id: follow, kind: document, role: output, group: review, label: "Follow-ups"}
+edges:
+  - {from: ask, to: item, label: "files"}
+  - {from: wish, to: item, label: "files"}
+  - {from: item, to: plan, label: "picked"}
+  - {from: plan, to: spec, label: "writes"}
+  - {from: spec, to: code, label: "guides"}
+  - {from: item, to: branch, label: "names"}
+  - {from: branch, to: code, label: "holds"}
+  - {from: code, to: tests, label: "adds"}
+  - {from: tests, to: gate, label: "run by"}
+  - {from: code, to: look, label: "diff"}
+  - {from: look, to: notes, label: "writes"}
+  - {from: notes, to: code, label: "fixes"}
+  - {from: gate, to: land, label: "passed"}
+  - {from: look, to: land, label: "approved"}
+  - {from: land, to: main, label: "merges"}
+  - {from: main, to: close, label: "contains"}
+  - {from: close, to: item, label: "deletes"}
+  - {from: close, to: retro, label: "feeds"}
+  - {from: retro, to: follow, label: "lists"}
+  - {from: follow, to: ask, label: "become"}

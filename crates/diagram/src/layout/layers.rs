@@ -26,12 +26,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::bands::{Input, place_box};
 use super::{
-    Branch, ColumnItem, GROUP_HEAD, GROUP_PAD, LabelTurn, MARGIN, Placed, PlacedEdge, PlacedGroup,
-    PlacedNode, Rect, Spacing, TOP, Trunk, UNKNOWN_ID, cross, first_label, levels_below,
+    Branch, ColumnItem, GROUP_HEAD, LabelTurn, MARGIN, Placed, PlacedEdge, PlacedGroup, PlacedNode,
+    Rect, Spacing, TOP, Trunk, UNKNOWN_ID, box_gap, cross, first_label, group_pad, levels_below,
     line_color, n, nudge, source_items,
 };
 use crate::metrics;
-use crate::model::{Edge, Model};
+use crate::model::{Edge, LayoutMode, Model};
 
 /// Width of a layer (every box in it is this wide).
 const LAYER_W: i32 = 190;
@@ -55,6 +55,10 @@ const SWEEPS: usize = 4;
 const LANE_PASSES: usize = 8;
 /// Room between a box and the label on the line leaving it (the line's start dot sits there).
 const LABEL_IN: i32 = 8;
+/// Distance between two side lanes above the picture (a label is 16 px tall).
+const SIDE_STEP: i32 = 24;
+/// Free room between the lowest side lane and the first frame.
+const SIDE_ROOM: i32 = 16;
 /// The narrowest canvas, so the title and the legend fit.
 const MIN_W: i32 = 640;
 /// The narrowest wrapped canvas: a row of one box must fit a phone.
@@ -76,6 +80,9 @@ struct Link {
     what: What,
     /// It closes a cycle: drawn from right to left.
     back: bool,
+    /// `layout: by-group`: a back line over more than one layer runs in a lane above the picture, not on tracks
+    /// through the layers; its chain is just its two ends.
+    side: bool,
     /// The vertices it passes, from its lower layer to its higher one (tracks in between).
     chain: Vec<usize>,
 }
@@ -223,6 +230,92 @@ fn ranks(count: usize, links: &[Link]) -> Vec<usize> {
     rank
 }
 
+/// A link between cells (or between boxes), used to reuse [`mark_back`] and [`ranks`] on a smaller graph.
+const fn plain_link(origin: usize, target: usize) -> Link {
+    Link {
+        origin,
+        target,
+        what: What::Edge(0),
+        back: false,
+        side: false,
+        chain: Vec::new(),
+    }
+}
+
+/// `layout: by-group`: the layers of every box when each top-level group is one block of consecutive layers.
+///
+/// A box outside any group is a block of its own. The blocks are ordered by the longest path over the lines between
+/// them (a line that closes a cycle of blocks is a back line, found by the same walk as for boxes); a block is as
+/// many layers deep as the longest chain of lines inside it, and starts after the deepest block that feeds it. So the
+/// frame of a group is one strip, and no group is split by the role of its boxes. Afterwards every line is marked
+/// back or forward from the layers, so a line between blocks never runs inside one layer.
+fn group_layers(items: &[ColumnItem], links: &mut [Link]) -> Vec<usize> {
+    let mut cell_of: Vec<usize> = Vec::with_capacity(items.len());
+    let mut names: Vec<Option<&str>> = Vec::new();
+    for item in items {
+        let top = item.groups.first().map(String::as_str);
+        // A loose box (no group) never matches an earlier cell: it is a cell of its own.
+        let known = top.and_then(|t| names.iter().position(|n| *n == Some(t)));
+        cell_of.push(known.unwrap_or_else(|| {
+            names.push(top);
+            names.len() - 1
+        }));
+    }
+    let cells = names.len();
+    // Depth of each cell: the longest chain of lines among its own boxes (back lines inside it reversed).
+    let mut local = vec![0_usize; items.len()];
+    let mut depth = vec![1_usize; cells];
+    for (c, deepest) in depth.iter_mut().enumerate() {
+        let members: Vec<usize> = (0..items.len()).filter(|&v| cell_of[v] == c).collect();
+        let at = |v: usize| members.iter().position(|&m| m == v);
+        let mut inner: Vec<Link> = links
+            .iter()
+            .filter_map(|l| Some(plain_link(at(l.origin)?, at(l.target)?)))
+            .collect();
+        mark_back(members.len(), &mut inner);
+        for (i, r) in ranks(members.len(), &inner).into_iter().enumerate() {
+            local[members[i]] = r;
+            *deepest = (*deepest).max(r + 1);
+        }
+    }
+    // The order of the cells: lines between different cells, cycles broken as for boxes.
+    let mut between: Vec<Link> = links
+        .iter()
+        .filter(|l| cell_of[l.origin] != cell_of[l.target])
+        .map(|l| plain_link(cell_of[l.origin], cell_of[l.target]))
+        .collect();
+    mark_back(cells, &mut between);
+    let mut indeg = vec![0_usize; cells];
+    let mut out: Vec<Vec<usize>> = vec![Vec::new(); cells];
+    for l in &between {
+        let (lo, hi) = if l.back {
+            (l.target, l.origin)
+        } else {
+            (l.origin, l.target)
+        };
+        out[lo].push(hi);
+        indeg[hi] += 1;
+    }
+    let mut ready: BTreeSet<usize> = (0..cells).filter(|&c| indeg[c] == 0).collect();
+    let mut base = vec![0_usize; cells];
+    while let Some(c) = ready.pop_first() {
+        for &w in &out[c] {
+            base[w] = base[w].max(base[c] + depth[c]);
+            indeg[w] -= 1;
+            if indeg[w] == 0 {
+                ready.insert(w);
+            }
+        }
+    }
+    let layer: Vec<usize> = (0..items.len())
+        .map(|v| base[cell_of[v]] + local[v])
+        .collect();
+    for l in links.iter_mut() {
+        l.back = layer[l.origin] > layer[l.target];
+    }
+    layer
+}
+
 /// The vertices and lines: one line per trunk branch and per flow line between two shown boxes.
 fn graph(input: &Input<'_, '_>, items: Vec<ColumnItem>, live: &[&Edge]) -> Graph {
     let index: BTreeMap<&str, usize> = items
@@ -240,6 +333,7 @@ fn graph(input: &Input<'_, '_>, items: Vec<ColumnItem>, live: &[&Edge]) -> Graph
                 target,
                 what,
                 back: false,
+                side: false,
                 chain: Vec::new(),
             });
         }
@@ -259,7 +353,14 @@ fn graph(input: &Input<'_, '_>, items: Vec<ColumnItem>, live: &[&Edge]) -> Graph
     }
     let boxes = items.len();
     mark_back(boxes, &mut links);
-    let mut layer = ranks(boxes, &links);
+    let layer_of = |links: &mut Vec<Link>| {
+        if input.model.layout == Some(LayoutMode::ByGroup) {
+            group_layers(&items, links)
+        } else {
+            ranks(boxes, links)
+        }
+    };
+    let mut layer = layer_of(&mut links);
     let per = input
         .model
         .wrap
@@ -270,8 +371,14 @@ fn graph(input: &Input<'_, '_>, items: Vec<ColumnItem>, live: &[&Edge]) -> Graph
         pull_side_inputs(&links, &mut layer);
     }
     let mut groups: Vec<Vec<String>> = items.iter().map(|i| i.groups.clone()).collect();
+    let by_group = input.model.layout == Some(LayoutMode::ByGroup);
     for l in &mut links {
         let (lo, hi) = l.ends();
+        l.side = by_group && per == usize::MAX && l.back && layer[hi] > layer[lo] + 1;
+        if l.side {
+            l.chain = vec![lo, hi];
+            continue;
+        }
         let shared: Vec<String> = groups[lo]
             .iter()
             .zip(&groups[hi])
@@ -289,7 +396,8 @@ fn graph(input: &Input<'_, '_>, items: Vec<ColumnItem>, live: &[&Edge]) -> Graph
     }
     let count = layer.len();
     let (mut prev, mut next) = (vec![Vec::new(); count], vec![Vec::new(); count]);
-    for l in &links {
+    // A side lane leaves the order of the layers alone: it reaches over them.
+    for l in links.iter().filter(|l| !l.side) {
         for w in l.chain.windows(2) {
             next[w[0]].push(w[1]);
             prev[w[1]].push(w[0]);
@@ -336,6 +444,7 @@ struct Stacker<'g> {
     h: &'g [i32],
     keys: &'g [Key],
     gap: i32,
+    group_pad: i32,
     floor: Vec<i32>,
     y: Vec<Option<i32>>,
     spans: Vec<Span>,
@@ -434,7 +543,7 @@ impl Stacker<'_> {
         }
         self.level(members, depth + 1);
         let inner = self.floor[lo..=hi].iter().copied().max().unwrap_or(top);
-        let bottom = inner - self.gap + GROUP_PAD;
+        let bottom = inner - self.gap + self.group_pad;
         for f in &mut self.floor[lo..=hi] {
             *f = bottom + self.gap;
         }
@@ -468,16 +577,46 @@ struct Ctx<'a, 'm> {
     gap: i32,
     /// Room kept on each side of a gutter for the container frames.
     pad: i32,
+    /// How far a container frame reaches around its boxes (the theme's group padding).
+    group_pad: i32,
 }
 
 impl Ctx<'_, '_> {
+    /// Height kept above the boxes for the side lanes of the back lines.
+    fn side_room(&self) -> i32 {
+        let lanes = n(self.g.links.iter().filter(|l| l.side).count());
+        if lanes == 0 {
+            0
+        } else {
+            SIDE_STEP * lanes + SIDE_ROOM
+        }
+    }
+
+    /// The lane of each side line: the one over the most layers is the highest, so nested lines never cross.
+    fn side_lanes(&self) -> BTreeMap<usize, i32> {
+        let mut side: Vec<(usize, usize)> = self
+            .g
+            .links
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| l.side)
+            .map(|(i, l)| (self.g.layer[l.chain[1]] - self.g.layer[l.chain[0]], i))
+            .collect();
+        side.sort_by_key(|&(span, i)| (std::cmp::Reverse(span), i));
+        side.into_iter()
+            .enumerate()
+            .map(|(k, (_, i))| (i, TOP + SIDE_ROOM / 2 + SIDE_STEP * n(k)))
+            .collect()
+    }
+
     fn stack(&self, keys: &[Key]) -> Heights {
         let mut s = Stacker {
             g: &self.g,
             h: &self.h,
             keys,
             gap: self.gap,
-            floor: vec![TOP; self.g.layers],
+            group_pad: self.group_pad,
+            floor: vec![TOP + self.side_room(); self.g.layers],
             y: vec![None; self.g.count()],
             spans: Vec::new(),
         };
@@ -783,7 +922,7 @@ impl Ctx<'_, '_> {
     fn bends(&self, rects: &[Rect]) -> (Vec<(i32, i32)>, Vec<Vec<Bend>>) {
         let port = ports(&self.g, rects);
         let mut per: Vec<Vec<Bend>> = vec![Vec::new(); self.g.layers.saturating_sub(1)];
-        for (i, l) in self.g.links.iter().enumerate() {
+        for (i, l) in self.g.links.iter().enumerate().filter(|(_, l)| !l.side) {
             let ys = chain_ys(l, port[i], rects);
             for (k, w) in ys.windows(2).enumerate() {
                 if w[0] != w[1]
@@ -810,7 +949,7 @@ impl Ctx<'_, '_> {
         let (_, bends) = self.bends(&flat);
         let gutters = self.g.layers.saturating_sub(1);
         let mut label_w = vec![0; gutters];
-        for (i, l) in self.g.links.iter().enumerate() {
+        for (i, l) in self.g.links.iter().enumerate().filter(|(_, l)| !l.side) {
             if !self.labels[i].is_empty()
                 && !self.g.is_break(self.g.layer[l.chain[0]])
                 && let Some(w) = label_w.get_mut(self.g.layer[l.chain[0]])
@@ -920,24 +1059,37 @@ impl Ctx<'_, '_> {
             }
         }
         let turns = self.turns(sheet, &port, rects);
+        let side = self.side_lanes();
         let mut lines: Vec<Vec<(i32, i32)>> = Vec::new();
         for (i, l) in self.g.links.iter().enumerate() {
             let ys = chain_ys(l, port[i], rects);
             let first = rects[l.chain[0]];
             let mut pts = vec![(first.x + first.w, ys[0])];
             let last = l.chain.len() - 1;
-            for k in 0..last {
-                let (ya, yb) = (ys[k], ys[k + 1]);
-                if let Some(&(right, ym, left)) = turns.get(&(i, k)) {
-                    pts.extend([(right, ya), (right, ym), (left, ym), (left, yb)]);
-                } else if let Some(&x) = lane_x.get(&(i, k)) {
-                    pts.extend([(x, ya), (x, yb)]);
-                }
-                let r = rects[l.chain[k + 1]];
-                if k + 1 == last {
-                    pts.push((r.x - 2, yb));
-                } else {
-                    pts.extend([(r.x, yb), (r.x + r.w, yb)]);
+            if let Some(&y) = side.get(&i) {
+                // Out of the lower box, up to its lane over the picture, along it and down into the higher box.
+                let to = rects[l.chain[1]];
+                pts.extend([
+                    (first.x + first.w + self.pad / 2, ys[0]),
+                    (first.x + first.w + self.pad / 2, y),
+                    (to.x - self.pad / 2, y),
+                    (to.x - self.pad / 2, ys[1]),
+                    (to.x - 2, ys[1]),
+                ]);
+            } else {
+                for k in 0..last {
+                    let (ya, yb) = (ys[k], ys[k + 1]);
+                    if let Some(&(right, ym, left)) = turns.get(&(i, k)) {
+                        pts.extend([(right, ya), (right, ym), (left, ym), (left, yb)]);
+                    } else if let Some(&x) = lane_x.get(&(i, k)) {
+                        pts.extend([(x, ya), (x, yb)]);
+                    }
+                    let r = rects[l.chain[k + 1]];
+                    if k + 1 == last {
+                        pts.push((r.x - 2, yb));
+                    } else {
+                        pts.extend([(r.x, yb), (r.x + r.w, yb)]);
+                    }
                 }
             }
             let mut pts = simplify(pts);
@@ -1199,7 +1351,7 @@ fn frames(model: &Model, sheet: &Sheet, spans: Vec<Span>) -> Vec<PlacedGroup> {
         .into_iter()
         .filter_map(|s| {
             let g = groups.iter().find(|g| g.id == s.group)?;
-            let inset = GROUP_PAD * (1 + n(levels_below(groups, &g.id, 0)));
+            let inset = group_pad(model) * (1 + n(levels_below(groups, &g.id, 0)));
             let x = sheet.x[s.lo] - inset;
             Some(PlacedGroup {
                 id: s.group,
@@ -1271,7 +1423,7 @@ pub(super) fn layout(input: Input<'_, '_>, spacing: Spacing) -> Placed {
     let pad = model
         .groups
         .iter()
-        .map(|g| GROUP_PAD * (1 + n(levels_below(&model.groups, &g.id, 0))))
+        .map(|g| group_pad(model) * (1 + n(levels_below(&model.groups, &g.id, 0))))
         .max()
         .unwrap_or(0)
         + 6;
@@ -1282,8 +1434,9 @@ pub(super) fn layout(input: Input<'_, '_>, spacing: Spacing) -> Placed {
         h,
         live,
         labels,
-        gap: spacing.gap,
+        gap: box_gap(model, spacing.gap),
         pad,
+        group_pad: group_pad(model),
     };
     let keys = ctx.search();
     let at = ctx.stack(&keys);
@@ -1340,6 +1493,7 @@ mod tests {
             target,
             what: What::Edge(0),
             back: false,
+            side: false,
             chain: Vec::new(),
         }
     }

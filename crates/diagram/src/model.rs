@@ -71,6 +71,10 @@ pub struct Model {
     /// graphs). The page's orientation button and `render --orientation` override it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub orientation: Option<crate::layout::Orientation>,
+    /// How the boxes are arranged beyond the orientation: `by-group` draws every top-level group as ONE frame, in the
+    /// order its edges give, and makes `layers` the starting orientation (see [`LayoutMode`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<LayoutMode>,
     /// `layers` orientation: cut the layers into rows of this many, so a long chain reads in rows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wrap: Option<u32>,
@@ -545,6 +549,17 @@ pub enum ArrowStyle {
     Diamond,
 }
 
+/// How the boxes are grouped on the page (`layout:` in the model file).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum LayoutMode {
+    /// A top-level group is one frame, never split by the role of its boxes: the groups follow each other left to
+    /// right in the order of the lines between them, and the boxes of a group follow each other inside its frame.
+    /// The starting orientation is `layers` unless the model names another.
+    #[serde(rename = "by-group")]
+    ByGroup,
+}
+
 /// The language of the texts the renderer writes itself (legend, column headings, captions).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -645,6 +660,18 @@ impl Model {
                 .nodes
                 .iter()
                 .any(|n| n.unknown || !n.sources.is_empty())
+    }
+
+    /// The orientation the picture starts in: the model's own, else `layers` for `layout: by-group`, else columns.
+    #[must_use]
+    pub fn start_orientation(&self) -> crate::layout::Orientation {
+        self.orientation.unwrap_or_else(|| {
+            if self.layout.is_some() {
+                crate::layout::Orientation::Layers
+            } else {
+                crate::layout::Orientation::Columns
+            }
+        })
     }
 
     /// The caption of a node kind in the key and in a box's description, in the model's language: the model's own

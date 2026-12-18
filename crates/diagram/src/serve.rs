@@ -276,8 +276,7 @@ fn get_diff(opts: &Options, rev: &str) -> Reply {
         let old = diff::load_at_rev(rev, &opts.model)?;
         let new = edits::load_model(&opts.model, None, false)?;
         let (old, new) = diff::narrow(&old, &new, &opts.hide, &opts.fold)?;
-        let (_, placed, d) =
-            diff::layout_marked(&old, &new, &opts.view, new.orientation.unwrap_or_default())?;
+        let (_, placed, d) = diff::layout_marked(&old, &new, &opts.view, new.start_orientation())?;
         Ok::<_, RenderError>(serde_json::json!({
             "svg": svg::render(&placed),
             "text": d.text(),
