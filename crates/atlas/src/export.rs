@@ -1,6 +1,6 @@
-//! `atlas export mermaid|likec4|evocaslab-atlas-diagram`: deterministic text from the model (sorted ids, no timestamps).
+//! `atlas export mermaid|plantuml|likec4|evocaslab-atlas-diagram`: deterministic text from the model (sorted ids, no timestamps).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt::Write as _;
 
 use crate::load::{Doc, Workspace};
@@ -13,9 +13,11 @@ use evocaslab_atlas_diagram::icons;
 mod likec4;
 mod mermaid;
 mod mermaid_flow;
+mod plantuml;
 
 pub use likec4::likec4;
 pub use mermaid::mermaid;
+pub use plantuml::plantuml;
 
 use crate::model::{Direction, Element, Kind, LineStyle, Pick, Relation, View, ViewStyle, Wrap};
 use crate::query::Index;
@@ -531,36 +533,105 @@ pub const FLOW_TAGS: &[&str] = &[
     "join", "note", "state", "call",
 ];
 
-/// Lanes in the order the flow first uses them: a breadth-first walk from the start along the arrows.
+/// Lanes in the order of the flow: by the earliest step of each, counted along the longest path from the start. An arrow
+/// that closes a loop does not count, and a side input (nothing leads to it) stands right before the step it feeds, not
+/// at the start. Steps equally far along keep the order of a breadth-first walk.
 fn order_lanes(lanes: &mut [FlowLane], nodes: &[FlowNode], edges: &[FlowEdge]) {
-    let mut seen = vec![false; nodes.len()];
-    let index = |id: &str| nodes.iter().position(|n| n.id == id);
-    // From the `initial` nodes, which a flow may loop back to; then from every node nothing leads to.
-    let starts = (0..nodes.len()).filter(|&i| nodes[i].shape == FlowShape::Initial);
-    let sources = (0..nodes.len()).filter(|&i| !edges.iter().any(|e| e.to == nodes[i].id));
-    let mut queue: std::collections::VecDeque<usize> = starts.chain(sources).collect();
+    let index: BTreeMap<&str, usize> = nodes
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (n.id.as_str(), i))
+        .collect();
+    let mut next = vec![Vec::new(); nodes.len()];
+    let mut entered = vec![false; nodes.len()];
+    for e in edges {
+        if let (Some(&from), Some(&to)) = (index.get(e.from.as_str()), index.get(e.to.as_str())) {
+            next[from].push(to);
+            entered[to] = true;
+        }
+    }
+    // From the `initial` nodes, which a flow may loop back to; then from every node nothing leads to; then the rest.
+    let initial = |i: &usize| nodes[*i].shape == FlowShape::Initial;
+    let roots: Vec<usize> = (0..nodes.len())
+        .filter(initial)
+        .chain((0..nodes.len()).filter(|&i| !entered[i]))
+        .collect();
+    let mut walk = Walk {
+        next: &next,
+        open: vec![false; nodes.len()],
+        done: vec![false; nodes.len()],
+        forward: vec![Vec::new(); nodes.len()],
+        finished: Vec::with_capacity(nodes.len()),
+    };
+    for i in roots.iter().copied().chain(0..nodes.len()) {
+        walk.from(i);
+    }
+    let mut layer = vec![0_usize; nodes.len()];
+    for &v in walk.finished.iter().rev() {
+        for &w in &walk.forward[v] {
+            layer[w] = layer[w].max(layer[v] + 1);
+        }
+    }
+    let side: Vec<bool> = (0..nodes.len())
+        .map(|i| !entered[i] && !initial(&i) && !walk.forward[i].is_empty())
+        .collect();
+    for i in (0..nodes.len()).filter(|&i| side[i]) {
+        if let Some(first) = walk.forward[i].iter().map(|&w| layer[w]).min() {
+            layer[i] = first.saturating_sub(1);
+        }
+    }
+
+    let mut queue: VecDeque<usize> = roots.into();
     if queue.is_empty() && !nodes.is_empty() {
         queue.push_back(0);
     }
-    let mut used: Vec<String> = Vec::new();
+    let mut rank: Vec<Option<usize>> = vec![None; nodes.len()];
+    let mut ranked = 0;
     while let Some(i) = queue.pop_front() {
-        if std::mem::replace(&mut seen[i], true) {
-            continue;
+        if rank[i].is_none() {
+            rank[i] = Some(ranked);
+            ranked += 1;
+            queue.extend(next[i].iter().copied());
         }
-        if let Some(l) = &nodes[i].lane
-            && !used.contains(l)
-        {
-            used.push(l.clone());
-        }
-        queue.extend(
-            edges
-                .iter()
-                .filter(|e| e.from == nodes[i].id)
-                .filter_map(|e| index(&e.to)),
-        );
     }
     // Lanes the flow never reaches keep their place after the others.
-    lanes.sort_by_key(|l| used.iter().position(|u| *u == l.id).unwrap_or(usize::MAX));
+    lanes.sort_by_key(|l| {
+        (0..nodes.len())
+            .filter(|&i| nodes[i].lane.as_deref() == Some(l.id.as_str()))
+            .filter_map(|i| rank[i].map(|r| (layer[i], side[i], r)))
+            .min()
+            .unwrap_or((usize::MAX, false, usize::MAX))
+    });
+}
+
+/// A depth-first walk that sets the loop-closing arrows apart.
+struct Walk<'a> {
+    next: &'a [Vec<usize>],
+    open: Vec<bool>,
+    done: Vec<bool>,
+    /// `next` without the arrows that lead back into the path being walked.
+    forward: Vec<Vec<usize>>,
+    /// Nodes in the order their walk ended: the reverse is a topological order of `forward`.
+    finished: Vec<usize>,
+}
+
+impl Walk<'_> {
+    fn from(&mut self, v: usize) {
+        if self.done[v] || self.open[v] {
+            return;
+        }
+        self.open[v] = true;
+        let next = self.next;
+        for &w in &next[v] {
+            if !self.open[w] {
+                self.from(w);
+                self.forward[v].push(w);
+            }
+        }
+        self.open[v] = false;
+        self.done[v] = true;
+        self.finished.push(v);
+    }
 }
 
 /// The shape a tag asks for; with none, a step (a state in a `state` view).

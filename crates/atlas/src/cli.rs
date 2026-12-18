@@ -1,5 +1,5 @@
 //! The command-line interface behind the `evocaslab-atlas` binary: `validate`, `check-tags`, `check`, `init`,
-//! `export mermaid|likec4|diagram`, `render`, `query`, `walk`, `diff`, `agent-help`. [`main`] parses the arguments
+//! `export mermaid|plantuml|likec4|diagram`, `render`, `query`, `walk`, `diff`, `agent-help`. [`main`] parses the arguments
 //! and runs one.
 //!
 //! Exit codes: 0 clean, 1 findings (errors; warnings too with `--strict`) or an unreadable workspace, 2 bad arguments.
@@ -49,7 +49,7 @@ Commands (the workspace argument defaults to docs/atlas):
   context-map [WS] [--page F [--write]]    DDD context map tables; check or rewrite a page's generated tables
   failures [WS] [--page F [--write]]       the workflow failure table
   walk VIEW [WS] [--answers D=G,G]         follow a flow view with given answers
-  export mermaid|likec4|diagram ...        write the model as text
+  export mermaid|plantuml|likec4|diagram   write the model as text
   render ...                               draw one view (SVG or the interactive page)
   init [REPO] [-o DIR] [--name N] [--force]
                                            draft a first model from a repo
@@ -255,6 +255,8 @@ struct TagArgs {
 enum Format {
     /// One flowchart per view.
     Mermaid(ExportArgs),
+    /// One `@startuml` block per view.
+    Plantuml(ExportArgs),
     /// One `.c4` file with the model and its views.
     Likec4(ExportArgs),
     /// One view as an `evocaslab-atlas-diagram` model (render it with `evocaslab-atlas-diagram render`).
@@ -603,6 +605,7 @@ fn run_export(
     let mut output: Option<PathBuf> = None;
     let (kind, args) = match format {
         Format::Mermaid(a) => ("mermaid", a),
+        Format::Plantuml(a) => ("plantuml", a),
         Format::Likec4(a) => ("likec4", a),
         Format::Diagram(a) => {
             output = a.output;
@@ -618,6 +621,7 @@ fn run_export(
     let ws = load_checked(&args.workspace, err)?;
     let text = match kind {
         "mermaid" => export::mermaid(&ws, args.view.as_deref()),
+        "plantuml" => export::plantuml(&ws, args.view.as_deref()),
         "likec4" => export::likec4(&ws, args.view.as_deref()),
         _ => export::diagram_model(&ws, args.view.as_deref().unwrap_or_default()).map(
             |(text, notes)| {
