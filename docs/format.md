@@ -23,7 +23,7 @@ fixtures in `crates/atlas/tests/samples/`.
   `parent`, `tech`, `tags`, `sources`, `links`, `description`.
 - A step with a time budget (a gate tier): `limit` and `took` (times such as `15s`, `3m`, `1h30m`) and `effect` (a few
   words). Flow and box views draw them as rows under the name, so keep `name` short; a `took` over its `limit` is marked
-  on the box. A step with only some of the three shows `limit: none` or `measured: not measured` for the others.
+  on the box. A value the step does not have gets no row.
 - Flow views: a label that finds no free stretch of its line is drawn as a number on the line, and the words are listed
   by number in a key below the picture. Where not even the number fits on the line (for example a line that only has
   room inside a composite state's frame), the words stay beside it.

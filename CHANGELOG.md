@@ -7,7 +7,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 - Elements take `limit`, `took` and `effect`. A flow or box view draws them as their own rows under the title, and
-  marks a measured time over the limit. The dev-flow model now has short tier names and these rows. In the library,
+  marks a measured time over the limit; a value a step does not have gets no row. The dev-flow model now has short tier names and these rows. In the library,
   `model::Element` and `flow::FlowNode` changed (`flow::Tier` is new).
 - Flow views: a label with no free stretch of its line is now a number on the line, with the words in a key below the
   picture. This moves labels in existing flow pictures.

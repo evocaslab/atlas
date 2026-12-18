@@ -39,6 +39,7 @@ fn bakery(style: &str) -> String {
             "limit: 15s\ntook: 41s\neffect: holds the oven\n",
         ),
         step("bake", "Bake", "limit: 3m\ntook: 2m\n"),
+        step("rest", "Rest", "effect: lets it cool\n"),
         (
             "relations/b.prove--then--b.bake.yaml".into(),
             "id: b.prove--then--b.bake\nfrom: b.prove\nto: b.bake\n".into(),
@@ -87,5 +88,16 @@ fn a_tier_box_draws_title_limit_measured_and_effect_rows_and_marks_an_overrun() 
         } else {
             assert_eq!(svg.matches("tier-mark").count(), 1, "{svg}");
         }
+    }
+}
+
+#[test]
+fn a_tier_box_draws_no_row_for_a_value_it_does_not_have() {
+    for style in ["style: flow\n", ""] {
+        let all = texts(&bakery(style)).join(" ");
+        assert!(all.contains("Rest"), "{style}: {all}");
+        assert!(all.contains("lets it cool"), "{style}: {all}");
+        assert!(!all.contains("limit: none"), "{style}: {all}");
+        assert!(!all.contains("not measured"), "{style}: {all}");
     }
 }
