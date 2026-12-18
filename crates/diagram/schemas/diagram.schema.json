@@ -60,6 +60,17 @@
       "$ref": "#/$defs/Lang",
       "default": "en"
     },
+    "layout": {
+      "description": "How the boxes are arranged beyond the orientation: `by-group` draws every top-level group as ONE frame, in the\norder its edges give, and makes `layers` the starting orientation (see [`LayoutMode`]).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LayoutMode"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "nodes": {
       "description": "Data and programs, drawn in columns by role in this order.",
       "type": "array",
@@ -636,6 +647,16 @@
           "description": "English (the default).",
           "type": "string",
           "const": "en"
+        }
+      ]
+    },
+    "LayoutMode": {
+      "description": "How the boxes are grouped on the page (`layout:` in the model file).",
+      "oneOf": [
+        {
+          "description": "A top-level group is one frame, never split by the role of its boxes: the groups follow each other left to\nright in the order of the lines between them, and the boxes of a group follow each other inside its frame.\nThe starting orientation is `layers` unless the model names another.",
+          "type": "string",
+          "const": "by-group"
         }
       ]
     },
