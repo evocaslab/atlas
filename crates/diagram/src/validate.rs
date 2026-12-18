@@ -138,7 +138,11 @@ pub fn validate(model: &Model) -> Vec<Problem> {
             out.push(problem(
                 &at,
                 "an operation is a consumer, and a consumer is an operation",
-                "set `kind: operation` together with `role: consumer`",
+                if n.kind == Kind::Operation {
+                    "write `role: consumer` on this node, or give it another `kind`"
+                } else {
+                    "write `kind: operation` on this node, or give it another `role`"
+                },
             ));
         }
     }

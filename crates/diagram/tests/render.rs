@@ -652,7 +652,24 @@ fn stricter_rules_are_reported() {
         "kind: operation, role: consumer",
         "kind: operation, role: output",
     );
-    assert!(refused(&kind));
+    let said = problems(&kind).join("\n");
+    assert!(
+        said.contains("write `role: consumer` on this node"),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_consumer_of_another_kind_is_told_which_line_to_write() {
+    let program = NESTED.replace(
+        "kind: operation, role: consumer",
+        "kind: program, role: consumer",
+    );
+    let said = problems(&program).join("\n");
+    assert!(
+        said.contains("write `kind: operation` on this node"),
+        "{said}"
+    );
 }
 
 #[test]

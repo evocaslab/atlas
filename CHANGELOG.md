@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- A node whose `kind: operation` and `role: consumer` do not match now gets the one line to write in the validation
+  message.
 - Timeline steps accept an optional `actor` label. SVG and HTML show one lane per actor, with elapsed times
   and a numbered step list. The `diagrams` hook refreshes the dev-flow example. The Rust types
   `TimelineStep` and `timeline::Step` gained `actor`.
