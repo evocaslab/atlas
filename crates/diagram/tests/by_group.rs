@@ -118,7 +118,7 @@ fn kind_and_role_errors_name_the_fix() {
     assert!(
         problems
             .iter()
-            .any(|p| p.hint.contains("set `kind: operation`")),
+            .any(|p| p.hint.contains("write `kind: operation` on this node")),
         "{problems:?}"
     );
 }
