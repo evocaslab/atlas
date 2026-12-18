@@ -60,7 +60,7 @@ fn run(input: &str) -> Result<(String, Vec<String>), RenderError> {
 }
 
 /// Run one request (a JSON object with `model`, optional `view`, `hide`, `fold`, `density` (`normal`, `compact`),
-/// `orientation` (`columns`, `bands`, `layers`)) and answer with JSON:
+/// `orientation` (`columns`, `bands`, `layers`, `by-group`)) and answer with JSON:
 /// `{"ok":true,"svg":"...","warnings":["..."]}` or `{"ok":false,"error":"..."}`.
 #[must_use]
 pub fn render_json(input: &str) -> String {

@@ -192,6 +192,29 @@ containers.
   - The key is one small row with only the shapes in use and the flow line.
   - Folding, `--hide` and `pos:` nudges work as in Columns, warnings included.
   - Limit: a box sits level with its predecessors, so a frame spanning two layers can leave empty room inside.
+- **By group:** `layout: by-group` in the model (`layout:` is another name for `orientation:`), `render --orientation
+  by-group` or wasm request field `orientation: "by-group"`. Each top-level container is one frame; the frames stand
+  left to right in the order the lines between them say. Opt-in: the other layouts and their goldens are unchanged.
+  Code: `src/layout/groups.rs`; golden `tests/fixtures/golden-by-group.svg` from `tests/fixtures/by-group.diagram.yaml`
+  (`tests/by_group.rs`).
+  - Frames get columns by the longest path over the lines between them (a cycle is broken by a depth-first search in
+    file order); frames of one column stack, each near the frames that feed it. Inside a frame the boxes stand in steps
+    by the longest path over the frame's own lines; roles are ignored. A box outside every container is a frame of its
+    own, drawn without a border.
+  - Lines are routed on an 8 px grid by a cheapest-path search that never enters a box and pays for bends, for running
+    along another line, for crossing a foreign frame and for a frame's header, so they keep to the gutters. A forward
+    line leaves the right side of its box and enters the left side of its target; lines passing a foreign frame have a
+    corridor just under the frames.
+  - Return lines (the ones a cycle drops) leave the bottom of their box, run down to one band of lanes under all frames
+    and up into the bottom of the target, one lane each, nested so the shortest is nearest the frames.
+  - Labels lie level on a pill (6 px padding around the text, `GroupTheme::label_pad`) on the longest run of the line
+    that has room; a pill never meets a box, a frame's header or border or another pill, and the spot crossed by the
+    fewest other lines wins.
+  - Spacing lives in one place, `layout::GroupTheme::DEFAULT`: frame padding 24 px, header 48 px, box width 176 px, gap
+    between boxes 32 px, step gutter 112 px, frame gutter 144 px, stacked frames 64 px apart, lanes 32 px apart.
+  - Limits: nested containers get no inner frame (their boxes still list them, so `--fold` and the panel work);
+    `pos:` nudges are not applied; the page's orientation button shows «Columns» for a by-group page and a click goes
+    to columns, then bands and layers (by-group comes back with a reload; folds relayout in by-group); a long chain makes a wide picture (no wrap yet).
 - **Canvas theme and language:** the toolbar has a second theme button (🖼️) and a second language button for the drawing
   alone; both default to the app's setting (`=`) and are remembered in the browser.
 - **Page text:** the controls are written in English in the HTML; `src/i18n.js` holds the English-to-Ukrainian

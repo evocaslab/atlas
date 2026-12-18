@@ -1124,6 +1124,7 @@ fn page_state_consts(layout: &Layout) -> String {
         crate::layout::Orientation::Bands => "bands",
         crate::layout::Orientation::Columns => "columns",
         crate::layout::Orientation::Layers => "layers",
+        crate::layout::Orientation::ByGroup => "by-group",
     };
     let warn = serde_json::to_string(&layout.warnings)
         .unwrap_or_else(|_| "[]".to_owned())

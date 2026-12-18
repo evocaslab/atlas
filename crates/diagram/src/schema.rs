@@ -11,7 +11,25 @@ use crate::model::Model;
 /// The schema as pretty JSON with a final newline. Deterministic: same types, same bytes.
 #[must_use]
 pub fn json() -> String {
-    let mut text = serde_json::to_string_pretty(&schema_for!(Model)).unwrap_or_default();
+    let mut schema = schema_for!(Model);
+    // `layout:` is a serde alias of `orientation:`; schemars leaves aliases out, so an editor would flag it.
+    if let Some(props) = schema
+        .as_object_mut()
+        .and_then(|o| o.get_mut("properties"))
+        .and_then(serde_json::Value::as_object_mut)
+        && let Some(mut layout) = props.get("orientation").cloned()
+    {
+        if let Some(o) = layout.as_object_mut() {
+            o.insert(
+                "description".to_owned(),
+                serde_json::Value::from(
+                    "Another name for `orientation` (one of the two, not both).",
+                ),
+            );
+        }
+        props.insert("layout".to_owned(), layout);
+    }
+    let mut text = serde_json::to_string_pretty(&schema).unwrap_or_default();
     text.push('\n');
     text
 }

@@ -67,9 +67,10 @@ pub struct Model {
     /// Language of the legend, column headings and captions the renderer writes (`en` by default, or `uk`).
     #[serde(default)]
     pub lang: Lang,
-    /// How the picture starts: `columns` (the default; roles side by side), `bands` or `layers` (long chains and
-    /// graphs). The page's orientation button and `render --orientation` override it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// How the picture starts: `columns` (the default; roles side by side), `bands`, `layers` (long chains and
+    /// graphs) or `by-group` (each top-level container as one frame). The key may also be written `layout:`. The
+    /// page's orientation button and `render --orientation` override it.
+    #[serde(default, alias = "layout", skip_serializing_if = "Option::is_none")]
     pub orientation: Option<crate::layout::Orientation>,
     /// `layers` orientation: cut the layers into rows of this many, so a long chain reads in rows.
     #[serde(default, skip_serializing_if = "Option::is_none")]

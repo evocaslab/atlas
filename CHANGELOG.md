@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Diagram: an opt-in `layout: by-group` (also `orientation: by-group`, `render --orientation by-group`) draws each
+  top-level container as one frame, the frames left to right in the order of their lines. Return lines run on nested
+  lanes under the frames, labels lie level on pills with 6 px padding that touch no box, and the spacing is set in one
+  place, `layout::GroupTheme`. The model key `layout:` is another name for `orientation:`; `Orientation::ByGroup` and
+  `LabelTurn::Pill` are new. Other layouts are unchanged.
 - A node whose `kind: operation` and `role: consumer` do not match now gets the one line to write in the validation
   message.
 - Timeline steps accept an optional `actor` label. SVG and HTML show one lane per actor, with elapsed times

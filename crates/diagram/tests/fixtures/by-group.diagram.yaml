@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=../../schemas/diagram.schema.json
+# An invented corner bookshop with a web shop (test fixture; not a real system), drawn by group: four containers, each
+# one frame, and lines that run back from the stockroom and the shop floor to the buying office.
+title: "Corner bookshop by group"
+lang: en
+layout: by-group
+groups:
+  - {id: buying, label: "Buying office", icon: "🛒"}
+  - {id: store, label: "Stockroom", icon: "📦"}
+  - {id: floor, label: "Shop floor", icon: "🏬"}
+  - {id: web, label: "Web shop", icon: "🌐"}
+nodes:
+  - {id: pub, kind: source, label: "Publisher", color: "#E69F00", group: buying}
+  - {id: till, kind: source, label: "Tills", color: "#0072B2", group: floor}
+  - {id: shopper, kind: source, label: "Web shoppers", color: "#009E73", group: web}
+  - {id: invoice, kind: document, role: collector, label: "Invoice", sources: [pub], group: buying}
+  - {id: order_plan, kind: program, role: collector, label: "Order planner", group: buying}
+  - {id: po, kind: document, role: output, label: "Purchase order", group: buying}
+  - {id: intake, kind: program, role: collector, label: "Goods intake", group: store}
+  - {id: stock, kind: datum, role: collector, label: "Stock count", group: store}
+  - {id: picklist, kind: document, role: output, label: "Pick list", group: store}
+  - {id: sales, kind: datum, role: collector, label: "Till sales", sources: [till], group: floor}
+  - {id: returns, kind: datum, role: collector, label: "Returned books", sources: [till], group: floor}
+  - {id: shelf, kind: operation, role: consumer, label: "Shelving", group: floor}
+  - {id: cart, kind: datum, role: collector, label: "Basket", sources: [shopper], group: web}
+  - {id: checkout, kind: program, role: output, label: "Checkout", group: web}
+  - {id: mail, kind: document, role: output, label: "Order mail", group: web}
+  - {id: dispatch, kind: operation, role: consumer, label: "Dispatch", group: web}
+edges:
+  - {from: invoice, to: order_plan, label: "prices"}
+  - {from: order_plan, to: po, label: "draft"}
+  - {from: po, to: intake, label: "expected"}
+  - {from: intake, to: stock, label: "counted"}
+  - {from: stock, to: picklist, label: "to pick"}
+  - {from: picklist, to: shelf, label: "restock"}
+  - {from: sales, to: stock, label: "sold"}
+  - {from: stock, to: order_plan, label: "low stock"}
+  - {from: sales, to: order_plan, label: "best sellers"}
+  - {from: returns, to: stock, label: "back to stock"}
+  - {from: cart, to: checkout, label: "basket"}
+  - {from: checkout, to: mail, label: "confirmation"}
+  - {from: checkout, to: dispatch, label: "paid order"}
+  - {from: stock, to: checkout, label: "in stock?"}
+  - {from: dispatch, to: picklist, label: "web order"}
+  - {from: mail, to: cart, label: "reminder"}
+  - {from: picklist, to: intake, label: "short pick"}
+  - {from: checkout, to: sales, label: "web sale"}
+  - {from: sales, to: shelf, label: "gaps"}
+  - {from: stock, to: shelf, label: "on hand"}

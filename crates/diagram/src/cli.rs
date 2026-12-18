@@ -181,8 +181,8 @@ struct RenderArgs {
     #[arg(long, default_value = "google-chrome")]
     chrome: String,
     /// `columns` (roles side by side), `bands` (roles stacked top to bottom, about 760 px wide, for a phone) or
-    /// `layers` (layers left to right by the longest path, for long chains). Default: the model's `orientation:`,
-    /// else `columns`.
+    /// `layers` (layers left to right by the longest path, for long chains) or `by-group` (each top-level container as
+    /// one frame, left to right by its lines). Default: the model's `orientation:`, else `columns`.
     #[arg(long, value_enum)]
     orientation: Option<OrientationArg>,
 }
@@ -217,8 +217,8 @@ struct DiffArgs {
     /// Fold a container into one box on both sides (repeat the flag or separate by commas).
     #[arg(long, value_delimiter = ',')]
     fold: Vec<String>,
-    /// `columns` (roles side by side), `bands` (roles stacked top to bottom) or `layers` (longest-path layers).
-    /// Default: the new model's `orientation:`, else `columns`.
+    /// `columns` (roles side by side), `bands` (roles stacked top to bottom), `layers` (longest-path layers) or
+    /// `by-group` (one frame per top-level container). Default: the new model's `orientation:`, else `columns`.
     #[arg(long, value_enum)]
     orientation: Option<OrientationArg>,
 }
@@ -228,6 +228,7 @@ enum OrientationArg {
     Columns,
     Bands,
     Layers,
+    ByGroup,
 }
 
 impl From<OrientationArg> for layout::Orientation {
@@ -236,6 +237,7 @@ impl From<OrientationArg> for layout::Orientation {
             OrientationArg::Columns => Self::Columns,
             OrientationArg::Bands => Self::Bands,
             OrientationArg::Layers => Self::Layers,
+            OrientationArg::ByGroup => Self::ByGroup,
         }
     }
 }
