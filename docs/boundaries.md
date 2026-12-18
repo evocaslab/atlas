@@ -14,7 +14,8 @@ live in one workspace and meet at one published language, the diagram model YAML
 | kind | the element type above; on a relation, `kind` is its sort (`change`, `feedback`) | the node type above, plus `kinds:` shape settings; on a flowchart edge, `kind` picks a colour and line pattern |
 | group / parent | `parent`: containment of elements | `groups:`: a dashed frame around boxes of one column |
 | source | a source tag `{kind, ref}` tying an element to real code (`crate`, `file`, `table`) | a data source node with a colour (`kind: source`) |
-| step | the `step` tag (a box of a flowchart); in a timeline view, one entry of `steps`: an element an example passed through | `timeline::Step`: one row with its time and limit |
+| step | the `step` tag (a box of a flowchart) or an element visited in a timeline | `timeline::Step` supplies a duration row or a bar in an actor lane |
+| actor | a timeline step's free-text performer label | groups steps into lanes by trimmed label |
 | wrap | a view's `wrap`: steps per row, a target shape `"W:H"` or `none` | `wrap: N`: columns of boxes per row (`layers`); elsewhere, breaking a label or a band of boxes into lines |
 
 Rules that follow:

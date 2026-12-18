@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Timeline steps accept an optional `actor` label. SVG and HTML show one lane per actor, with elapsed times
+  and a numbered step list. The `diagrams` hook refreshes the dev-flow example. The Rust types
+  `TimelineStep` and `timeline::Step` gained `actor`.
 - Box views: a relation can be coloured, by `color: "#RRGGBB"` or by a `kind` that says how it went (`pass` green,
   `blocked` red, `retry` orange; the view's `kind-tones` sets it). The label's frame, start dot and head take the
   line's colour. New finding `relation-color`; in the library `Relation` gained `color` and the diagram model's `Edge`

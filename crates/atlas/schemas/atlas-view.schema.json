@@ -277,6 +277,14 @@
       "description": "One row of a timeline view.",
       "type": "object",
       "properties": {
+        "actor": {
+          "description": "Actor label for a shared timeline lane.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "element": {
           "description": "The element the example passed through; its name heads the row.",
           "type": "string"

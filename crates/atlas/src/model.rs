@@ -488,6 +488,9 @@ impl TryFrom<String> for Duration {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TimelineStep {
+    /// Actor label for a shared timeline lane.
+    #[serde(default)]
+    pub actor: Option<String>,
     /// The element the example passed through; its name heads the row.
     pub element: String,
     /// How long it took; leave out when not measured.

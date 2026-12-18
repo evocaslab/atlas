@@ -37,6 +37,42 @@ fn messages(ws: &Workspace) -> Vec<String> {
 }
 
 #[test]
+fn dev_flow_timeline_is_current() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/architecture/dev-flow");
+    let (ws, findings) = load::load(&root).unwrap();
+    assert_eq!(findings.len(), 0);
+    assert_eq!(messages(&ws), Vec::<String>::new());
+    let svg = render::render_view(&ws, "timeline", Format::Svg).unwrap().0;
+    assert_eq!(svg, fs::read_to_string(root.join("timeline.svg")).unwrap());
+}
+
+#[test]
+fn actors_share_lanes_and_unknown_times_stop_the_clock() {
+    let ws = depot(
+        "id: day
+title: One parcel
+style: timeline
+steps:
+  - {element: d.pack, actor: A & B, took: 90s}
+  - {element: d.count, actor: Clerk}
+  - {element: d.pack, actor: A & B, took: 30s}
+",
+    );
+    assert_eq!(messages(&ws), Vec::<String>::new());
+    let svg = render::render_view(&ws, "day", Format::Svg).unwrap().0;
+    assert_eq!(svg.matches(">A &amp; B<").count(), 1);
+    assert!(svg.contains(">Clerk<"));
+    // The first and third bars return to the same lane at increasing times.
+    for (x, y) in [(128, 100), (368, 148), (528, 100)] {
+        assert!(svg.contains(&format!(r#"class="t-bar" x="{x}" y="{y}""#)));
+    }
+    assert!(svg.contains(">1 min 30 s<"));
+    assert!(svg.contains(">?</"));
+    assert!(svg.contains("not measured"));
+    assert_eq!(svgward::inspect(&svg).unwrap(), Vec::<String>::new());
+}
+
+#[test]
 fn a_timeline_view_renders_each_step_with_its_time_and_limit() {
     let ws = depot(DAY);
     assert_eq!(messages(&ws), Vec::<String>::new());

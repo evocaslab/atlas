@@ -1,6 +1,6 @@
 id: t1
 kind: container
-name: "T1 local gate: just q-check (the same hooks on all files)"
+name: "T1 local gate: just q-check (all files plus cargo test)"
 parent: atlas
 tech: "just"
 sources:

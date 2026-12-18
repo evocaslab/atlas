@@ -88,9 +88,24 @@ steps:
   - {element: flow.release, limit: 30m}
 ```
 
-Each step is a row: the element's name, `took` (left out: "not measured"), `limit` (left out: "no limit") and an
+Without actors, each step is a row with the element's name, `took` (left out: "not measured"), `limit` (left out: "no limit") and an
 optional `note`. Times read `45s`, `3m`, `2h` or `1h30m`. The scale is logarithmic; a step over its limit says `OVER by
 ...` and its bar is hatched. `--format html` wraps the SVG in a page; the fixed words are English only.
+
+Give any step an `actor` label to draw a lane per actor in order of first appearance.
+For example, the [dev-flow view](architecture/dev-flow/views/timeline.yaml) uses two lanes.
+
+```yaml
+steps:
+  - {element: flow.commit, actor: Local hooks, took: 10s}
+  - {element: flow.check, actor: CI, took: 40s}
+  - {element: flow.release, actor: CI}
+```
+
+Steps run sequentially from left to right. The axis shows elapsed time at each boundary.
+Short bars have a minimum width for readability. A missing duration shows as `?` and leaves subsequent
+elapsed times unknown. Missing or blank actors share the Unassigned lane. The numbered list below
+the lanes gives element names, limits, verdicts and notes.
 
 ## Long chains
 

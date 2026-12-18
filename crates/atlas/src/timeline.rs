@@ -38,6 +38,7 @@ pub(crate) fn chart(
                 .and_then(|l| element.labels.get(l))
                 .unwrap_or(&element.name);
             Ok(Step {
+                actor: step.actor.clone(),
                 name: name.clone(),
                 took: step.took.map(|d| d.0),
                 limit: step.limit.map(|d| d.0),
