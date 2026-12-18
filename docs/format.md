@@ -125,8 +125,12 @@ picture into rows:
 `evocaslab-atlas render <view> [dir] --wrap <same values>` overrides the view, so one model renders for a slide and
 for a phone. A line over a row break goes down a lane on the right, back under the row and into the next row from the
 left. A box nothing points to sits in the column before the first box it feeds. A container that spans two rows has one
-frame in each. Flowchart and state views do not wrap yet: `render` says so and draws them as before. `export diagram`
-carries a number, not a shape.
+frame in each. `export diagram` carries a number, not a shape.
+
+A flowchart or state view wraps too. A row holds up to that many steps and ends where exactly one arrow goes on to the
+next step; that arrow runs around to the start of the next row. Rows stack for `direction: lr` and stand side by side
+for `tb`. A view with lanes, or with no such place, is drawn in one row and `render` says so. `render` draws a box view left to right whatever
+its `direction` says (the Mermaid export reads it), so `validate` warns about any other than `LR`.
 
 ## What each format keeps
 

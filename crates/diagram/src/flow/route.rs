@@ -349,7 +349,7 @@ pub(super) fn belly_tracks(grid: &Grid<'_>, plan: &[(i32, bool)], tracks_in_gap:
 }
 
 /// An edge's label, wrapped to `width`.
-fn label_lines(e: &FlowEdge, width: i32) -> Vec<String> {
+pub(super) fn label_lines(e: &FlowEdge, width: i32) -> Vec<String> {
     wrap(&plain(&e.label), width)
 }
 
@@ -496,7 +496,7 @@ fn label_at(e: &FlowEdge, pts: &[(i32, i32)], at: usize) -> Label {
 }
 
 /// The line an edge is drawn with.
-const fn line_of(e: &FlowEdge) -> Line {
+pub(super) const fn line_of(e: &FlowEdge) -> Line {
     if e.dashed { Line::Dashed } else { Line::Arrow }
 }
 

@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `wrap` cuts long flowchart and state views into rows too, where a single arrow goes from one step to the next (not
+  in views with lanes). `validate` warns (`direction-ignored`) about a box view whose `direction` is not `LR`, which `render` ignores. In the library,
+  `flow::FlowChart` gained `wrap`.
 - Elements take `limit`, `took` and `effect`. A flow or box view draws them as their own rows under the title, and
   marks a measured time over the limit; a value a step does not have gets no row. The dev-flow model now has short tier names and these rows. In the library,
   `model::Element` and `flow::FlowNode` changed (`flow::Tier` is new).
