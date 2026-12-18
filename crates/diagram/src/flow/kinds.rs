@@ -9,8 +9,8 @@ use std::fmt::Write as _;
 
 use super::{FlowChart, Theme};
 
-/// (light, dark). The first [`NEUTRAL`] mean nothing; the neutral kinds of a chart take them in the order of their
-/// names, then start again. The rest are good, bad and warning.
+/// (light, dark). Every neutral kind takes [`GREY`]; the last three are good, bad and warning. The others are kept for
+/// a chart that asks for them by name later.
 const COLOURS: [(&str, &str); 7] = [
     ("#0B5CAD", "#7DB8FF"),
     ("#5B3FB0", "#BBA6FF"),
@@ -20,7 +20,8 @@ const COLOURS: [(&str, &str); 7] = [
     ("#B3261E", "#FF8A80"),
     ("#9A4D00", "#FFB454"),
 ];
-const NEUTRAL: usize = 4;
+/// The colour of every neutral kind: grey, so green, red and orange stand out; the line pattern tells kinds apart.
+const GREY: usize = 3;
 const GOOD: usize = 4;
 const BAD: usize = 5;
 const WARNING: usize = 6;
@@ -92,12 +93,8 @@ pub(super) fn names(chart: &FlowChart) -> Vec<&str> {
 pub(super) fn index(chart: &FlowChart, kind: &str) -> Option<Style> {
     let names = names(chart);
     let at = names.iter().position(|k| *k == kind)?;
-    let colour = tone(chart, kind).unwrap_or_else(|| {
-        let before = names.iter().take(at);
-        before.filter(|k| tone(chart, k).is_none()).count() % NEUTRAL
-    });
     Some(Style {
-        colour,
+        colour: tone(chart, kind).unwrap_or(GREY),
         dash: at % DASHES.len(),
     })
 }
@@ -208,6 +205,16 @@ mod tests {
         assert!(drawn(&kinds, &[], "pass").contains(GREEN));
         assert!(drawn(&kinds, &[], "refused").contains(RED));
         assert!(drawn(&kinds, &[], "retry").contains(ORANGE));
+    }
+
+    #[test]
+    fn every_neutral_kind_is_grey() {
+        let kinds = ["a", "b", "c", "pass"];
+        let grey = COLOURS[GREY].0;
+        for kind in ["a", "b", "c"] {
+            assert!(drawn(&kinds, &[], kind).contains(grey), "{kind}");
+        }
+        assert!(!drawn(&kinds, &[], "pass").contains(grey));
     }
 
     #[test]

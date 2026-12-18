@@ -744,12 +744,14 @@ mod tests {
         chart.edges[1].kind = "feedback".into();
         let svg = render(&chart);
         // Sorted names: `feedback` takes the first style (solid), `step` the second (long dashes).
-        assert!(svg.contains(r##"class="k-line-0" stroke="#0B5CAD""##));
-        assert!(svg.contains(r##"class="k-line-1" stroke="#5B3FB0" stroke-width="1.5""##));
+        // Neutral kinds are all grey; the pattern tells them apart.
+        assert!(svg.contains(r##"class="k-line-3" stroke="#4A5568""##));
+        assert!(svg.contains(r##"class="k-line-3" stroke="#4A5568" stroke-width="1.5""##));
+        assert!(!svg.contains(r#"class="k-line-0""#) && !svg.contains(r#"class="k-line-1""#));
         assert!(svg.contains(r#"stroke-dasharray="9 4""#));
         assert!(svg.contains(r#"class="k-frame k-line-"#));
         assert!(svg.contains(">feedback</text>") && svg.contains(">step</text>"));
-        assert!(svg.contains(".k-line-1{stroke:#BBA6FF}"));
+        assert!(svg.contains(".k-line-3{stroke:#AAB6C5}"));
     }
 
     /// The (x, y, width, height) of every label plate of a drawn chart.

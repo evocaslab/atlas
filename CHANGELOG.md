@@ -68,6 +68,11 @@ All notable changes to this project are documented here. The format follows
   heading that says what they are. New finding `lane-order`. In the library, `flow::FlowChart` gained `lane_title`.
 
 ### Changed
+- Timeline pictures widen to fit the longest step title, verdict, note or heading, so no title is cut off on the right.
+- A default arrow that already has a label no longer gets `[else]` after it in the exported text; an unlabelled default
+  arrow keeps it.
+- Flow charts draw every neutral arrow kind in grey (green, red and orange keep their meaning); the line pattern and
+  the legend tell kinds apart. This replaces the blue, purple and plum colours of earlier versions.
 
 - A flowchart label sits on a stretch where only its own arrow runs, so it can be matched to its line without colour.
   Left-to-right charts with several arrows out of one box are a little wider to make that room.

@@ -562,7 +562,8 @@ fn arrow_text(rel: &Relation, lang: Option<&str>, order: Option<usize>) -> Strin
     if let Some(g) = &rel.guard {
         let number = order.map_or_else(String::new, |n| format!("{n}. "));
         parts.push(format!("[{number}{}]", say(&rel.guard_labels, lang, g)));
-    } else if rel.default {
+    } else if rel.default && label.is_empty() {
+        // A label already names the outcome ("refused: fix"); `[else]` after it is noise.
         let word = if lang == Some("uk") {
             "інакше"
         } else {
