@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Every file now states its licence and copyright holder (`REUSE.toml`, `LICENSES/`); the licence terms are unchanged.
 - `export plantuml` writes flow and state views as PlantUML state diagrams and other views as nested boxes. In the
   library, `export::plantuml` is new.
 - Flow views list their swimlanes in the order the flow runs; a source nothing leads to (a timer) stands beside the step
