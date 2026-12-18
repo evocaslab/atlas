@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `export plantuml` writes flow and state views as PlantUML state diagrams and other views as nested boxes. In the
+  library, `export::plantuml` is new.
+- Flow views list their swimlanes in the order the flow runs; a source nothing leads to (a timer) stands beside the step
+  it feeds. This reorders lanes in some existing pictures.
 - `wrap` cuts long flowchart and state views into rows too, where a single arrow goes from one step to the next (not
   in views with lanes). `validate` warns (`direction-ignored`) about a box view whose `direction` is not `LR`, which `render` ignores. In the library,
   `flow::FlowChart` gained `wrap`.

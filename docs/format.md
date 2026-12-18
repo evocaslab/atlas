@@ -68,8 +68,9 @@ fixtures in `crates/atlas/tests/samples/`.
   `upload`, `merge`, `tag`, `clock`, `gear`, `database`, `person`, ... ; the finding `icon` lists them all) or an emoji
   that has one. In a flow view a `decision` shows `question` unless it names another; `icon: none` draws nothing. The
   Mermaid export has no icons.
-- Swimlanes (flow views): an element's `lane` names its lane. Lanes are ordered by first use, walking from the
-  `initial` nodes; a view's `lane-order: [Plan, Commit, Land]` states the order instead (lanes not listed follow; a
+- Swimlanes (flow views): an element's `lane` names its lane. Lanes are ordered as the flow runs: by their earliest step,
+  counted along the longest path from the `initial` nodes (an arrow that closes a loop does not count; a source nothing
+  leads to, such as a timer, stands right before the step it feeds). A view's `lane-order: [Plan, Commit, Land]` states the order instead (lanes not listed follow; a
   name no lane has is the finding `lane-order`). `lane-title: Stage` (with `lane-title-labels`) says what the lanes are:
   a heading over them and their name in the legend. `lane-icons: {Commit: pencil, Land: merge}` puts a drawn icon (see
   Icons) before a lane's heading; a lane that is an element shows its `icon`. An unknown lane is the finding
@@ -144,7 +145,12 @@ its `direction` says (the Mermaid export reads it), so `validate` warns about an
 | Arrow `kind` colours | colour and legend | classes | lost or named in the label | lost |
 
 No export expands one block into several: a target that cannot say something drops it, as listed. `export diagram`
-is the box view's own file format and carries no decision meaning. PlantUML activity export is not built.
+is the box view's own file format and carries no decision meaning.
+
+`export plantuml` writes a flow or state view as a PlantUML state diagram (not an activity diagram, which cannot hold
+every graph): a swimlane is a composite state, a decision with several outcomes is one state for the question and
+`pick`/`on` followed by a `<<choice>>` point, guards are written as arrow labels, and icons and colours are dropped. A
+box view becomes nested boxes and arrows.
 
 ## Several pictures on one page
 
@@ -189,6 +195,7 @@ rule. Compose and `infra/services.yaml` files that `check-tags` reads keep the l
 | `evocaslab-atlas check-tags [dir] [--strict] [--json] [--repo-root p] [--services f]` | resolves source tags against the real repo; warns for code a view `covers` that has no element |
 | `evocaslab-atlas render <view> [dir] [--format svg\|html] [--wrap n\|W:H\|none] [--id-prefix [p]] [-o file]` | one view drawn as SVG or the interactive page; `--wrap` cuts a long chain into rows (see "Long chains"); `--help` lists the rest |
 | `evocaslab-atlas export mermaid [dir] [--view id]` | one flowchart per view (the repo's colour classes) |
+| `evocaslab-atlas export plantuml [dir] [--view id]` | one `@startuml` block per view |
 | `evocaslab-atlas export likec4 [dir] [--view id]` | one `.c4` file: specification, model, relations, views |
 | `evocaslab-atlas export diagram <view> [dir] [-o file]` | one view as a diagram model YAML (render it with `evocaslab-atlas-diagram render`) |
 | `evocaslab-atlas agent-help` | plain text for an agent: the commands, flags, exit codes and the `--json` contract |
