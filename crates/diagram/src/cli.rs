@@ -454,7 +454,7 @@ fn render(a: &RenderArgs) -> Result<(), RenderError> {
         &a.view,
         layout::Density::Normal,
         a.orientation
-            .map_or_else(|| model.orientation.unwrap_or_default(), Into::into),
+            .map_or_else(|| model.start_orientation(), Into::into),
     )?;
     warn(&placed.warnings);
     let svg_text = svg::render(&placed);
@@ -506,7 +506,7 @@ fn diff_cmd(a: &DiffArgs) -> Result<(), RenderError> {
     let (old, new) = crate::diff::narrow(&old, &new, &a.hide, &a.fold)?;
     let orientation = a
         .orientation
-        .map_or_else(|| new.orientation.unwrap_or_default(), Into::into);
+        .map_or_else(|| new.start_orientation(), Into::into);
     let (model, placed, d) = crate::diff::layout_marked(&old, &new, &a.view, orientation)?;
     let text = match a.format {
         DiffFormat::Text => d.text(),

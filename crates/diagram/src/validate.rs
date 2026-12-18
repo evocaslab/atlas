@@ -134,16 +134,36 @@ pub fn validate(model: &Model) -> Vec<Problem> {
                 "add an edge `{from: <earlier node>, to: this}`",
             ));
         }
-        if (n.kind == Kind::Operation) != (n.role == Role::Consumer) {
-            out.push(problem(
-                &at,
-                "an operation is a consumer, and a consumer is an operation",
-                "set `kind: operation` together with `role: consumer`",
-            ));
+        if let Some((message, hint)) = kind_role_fix(n.kind, n.role) {
+            out.push(problem(&at, &message, &hint));
         }
     }
     check_edges(model, &mut out);
     out
+}
+
+/// An operation is a consumer and a consumer is an operation: when a node breaks that, the message names what it has
+/// and the hint is the one line that fixes it (both ways are listed, the likelier first).
+fn kind_role_fix(kind: Kind, role: Role) -> Option<(String, String)> {
+    let word = |s: &dyn std::fmt::Debug| format!("{s:?}").to_lowercase();
+    let (k, r) = (word(&kind), word(&role));
+    if kind == Kind::Operation && role != Role::Consumer {
+        Some((
+            format!("`kind: operation` with `role: {r}`: an operation is a consumer"),
+            format!(
+                "set `role: consumer` (or, to keep `role: {r}`, change `kind: operation` to `kind: program`)"
+            ),
+        ))
+    } else if kind != Kind::Operation && role == Role::Consumer {
+        Some((
+            format!("`role: consumer` with `kind: {k}`: a consumer is an operation"),
+            format!(
+                "set `kind: operation` (or, to keep `kind: {k}`, change `role: consumer` to `role: output`)"
+            ),
+        ))
+    } else {
+        None
+    }
 }
 
 /// A node's `sources` and `unknown`: who may have them, and that they name divisions.

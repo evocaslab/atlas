@@ -38,6 +38,28 @@ pub const ICON_W: i32 = 22;
 const GROUP_HEAD: i32 = 34;
 /// How far a container frame reaches around its boxes.
 const GROUP_PAD: i32 = 14;
+/// `layout: by-group` reads as a few big frames, so the frame keeps this much more room around its boxes.
+const BY_GROUP_PAD: i32 = 22;
+/// `layout: by-group`: extra room between two boxes of a layer, so a label and a frame edge never touch a box.
+const BY_GROUP_GAP: i32 = 6;
+
+/// How far a container frame reaches around its boxes in this model (the theme's group padding).
+const fn group_pad(model: &Model) -> i32 {
+    if model.layout.is_some() {
+        BY_GROUP_PAD
+    } else {
+        GROUP_PAD
+    }
+}
+
+/// The room between two boxes of a layer in this model.
+const fn box_gap(model: &Model, gap: i32) -> i32 {
+    if model.layout.is_some() {
+        gap + BY_GROUP_GAP
+    } else {
+        gap
+    }
+}
 
 /// A rectangle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -782,7 +804,7 @@ pub enum Orientation {
 ///
 /// Returns [`RenderError::UnknownView`] when the view is not defined.
 pub fn layout_with(model: &Model, view: &str, density: Density) -> Result<Layout, RenderError> {
-    layout_in(model, view, density, model.orientation.unwrap_or_default())
+    layout_in(model, view, density, model.start_orientation())
 }
 
 /// Like [`layout_with`], with a chosen orientation.

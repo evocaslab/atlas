@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Diagram model: `layout: by-group` draws each top-level group as one box in the layers arrangement, ordered left to
+  right by the edges, with roomier group padding, and long back lines in lanes above the picture. The
+  kind/role validation error now says the exact fix in one line. The `Model` type gained `layout` and
+  `start_orientation()`.
 - Timeline steps accept an optional `actor` label. SVG and HTML show one lane per actor, with elapsed times
   and a numbered step list. The `diagrams` hook refreshes the dev-flow example. The Rust types
   `TimelineStep` and `timeline::Step` gained `actor`.
