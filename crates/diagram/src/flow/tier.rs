@@ -37,37 +37,23 @@ struct Row {
     mark: bool,
 }
 
-/// The rows as text, one each: limit, measured time (saying by how much it is over), effect. `uk` picks Ukrainian.
+/// The rows as text, one for each value the step has: limit, measured time (saying by how much it is over), effect.
+/// `uk` picks Ukrainian. An over-limit step has a limit and a measured time, so its measured row is the second one.
 #[must_use]
 pub fn tier_lines(tier: &Tier, uk: bool) -> Vec<String> {
-    let limit = tier
-        .limit
-        .map_or_else(|| if uk { "немає" } else { "none" }.to_owned(), spoken);
-    let mut took = tier.took.map_or_else(
-        || {
-            if uk {
-                "не виміряно"
-            } else {
-                "not measured"
-            }
-            .to_owned()
-        },
-        spoken,
-    );
-    if let Some(by) = over_by(tier) {
-        let word = if uk {
-            "перевищення на"
-        } else {
-            "over by"
-        };
-        took = format!("{took}, {word} {}", spoken(by));
-    }
-    let (l, m, e) = if uk {
-        ("ліміт", "виміряно", "ефект")
+    let (l, m, e, over) = if uk {
+        ("ліміт", "виміряно", "ефект", "перевищення на")
     } else {
-        ("limit", "measured", "effect")
+        ("limit", "measured", "effect", "over by")
     };
-    let mut lines = vec![format!("{l}: {limit}"), format!("{m}: {took}")];
+    let mut lines = Vec::new();
+    if let Some(limit) = tier.limit {
+        lines.push(format!("{l}: {}", spoken(limit)));
+    }
+    if let Some(took) = tier.took {
+        let by = over_by(tier).map_or_else(String::new, |by| format!(", {over} {}", spoken(by)));
+        lines.push(format!("{m}: {}{by}", spoken(took)));
+    }
     if let Some(effect) = &tier.effect {
         lines.push(format!("{e}: {}", plain(effect)));
     }
