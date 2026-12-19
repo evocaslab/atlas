@@ -2,7 +2,7 @@ id: release
 kind: container
 name: "Release: just release tags vX.Y.Z"
 parent: atlas
-tech: "just, GitHub Actions"
+tech: "just, GitHub Actions (release kit of evocaslab/.github: CLI archives on a GitHub release)"
 sources:
   - {kind: file, ref: scripts/release.sh}
   - {kind: file, ref: .github/workflows/release.yml}
