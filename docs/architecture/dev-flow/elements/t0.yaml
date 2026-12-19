@@ -1,6 +1,6 @@
 id: t0
 kind: container
-name: "T0 commit: prek hooks"
+name: "T0 commit: prek hooks, dev-flow"
 parent: atlas
 tech: "prek"
 sources:

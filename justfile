@@ -14,6 +14,11 @@ q-check:
     prek run --all-files
     prek run --all-files --hook-stage pre-push
 
+# Tag vX.Y.Z from a gate-green, landed main; local only (pushing the tag publishes, by hand)
+[group('release')]
+release version:
+    scripts/release.sh "{{ version }}"
+
 # Format check of every crate (`cargo fmt --all` rewrites)
 [group('quality')]
 q-fmt:
