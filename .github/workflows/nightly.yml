@@ -34,9 +34,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Run the hooks
         run: |
-          uvx prek@0.5.10 run --all-files --show-diff-on-failure
-          uvx prek@0.5.10 run --all-files --hook-stage pre-push
+          uvx prek@0.6.1 run --all-files --show-diff-on-failure
+          uvx prek@0.6.1 run --all-files --hook-stage pre-push
       - name: No fixer changed a file
         run: git diff --exit-code
       - name: Scan the whole history for secrets
-        run: uvx prek@0.5.10 run gitleaks-history --hook-stage manual --all-files
+        run: uvx prek@0.6.1 run gitleaks-history --hook-stage manual --all-files
