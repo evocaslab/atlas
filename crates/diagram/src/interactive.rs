@@ -111,6 +111,9 @@ mod tests {
             "Пробіл",
             "Рух ліній",
             "Moving lines",
+            // The controls start as one button, and the background grows with the picture.
+            "aria-expanded",
+            "function paint()",
         ] {
             assert!(SCRIPT.contains(want), "script lacks {want}");
         }

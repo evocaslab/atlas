@@ -74,17 +74,22 @@
     if (parent) parent.appendChild(e);
     return e;
   }
+  // The picture's own background rect, if it has one: it grows with the picture, so the hint stands on it.
+  var bg = null, open = false;
+  function paint() { if (bg) bg.setAttribute("height", String(vbs[1] + vbs[3])); }
   // Give the picture `dy` more units of height under it (a negative `dy` gives room back).
   function grow(dy) {
     var h = svg.getAttribute("height"), hn = parseFloat(h);
     if (hn > 0 && /^[\d.]+(px)?$/.test(h)) svg.setAttribute("height", String(Math.round(hn * (vbs[3] + dy) / vbs[3])));
     vbs[3] += dy;
     svg.setAttribute("viewBox", vbs.join(" "));
+    paint();
   }
   (function () {
     var vb = (svg.getAttribute("viewBox") || "").split(/[ ,]+/).map(Number);
     if (vb.length !== 4 || vb.some(isNaN)) return;
     vbs = vb;
+    bg = all("rect").filter(function (r) { return r.parentNode === svg && +r.getAttribute("width") === vb[2] && +r.getAttribute("height") === vb[3]; })[0];
     // The flow's own play button gives its row to the bar.
     if (btn) { grow(-40); btn.parentNode.removeChild(btn); btn = null; }
     base = { vb: vbs.slice(), h: svg.getAttribute("height") };
@@ -425,7 +430,7 @@
   }
   function count(k) { return say.count.replace("{k}", k).replace("{m}", steps.length); }
   function words() {
-    if (!bar) return;
+    if (!bar || !open) return;
     // The main button changes its name and icon (play, pause, replay); it has no aria-pressed, as the name says it.
     var key = reduce ? "next" : playing ? "pause" : level >= last && level >= 0 ? "replay" : "play";
     relabel("main", key, say[key], say[key]);
@@ -442,10 +447,13 @@
     ctl.count.__t.textContent = count(level + 1);
     if (tip && tip.__for) showTip(tip.__for);
   }
+  // Until the reader asks for them, the controls are one button. It opens the bar, starts, and keeps the focus.
+  function expand() { open = true; build(); main(); ctl.main.focus(); }
   function controls() {
-    add("main", "play", say.play, main, { label: 1, widest: [say.play, say.pause, say.replay, say.next] });
+    add("main", "play", say.play, open ? main : expand, { label: 1, widest: open ? [say.play, say.pause, say.replay, say.next] : [say.play] });
     // Its words are semibold: a tenth more room than the ruler measures.
     ctl.main.__main = 1; ctl.main.__tw = Math.ceil(ctl.main.__tw * 1.1);
+    if (!open) { ctl.main.setAttribute("aria-expanded", "false"); return; }
     add("back", "back", say.back, function () { stepBy(-1); });
     if (!reduce) add("next", "next", say.next, function () { stepBy(1); });
     add("reset", "reset", say.reset, reset);
@@ -470,6 +478,7 @@
     var gap = Math.round(fs * 0.45), split = Math.round(fs * 1.4), rg = Math.round(fs * 0.6), x = 0, row = 0, seps = [];
     GROUPS.forEach(function (ids) {
       ids = ids.filter(function (i) { return ctl[i]; });
+      if (!ids.length) return;
       var ws = ids.map(function (i) { return ctl[i].__fixed || fit(ctl[i], words); });
       var gw = ws.reduce(function (a, b) { return a + b; }, 0) + gap * (ws.length - 1);
       if (x > 0 && x + split + gw > room) { row++; x = 0; } else if (x > 0) { seps.push([x + split / 2, row]); x += split; }
@@ -491,13 +500,14 @@
     vbs = base.vb.slice();
     if (base.h === null) svg.removeAttribute("height"); else svg.setAttribute("height", base.h);
     svg.setAttribute("viewBox", vbs.join(" "));
+    paint();
     fs = built = sizeFor(); bh = Math.round(fs * 2.3); room = vbs[2] - 24; ctl = {}; hint = null;
     y0 = vbs[1] + vbs[3] + 4;
     ruler = mk("text", { "font-size": String(fs), visibility: "hidden", "aria-hidden": "true" }, svg);
     bar = mk("g", { "class": "atlas-bar", role: "group", "aria-label": say.bar, transform: "translate(" + (vbs[0] + 12) + "," + y0 + ")" }, svg);
     // In the bar, the arrows step, Home goes to the start and End to the last step (the slider handles its own keys).
     bar.addEventListener("keydown", function (ev) {
-      if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+      if (!open || ev.ctrlKey || ev.altKey || ev.metaKey) return;
       var f = { ArrowLeft: function () { stepBy(-1); }, ArrowRight: function () { stepBy(1); }, Home: reset, End: function () { jumpTo(last); } }[ev.key];
       if (!f) return;
       ev.preventDefault(); ev.stopPropagation(); f();

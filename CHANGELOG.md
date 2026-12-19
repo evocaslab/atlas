@@ -12,6 +12,11 @@ All notable changes to this project are documented here. The format follows
 - Every file now states its licence and copyright holder (`REUSE.toml`, `LICENSES/`); the licence terms are unchanged.
 - `export plantuml` writes flow and state views as PlantUML state diagrams and other views as nested boxes. In the
   library, `export::plantuml` is new.
+- Flow views: an end node shows its outcome's name (a double-bordered pill; an unnamed one stays the ring and dot),
+  the branches of a decision leave from different corners of the diamond, every arrow label has the same frame, and a
+  decision's guard moves along its line rather than become a number in a key. This changes existing flow pictures.
+- Interactive flow and box views start with one "Show the flow" button that opens the controls and starts the run, and
+  the picture's background now reaches under the controls and the hint line.
 - Flow views list their swimlanes in the order the flow runs; a source nothing leads to (a timer) stands beside the step
   it feeds. This reorders lanes in some existing pictures.
 - `wrap` cuts long flowchart and state views into rows too, where a single arrow goes from one step to the next (not
