@@ -1,0 +1,55 @@
+# Deploys the docs site to GitHub Pages. It is served at https://docs.evocaslab.com/atlas/ through the org site's custom
+# domain; never link the github.io URL (HQ practices/public-repo-standard.md, docs site).
+# Repo settings, once (the maintainer; not done by this file): Pages source "GitHub Actions"
+#   gh api -X POST repos/<owner>/<repo>/pages -f build_type=workflow
+# and the `github-pages` environment limited to the `main` branch (Settings > Environments > github-pages).
+# Actions are pinned by commit SHA (the tag in the comment); Dependabot's github-actions updates keep them current.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One deploy at a time; a running deploy is never cancelled half-way.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      # The generator (scripts/docs_site.py) renders docs/site and docs/*.md into _site/; every page carries
+      # rel=canonical on the docs URL and the CSP <meta> tag (HQ practices/web-site-privacy-and-headers.md,
+      # GitHub Pages: meta-CSP exception). The check fails the build on a script, inline style or event handler.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Check the site rules
+        run: uv run --script scripts/docs_site.py check
+      - name: Build the site into _site/
+        run: uv run --script scripts/docs_site.py build --out _site
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    # Only this job may deploy: OIDC token, no stored secret.
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

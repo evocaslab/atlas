@@ -1,0 +1,62 @@
+<h1>atlas</h1>
+<p class="lead">atlas keeps a repo's architecture as YAML files next to the code, checks them against the code and draws
+diagrams, for teams that develop with AI agents.</p>
+<pre class="hero"><code>cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas
+evocaslab-atlas validate crates/atlas/tests/samples/library
+atlas validate ok: workspace library: 10 elements, 8 relations, ...</code></pre>
+<p class="status">Early: format <code>atlas/0</code> may still change; no release yet, nothing on a package registry.
+<a href="#install">Prerequisites</a> and the <a href="#first-run">full first run</a> are below.</p>
+
+<h2 id="install">Install <a class="anchor" href="#install" aria-label="Link to this section">#</a></h2>
+<p>You need <a href="https://rustup.rs/">Rust</a> with <code>cargo</code> (the repo pins its toolchain in
+<code>rust-toolchain.toml</code>) and <code>git</code>.</p>
+<pre><code>cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas</code></pre>
+<p>Check that it worked:</p>
+<pre><code>evocaslab-atlas --version</code></pre>
+<p>The command is <code>evocaslab-atlas</code> (the crate has the same name). Package names planned for the first release
+are <code>evocaslab-atlas</code> on crates.io and PyPI and <code>@evocaslab/atlas</code> on npm; none is published yet.</p>
+
+<h2 id="first-run">First run <a class="anchor" href="#first-run" aria-label="Link to this section">#</a></h2>
+<p>The repo holds a made-up library as a sample model. Clone it, then run these in the clone (output as printed by
+version 0.1.0):</p>
+<pre><code>git clone https://github.com/evocaslab/atlas
+cd atlas</code></pre>
+<pre class="run"><code>{{first-run}}</code></pre>
+<p><code>validate</code> reads the strict YAML and checks ids, references and views. <code>summary</code> is what an agent reads
+before it changes code. <code>query impact</code> lists everything a change to one element can reach.</p>
+
+<h2 id="tasks">Tasks <a class="anchor" href="#tasks" aria-label="Link to this section">#</a></h2>
+<p>Each command below takes the workspace folder as its last argument; the default is <code>docs/atlas</code>.</p>
+<h3 id="draft-a-model">Draft a model of your repo <a class="anchor" href="#draft-a-model" aria-label="Link to this section">#</a></h3>
+<p>Reads the Cargo workspace, compose files, HTTP routes and SQL tables and writes a first model to
+<code>docs/atlas</code>:</p>
+<pre><code>evocaslab-atlas init .</code></pre>
+<h3 id="check-before-a-change">Check the model against the code <a class="anchor" href="#check-before-a-change" aria-label="Link to this section">#</a></h3>
+<p>Validates, resolves the source tags against the repo and checks for undeclared couplings between contexts; one exit
+code, so it is one line in a hook or CI job:</p>
+<pre><code>evocaslab-atlas check docs/atlas --strict</code></pre>
+<h3 id="agent-reads">Let an agent read the model first <a class="anchor" href="#agent-reads" aria-label="Link to this section">#</a></h3>
+<pre><code>evocaslab-atlas summary lib-containers crates/atlas/tests/samples/library
+evocaslab-atlas agent-help</code></pre>
+<p><code>agent-help</code> prints the commands, flags, exit codes and the JSON contract as plain text. The repo also ships an
+<a href="https://github.com/evocaslab/atlas/blob/main/skills/atlas/SKILL.md">agent skill</a>.</p>
+<h3 id="draw-a-view">Draw a view <a class="anchor" href="#draw-a-view" aria-label="Link to this section">#</a></h3>
+<pre><code>evocaslab-atlas render lib-containers crates/atlas/tests/samples/library -o view.html
+evocaslab-atlas export mermaid crates/atlas/tests/samples/library</code></pre>
+<p><code>render</code> writes SVG or a one-file interactive page; <code>export</code> writes Mermaid, PlantUML or LikeC4 text.</p>
+
+<h2 id="reference">Reference <a class="anchor" href="#reference" aria-label="Link to this section">#</a></h2>
+<table>
+<thead><tr><th scope="col">Exit code</th><th scope="col">Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>0</code></td><td>clean</td></tr>
+<tr><td><code>1</code></td><td>findings (errors; warnings too with <code>--strict</code>), an undeclared coupling with <code>query drift --strict</code>, or an unreadable workspace</td></tr>
+<tr><td><code>2</code></td><td>bad arguments</td></tr>
+</tbody>
+</table>
+<p><code>validate</code>, <code>check-tags</code> and <code>check</code> take <code>--json</code>: one object on stdout with a
+<code>schema_version</code> key (now <code>1</code>) and a list of <code>diagnostics</code>. Every command and flag is in
+<a href="format.html">Format and CLI</a>.</p>
+
+<h2 id="pages">More pages <a class="anchor" href="#pages" aria-label="Link to this section">#</a></h2>
+<ul>{{pages}}</ul>

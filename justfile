@@ -59,6 +59,16 @@ wasm-build:
 wasm-check:
     scripts/wasm.sh check
 
+# Build the docs site into _site/ (docs/site and docs/*.md; open _site/index.html)
+[group('docs')]
+docs-site:
+    scripts/docs_site.py build
+
+# Build the docs site in a temp folder and fail on a script, inline style, event handler or broken link
+[group('docs')]
+docs-site-check:
+    scripts/docs_site.py check
+
 # Validate an atlas workspace (default: the library sample)
 [group('atlas')]
 atlas-validate dir="crates/atlas/tests/samples/library":
