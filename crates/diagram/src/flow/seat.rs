@@ -79,9 +79,11 @@ pub(super) const fn name(heading: Heading) -> &'static str {
 pub(super) fn seat_labels(d: &mut Drawing, from_decision: &dyn Fn(usize) -> bool) {
     d.seats = vec![None; d.labels.len()];
     for i in 0..d.labels.len() {
-        if let Some((at, heading)) = find(d, i, from_decision) {
+        let found = find(d, i, from_decision).or_else(|| find_guard(d, i, from_decision));
+        if let Some((at, heading)) = found {
             d.labels[i].0 = at.0;
             d.labels[i].1 = at.1;
+            d.labels[i].2 = heading.0 == 0;
             d.seats[i] = Some(heading);
         }
     }
@@ -102,6 +104,27 @@ pub(super) fn seat_labels(d: &mut Drawing, from_decision: &dyn Fn(usize) -> bool
             d.labels[i].3 = words;
         }
     }
+}
+
+/// A seat for a decision's guard on a later piece of its line, as near the diamond as it goes: a branch out of a side
+/// corner turns after a stub too short for the words.
+fn find_guard(
+    d: &Drawing,
+    i: usize,
+    from_decision: &dyn Fn(usize) -> bool,
+) -> Option<((i32, i32), Heading)> {
+    let edge = *d.label_edge.get(i)?;
+    if !from_decision(edge) || d.labels.get(i)?.3.len() > MOST_LINES {
+        return None;
+    }
+    let ri = d.route_edge.iter().position(|e| *e == Some(edge))?;
+    d.routes
+        .get(ri)?
+        .1
+        .windows(2)
+        .map(|w| (w[0], w[1]))
+        .filter(|&(a, b)| a != b)
+        .find_map(|(a, b)| on_piece(d, i, (ri, (a, b)), (a, a.0 == b.0), from_decision))
 }
 
 /// A place for a number on any piece of its line: the piece the label was beside first, then the longest ones.

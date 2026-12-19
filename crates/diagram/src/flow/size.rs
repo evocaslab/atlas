@@ -87,11 +87,18 @@ fn size_of(node: &FlowNode, uk: bool, sideways: bool, degree: usize) -> Boxed {
             w: 22,
             h: 22,
         },
-        Shape::Final => Boxed {
+        // A named end holds its outcome name; a nameless one is the small ring and dot.
+        Shape::Final if text.is_empty() => Boxed {
             lines: Vec::new(),
             w: 26,
             h: 26,
         },
+        Shape::Final => {
+            let lines = wrap(&text, 160);
+            let w = (widest(&lines) + 36).max(72);
+            let h = (count(lines.len()) * LINE + 20).max(38);
+            Boxed { lines, w, h }
+        }
         Shape::Bar => {
             let long = count(degree.max(2)).saturating_mul(44).max(64);
             let (w, h) = if sideways { (6, long) } else { (long, 6) };

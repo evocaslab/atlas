@@ -196,6 +196,20 @@ fn shape_svg(out: &mut String, s: Shape, (x, y, w, h): (i32, i32, i32, i32), the
             w / 2,
             paint(Role::Solid, theme)
         ),
+        // Named (wider than high): a double-bordered pill around the name.
+        Shape::Final if w != h => {
+            out.push_str(&rect(h / 2, Role::Ring));
+            put!(
+                out,
+                r#"<rect x="{}" y="{}" width="{}" height="{}" rx="{}"{} stroke-width="{BORDER}"/>"#,
+                x - w / 2 + 3,
+                y - h / 2 + 3,
+                w - 6,
+                h - 6,
+                (h - 6) / 2,
+                paint(Role::Ring, theme)
+            );
+        }
         Shape::Final => put!(
             out,
             r#"<circle cx="{x}" cy="{y}" r="{}"{} stroke-width="{BORDER}"/><circle cx="{x}" cy="{y}" r="{}"{}/>"#,
@@ -516,7 +530,7 @@ fn draw_boxes(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, 
             let title = y - tier::room(t, uk).1 / 2;
             box_text(out, node, &b.lines, (x, title), theme);
             tier::draw(out, t, uk, (x - b.w / 2, y + b.h / 2, b.w), theme);
-        } else if !node.shape.wordless() {
+        } else if !b.lines.is_empty() {
             box_text(out, node, &b.lines, (x, y), theme);
         }
         if node.calls {
@@ -606,33 +620,26 @@ fn draw_labels(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32,
             r[2] - r[0] + 2 * air,
             r[3] - r[1],
         );
-        // The frame of a typed arrow's label, in that arrow's colour: the words and their line read as one thing.
-        if let Some(k) = styled {
-            put!(
-                out,
-                r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3" fill="none"{} stroke-width="1.2"/>"#,
-                r[0] + dx - air,
-                r[1] + dy,
-                r[2] - r[0] + 2 * air,
-                r[3] - r[1],
-                kinds::stroke(k, theme).replace("class=\"", "class=\"k-frame ")
-            );
-        }
+        // Every label has the same frame, in its arrow's colour: the words and their line read as one thing.
+        let paint = styled.map_or_else(
+            || line_paint(Role::Arrow, theme),
+            |k| kinds::stroke(k, theme),
+        );
+        // A kind's paint names no fill, the plain one already says none.
+        let framed = if styled.is_some() {
+            paint.replacen("class=\"", "fill=\"none\" class=\"k-frame ", 1)
+        } else {
+            paint.clone()
+        };
+        put!(
+            out,
+            r#"<rect data-frame="label" x="{}" y="{}" width="{}" height="{}" rx="3"{framed} stroke-width="1"/>"#,
+            r[0] + dx - air,
+            r[1] + dy,
+            r[2] - r[0] + 2 * air,
+            r[3] - r[1],
+        );
         if let Some(h) = heading {
-            let paint = styled.map_or_else(
-                || line_paint(Role::Arrow, theme),
-                |k| kinds::stroke(k, theme),
-            );
-            if styled.is_none() {
-                put!(
-                    out,
-                    r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3"{paint} stroke-width="1"/>"#,
-                    r[0] + dx,
-                    r[1] + dy,
-                    r[2] - r[0],
-                    r[3] - r[1],
-                );
-            }
             let [a, b, c] = seat::chevron(r, h).map(|(x, y)| (x + dx, y + dy));
             put!(
                 out,
@@ -1010,10 +1017,12 @@ pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
         .unwrap_or_else(|| "Flowchart".to_owned());
     let alt = escape(&plain(&alt));
     let mut out = String::new();
-    let (role, class) = if chart.interactive {
-        ("group", r#" class="atlas-i""#)
-    } else {
-        ("img", "")
+    // A fixed theme keeps its background whatever the page's is, so the script's text has to follow it.
+    let (role, class) = match (chart.interactive, theme) {
+        (false, _) => ("img", ""),
+        (true, Theme::Auto) => ("group", r#" class="atlas-i""#),
+        (true, Theme::Light) => ("group", r#" class="atlas-i" data-scheme="light""#),
+        (true, Theme::Dark) => ("group", r#" class="atlas-i" data-scheme="dark""#),
     };
     put!(
         out,

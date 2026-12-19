@@ -14,6 +14,18 @@ use super::{
     spread_labels, widest, wrap,
 };
 
+/// How far outside a diamond's side corner a branch runs down.
+const OUT: i32 = 14;
+
+/// How a diamond's branch leaves it, when not from below.
+#[derive(Clone, Copy)]
+enum Exit {
+    /// By the side corner at this x, straight across to above its target.
+    Across(i32),
+    /// By the side corner at the first x, out to the second, then down beside the diamond.
+    Around(i32, i32),
+}
+
 /// One level with its slots placed across the layers: what the routing steps read.
 pub(super) struct Grid<'a> {
     pub(super) chart: &'a FlowChart,
@@ -113,9 +125,10 @@ impl Grid<'_> {
         let (mut ax, mut bx) = self.ports(a, b);
         let ce = self.chain_edge[k];
         if s == 0 {
-            match self.port_at(a, ce, false) {
-                Some(o) => ax = self.items[a].x + o,
-                None => ax += self.exit_offset(a, b),
+            match (self.port_at(a, ce, false), self.side_exit(a, b)) {
+                (Some(o), _) => ax = self.items[a].x + o,
+                (None, Some(Exit::Around(_, lane))) => ax = lane,
+                (None, _) => ax += self.exit_offset(a, b),
             }
         }
         if let Some(o) = self.port_at(b, ce, true).filter(|_| s + 2 == chain.len()) {
@@ -129,10 +142,21 @@ impl Grid<'_> {
         item.real.map_or(Shape::Step, |v| self.g.shapes[v])
     }
 
-    /// A diamond's branch (from `from` to the next slot `to`) leaves by its side corner, unless a box of the same layer
-    /// is in the way. Of two branches toward one side only the farther one takes the corner; the nearer one leaves
-    /// from below and turns on a track, so the two lines do not share a stretch.
-    fn side_exit(&self, from: usize, to: usize) -> Option<i32> {
+    /// Whether a box of the layer of `from` stands between the two x.
+    fn in_the_way(&self, from: usize, a: i32, b: i32) -> bool {
+        let layer = self.items[from].layer;
+        self.items.iter().enumerate().any(|(i, o)| {
+            o.real.is_some()
+                && o.layer == layer
+                && i != from
+                && o.x + o.w / 2 > a.min(b)
+                && o.x - o.w / 2 < a.max(b)
+        })
+    }
+
+    /// The side corner a diamond's branch to a slot well off to one side leaves by, to run straight across to above its
+    /// target, unless a box of the same layer is in the way. Of two branches toward one side only the farther one does.
+    fn across(&self, from: usize, to: usize) -> Option<i32> {
         let items = self.items;
         let (item, target_x) = (&items[from], items[to].x);
         let half = item.w / 2;
@@ -144,22 +168,53 @@ impl Grid<'_> {
             .iter()
             .any(|&c| c != to && dir * items[c].x > dir * target_x);
         let cx = item.x + half * dir;
-        let (lo, hi) = (cx.min(target_x), cx.max(target_x));
-        let blocked = items.iter().enumerate().any(|(i, o)| {
-            o.real.is_some()
-                && o.layer == item.layer
-                && i != from
-                && o.x + o.w / 2 > lo
-                && o.x - o.w / 2 < hi
-        });
-        (!blocked && !farther).then_some(cx)
+        (!farther && !self.in_the_way(from, cx, target_x)).then_some(cx)
+    }
+
+    /// How a diamond's branch (from `from` to the next slot `to`) leaves it; `None` is from below. No two branches leave
+    /// one point while a corner is free: of those that would all leave from below, the one most nearly under the diamond
+    /// does, and the others take the free side corners and run down just outside it.
+    fn side_exit(&self, from: usize, to: usize) -> Option<Exit> {
+        if let Some(cx) = self.across(from, to) {
+            return Some(Exit::Across(cx));
+        }
+        let item = &self.items[from];
+        if !self.shape_of(item).diamond() {
+            return None;
+        }
+        let mut taken: Vec<i32> = Vec::new();
+        let mut below: Vec<usize> = Vec::new();
+        for &c in &self.children[from] {
+            match self.across(from, c) {
+                Some(cx) => taken.push((cx - item.x).signum()),
+                None if !below.contains(&c) => below.push(c),
+                None => {}
+            }
+        }
+        below.sort_by_key(|&c| ((self.items[c].x - item.x).abs(), self.items[c].x));
+        for &c in below.iter().skip(1) {
+            let want = if self.items[c].x < item.x { -1 } else { 1 };
+            let free = [want, -want].into_iter().find(|&s| {
+                let cx = item.x + item.w / 2 * s;
+                !taken.contains(&s) && !self.in_the_way(from, cx, cx + s * OUT)
+            });
+            let Some(s) = free else { continue };
+            if c == to {
+                let cx = item.x + item.w / 2 * s;
+                return Some(Exit::Around(cx, cx + s * OUT));
+            }
+            taken.push(s);
+        }
+        None
     }
 
     /// Whether an arrow going on from diamond `a` leaves by its side corner on side `s`.
     fn corner_taken(&self, a: usize, s: i32) -> bool {
         self.children[a].iter().any(|&c| {
-            self.side_exit(a, c)
-                .is_some_and(|cx| (cx - self.items[a].x).signum() == s)
+            self.side_exit(a, c).is_some_and(|exit| {
+                let (Exit::Across(cx) | Exit::Around(cx, _)) = exit;
+                (cx - self.items[a].x).signum() == s
+            })
         })
     }
 
@@ -245,7 +300,7 @@ pub(super) fn channels(grid: &Grid<'_>) -> (TrackOf, Vec<usize>) {
         let Some(chain) = chain else { continue };
         for (s, w) in chain.windows(2).enumerate() {
             let a = &items[w[0]];
-            if s == 0 && grid.side_exit(w[0], w[1]).is_some() {
+            if s == 0 && matches!(grid.side_exit(w[0], w[1]), Some(Exit::Across(_))) {
                 continue;
             }
             let (ax, bx) = grid.chain_ports(k, s, chain);
@@ -367,7 +422,7 @@ pub(super) fn label_room(grid: &Grid<'_>) -> (Vec<i32>, Vec<i32>) {
             continue;
         }
         let a = &grid.items[chain[0]];
-        if grid.side_exit(chain[0], chain[1]).is_none() {
+        if !matches!(grid.side_exit(chain[0], chain[1]), Some(Exit::Across(_))) {
             let lines = label_lines(e, LABEL_WRAP);
             let seat = CHEVRON + 2 * STUB;
             let room = if grid.sideways {
@@ -510,21 +565,24 @@ fn chain_points(grid: &Grid<'_>, rows: &Rows, k: usize, chain: &[usize]) -> Vec<
         let top_b = layer_top[b.layer];
         let bottom_a = layer_top[a.layer] + layer_h[a.layer];
         let centre_a = layer_top[a.layer] + layer_h[a.layer] / 2;
-        if s == 0 {
-            if let Some(cx) = grid.side_exit(w[0], w[1]) {
-                pts.push((cx, centre_a));
-                pts.push((bx, centre_a));
-            } else {
-                pts.push((ax, bottom_a - (layer_h[a.layer] - a.h) / 2));
-                if let Some(&tr) = rows.track_of.get(&(k, s)) {
-                    let ty = rows.track_y(a.layer, tr);
-                    pts.push((ax, ty));
-                    pts.push((bx, ty));
-                }
-            }
+        let exit = if s == 0 {
+            grid.side_exit(w[0], w[1])
         } else {
-            pts.push((ax, layer_top[a.layer]));
-            pts.push((ax, bottom_a));
+            None
+        };
+        if let Some(Exit::Across(cx)) = exit {
+            pts.push((cx, centre_a));
+            pts.push((bx, centre_a));
+        } else {
+            if let Some(Exit::Around(cx, lane)) = exit {
+                pts.push((cx, centre_a));
+                pts.push((lane, centre_a));
+            } else if s == 0 {
+                pts.push((ax, bottom_a - (layer_h[a.layer] - a.h) / 2));
+            } else {
+                pts.push((ax, layer_top[a.layer]));
+                pts.push((ax, bottom_a));
+            }
             if let Some(&tr) = rows.track_of.get(&(k, s)) {
                 let ty = rows.track_y(a.layer, tr);
                 pts.push((ax, ty));
@@ -766,7 +824,9 @@ fn loop_entry(
     let enter_x = tv.x
         + s * match grid.g.shapes[l.target] {
             Shape::Decision | Shape::Merge => tv.w / 4,
-            Shape::Initial | Shape::Final => tv.w / 3,
+            Shape::Initial => tv.w / 3,
+            // The small ring of a nameless end; a named one is a pill, entered like any box.
+            Shape::Final if tv.w == tv.h => tv.w / 3,
             _ => tv.w / 2,
         };
     let enter_y = l.top - tv.h / 4;
@@ -790,7 +850,7 @@ fn loop_entry(
             // A box's top, inside its rounded corner: a head on the corner reads as pointing beside the box.
             other => (
                 rows.layer_top[target_layer] + (rows.layer_h[target_layer] - tv.h) / 2,
-                if matches!(other, Shape::Initial | Shape::Final) {
+                if other == Shape::Initial || (other == Shape::Final && tv.w == tv.h) {
                     enter_x
                 } else {
                     tv.x + s * (tv.w / 2 - 16).max(0)

@@ -83,7 +83,7 @@ pub enum Shape {
     Terminal,
     /// A filled circle: the UML initial node.
     Initial,
-    /// A ring with a dot: the UML final node.
+    /// The UML final node: a double-bordered pill holding its outcome name, or a ring with a dot when it has no text.
     Final,
     /// A small empty diamond: branches join again (UML merge, or a choice point in a state machine).
     Merge,
@@ -100,7 +100,7 @@ impl Shape {
         matches!(self, Self::Decision | Self::Merge)
     }
 
-    /// Drawn without words inside: the text becomes the tooltip.
+    /// A symbol, not a box of words (a final node holds its name all the same).
     const fn wordless(self) -> bool {
         matches!(self, Self::Initial | Self::Final | Self::Merge | Self::Bar)
     }
@@ -1287,7 +1287,11 @@ mod tests {
                 node("b", Shape::Step),
                 node("join", Shape::Bar),
                 node("m", Shape::Merge),
-                node("f", Shape::Final),
+                // Nameless, so it stays the small ring and dot.
+                FlowNode {
+                    text: String::new(),
+                    ..node("f", Shape::Final)
+                },
             ],
             edges: vec![
                 edge("i", "fork", ""),
@@ -1704,6 +1708,110 @@ mod tests {
             assert_eq!(audit.label_hits, 0, "{n}-way: {:?}", audit.notes);
             assert_eq!(audit.box_hits, 0, "{n}-way: {:?}", audit.notes);
         }
+    }
+
+    /// Two decisions in a row, long labels, and two named ends.
+    fn parcel(direction: Direction) -> FlowChart {
+        let named = |id: &str, shape: Shape, text: &str| FlowNode {
+            text: text.into(),
+            ..node(id, shape)
+        };
+        FlowChart {
+            direction,
+            marks: true,
+            nodes: vec![
+                node("start", Shape::Initial),
+                named("known", Shape::Decision, "Is the sender known?"),
+                named("run", Shape::Step, "Run the depot checks"),
+                named("rules", Shape::Decision, "Do all policy rules hold?"),
+                named("ok", Shape::Final, "Accepted"),
+                named("bad", Shape::Final, "Held for review"),
+            ],
+            edges: vec![
+                edge("start", "known", ""),
+                edge("known", "run", "[yes]"),
+                edge("known", "rules", "[no]"),
+                edge("run", "rules", "checks that ran"),
+                edge("rules", "ok", "[yes]"),
+                edge("rules", "bad", "[no]"),
+            ],
+            ..FlowChart::default()
+        }
+    }
+
+    const ALL_WAYS: [Direction; 4] = [Direction::Tb, Direction::Bt, Direction::Lr, Direction::Rl];
+
+    #[test]
+    fn two_final_nodes_show_their_names_and_stay_apart() {
+        for direction in ALL_WAYS {
+            let chart = parcel(direction);
+            let svg = render(&chart);
+            assert!(svg.contains(">Accepted<"), "{direction:?}");
+            assert!(svg.contains(">Held for review<"), "{direction:?}");
+            let (ok, bad) = (rect_of(&svg, "ok"), rect_of(&svg, "bad"));
+            assert!(
+                ok.2 <= bad.0 || bad.2 <= ok.0 || ok.3 <= bad.1 || bad.3 <= ok.1,
+                "{direction:?}: {ok:?} {bad:?}"
+            );
+            for (to, end) in [("ok", ok), ("bad", bad)] {
+                let tip = arrow_parts(&svg, "rules", to)[0].1;
+                assert!(tip.is_some_and(|p| on_border(p, end)), "{direction:?} {to}");
+            }
+        }
+    }
+
+    #[test]
+    fn branches_of_a_decision_leave_from_different_points() {
+        for direction in ALL_WAYS {
+            let svg = render(&parcel(direction));
+            for (from, a, b) in [("known", "run", "rules"), ("rules", "ok", "bad")] {
+                assert_ne!(
+                    arrow_parts(&svg, from, a)[0].0,
+                    arrow_parts(&svg, from, b)[0].0,
+                    "{direction:?} {from}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn no_label_overlaps_anything_or_covers_the_end_of_an_arrow() {
+        for direction in ALL_WAYS {
+            for chart in [parcel(direction), decision(2), decision(3)] {
+                let found = audit(&chart);
+                assert_eq!(found.label_hits, 0, "{direction:?}: {:?}", found.notes);
+                assert_eq!(found.box_hits, 0, "{direction:?}: {:?}", found.notes);
+                let merged = merge_parallel(&chart);
+                let d = layout_chart(&merged, &tree(&merged));
+                for i in 0..d.labels.len() {
+                    let r = seat::plate(&d, i).3;
+                    for (_, pts) in &d.routes {
+                        for &(x, y) in pts.first().into_iter().chain(pts.last()) {
+                            assert!(
+                                x < r[0] - 4 || x > r[2] + 4 || y < r[1] - 4 || y > r[3] + 4,
+                                "{direction:?}: {:?} covers the end ({x},{y})",
+                                d.labels[i].3
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_edge_label_is_framed_alike() {
+        // A guard out of a side corner keeps its words on its line, not a number with a key below.
+        for direction in [Direction::Tb, Direction::Bt] {
+            assert!(
+                !render(&parcel(direction)).contains("f-key"),
+                "{direction:?}"
+            );
+        }
+        let svg = render(&parcel(Direction::Tb));
+        let plates = svg.matches("f-halo f-plate").count();
+        assert!(plates >= 5, "{plates}");
+        assert_eq!(svg.matches(r#"data-frame="label""#).count(), plates);
     }
 
     /// Three arrows leave one box, run together and part: each label belongs on its own arrow's part.
