@@ -9,6 +9,8 @@ on:
     branches: [main]
   pull_request:
   merge_group:
+  # autofix.yml starts the gate on its own commit: a push with GITHUB_TOKEN starts no run.
+  workflow_dispatch:
 
 permissions: {}
 
