@@ -7,3 +7,4 @@ sources:
   - {kind: file, ref: .github/workflows/check.yml}
   - {kind: file, ref: .github/workflows/autofix.yml}
 effect: blocks the merge
+description: "On a fix commit of autofix.yml the gate runs inside that workflow and is reported as the status gate."
