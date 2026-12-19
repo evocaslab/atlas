@@ -1,4 +1,2 @@
-Proof of the autofix workflow.   
+Proof of the autofix workflow.
 This branch is never merged.
-
-
