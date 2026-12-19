@@ -16,6 +16,10 @@ on:
         description: The commit to gate (empty means the commit of the event).
         type: string
         required: false
+      base:
+        description: A branch to merge into `ref` before the gate, as a pull request run does (empty means none).
+        type: string
+        required: false
 
 permissions: {}
 
@@ -37,6 +41,12 @@ jobs:
           # The dev-flow check reads the history to tell whether the flow model is current.
           fetch-depth: 0
           persist-credentials: false
+      # A conflict fails the gate. The merge stays on the runner.
+      - name: Merge the base branch
+        if: inputs.base != ''
+        env:
+          BASE: ${{ inputs.base }}
+        run: git -c user.name=gate -c user.email=gate@localhost merge --no-edit "origin/$BASE"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       # The dev-flow check reads the justfile with `just`.
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0

@@ -1,8 +1,8 @@
 # Commits formatter changes to a pull request branch of this repo (HQ docs/design/ci-autofix.md). Fork pull requests
 # stay check-only. `fix` runs the fixers with a read-only token; `commit` holds the write token and runs no hook and no
 # repo code, it only applies the patch. A commit pushed with GITHUB_TOKEN starts no run by itself, so `autofix-gate`
-# runs the gate (check.yml, read-only) on the new commit and `publish`, which runs no repo code, reports its result on
-# that commit as the status `gate`.
+# runs the gate (check.yml, read-only) on the new commit merged with the base branch and `publish`, which runs no repo
+# code, reports its result on that commit as the status `gate`.
 name: autofix
 
 on:
@@ -95,6 +95,7 @@ jobs:
     uses: $/.github/workflows/check.yml
     with:
       ref: ${{ needs.commit.outputs.sha }}
+      base: ${{ github.event.pull_request.base.ref }}
 
   publish:
     needs: [commit, autofix-gate]
