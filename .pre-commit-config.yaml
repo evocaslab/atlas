@@ -112,7 +112,7 @@ repos:
         name: no backlog item files
         entry: tierline backlog-files
         language: python
-        additional_dependencies: ["evocaslab-tierline==0.3.0"]
+        additional_dependencies: ["evocaslab-tierline==0.5.0"]
         files: ^docs/backlog/B-[^/]*\.md$
       - id: dev-flow
         # The rules of dev-flow.toml and the "Dev flow" lines of AGENTS.md (HQ practices/dev-flow.md).
