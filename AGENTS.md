@@ -39,7 +39,7 @@ the model is `docs/architecture/dev-flow` (Atlas; `evocaslab-atlas validate docs
 
 | Tier | Where | What runs |
 | --- | --- | --- |
-| T0 commit | prek hooks (`.pre-commit-config.yaml`) | whitespace, YAML/JSON, REUSE, gitleaks, zizmor, fmt, clippy, doc, wasm fingerprint and import kinds, needs, no-backlog-files |
+| T0 commit | prek hooks (`.pre-commit-config.yaml`) | whitespace, YAML/JSON, REUSE, gitleaks, zizmor, fmt, clippy, doc, wasm fingerprint and import kinds, needs, no-backlog-files, `dev-flow` (`tierline check`) |
 | T1 push | `just q-check`, the pre-push hook | the same hooks on all files, plus `cargo test` (pre-push stage), before hand-back |
 | T2 landing | `check.yml` on a pull request, required check `gate` | the same hooks on a runner; no browser or e2e layer exists |
 | T3 main | `check.yml` on push to main | the same gate again; nothing heavier to add |
@@ -47,7 +47,8 @@ the model is `docs/architecture/dev-flow` (Atlas; `evocaslab-atlas validate docs
 
 - A red T4 blocks the next release tag, never a landing. `just q-deny` and `q-ommascan` stay manual.
 - Environments: none. A tag `vX.Y.Z` runs `release.yml`, which creates a GitHub release with generated notes; nothing is
-  built or published yet. No release recipe and no smoke recipe exist (none needed until a binary is published).
+  built or published yet. `just release <version>` runs the release checks and `just q-check`, then tags locally; it
+  never pushes. The tag is pushed only on the maintainer's word. No smoke recipe (none needed until a binary is published).
 - Changelog: every user-visible change adds its entry under `## [Unreleased]` in `CHANGELOG.md` in the same commit; the
   release section is cut from it at the tag. Internal-only changes are not listed.
 - A refusal at commit or landing is fixed at its cause on the branch, then run again. Never `--no-verify` or `SKIP=`,
