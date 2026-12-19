@@ -7,6 +7,8 @@ for teams that develop with AI agents.
   diagrams (SVG, one-file HTML, Mermaid, LikeC4).
 - **Why.** An agent reads the model before it changes the code, and a check is meant to fail when the model and the
   code drift apart (not wired into a gate yet; see [docs/format.md](docs/format.md#not-done)).
+- **Docs.** <https://docs.evocaslab.com/atlas/>: install, a first run with real output, tasks and the CLI reference
+  (built from `docs/` by `just docs-site`).
 - **How.** `cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas`, then
   `evocaslab-atlas validate docs/atlas`.
 
@@ -29,6 +31,7 @@ chosen (`branding/`). The history before 2026-11-25 is kept in a private archive
 | Validate your repo's model | `evocaslab-atlas validate docs/atlas` | the CLI |
 | Draw the [dev-flow timeline](docs/architecture/dev-flow/timeline.svg) | `evocaslab-atlas render timeline docs/architecture/dev-flow --format svg -o docs/architecture/dev-flow/timeline.svg` | the CLI |
 | Draw a view as SVG or one-file HTML | `evocaslab-atlas render <view> docs/atlas -o view.html` (a long chain: `--wrap 16:9` for a slide, `--wrap 9:16` for a phone; several on one page: `--format svg --id-prefix`) | the CLI |
+| Build the [docs site](https://docs.evocaslab.com/atlas/) into `_site/` (`just docs-site-check` fails on a script, inline style or broken link) | `just docs-site` | `uv` |
 | Check this repo (the gate: prek hooks on all files) | `just q-check` | `just`, `prek`, `uv`, `cargo` |
 | Rebuild the page's layout engine after a change in `crates/diagram-wasm` | `just wasm-build` | `wasm-opt` (binaryen) |
 

@@ -17,6 +17,11 @@ Seed repo for the architecture-model tool (name `atlas` for now, R-2611251529-8a
   | `q-` | `quality` | gate and its parts: fmt, clippy, test, doc, deny, ommascan |
   | `wasm-` | `wasm` | build and check the committed layout engine |
   | `atlas-` | `atlas` | run the CLI on a workspace |
+  | `docs-` | `docs` | the docs site at https://docs.evocaslab.com/atlas/: `docs-site`, `docs-site-check` |
+- Docs site: `scripts/docs_site.py` renders `docs/site/` and the pages in `docs/*.md` into `_site/` (deployed by
+  `pages.yml`); a change to a command, flag or page updates the site source in the same commit
+  (HQ practice `docs-site`). The `docs-site` hook fails on a
+  script, inline style, event handler or broken link.
 - Backlog: the tasks live in HQ's backlog hub, not in `docs/backlog/` files; see [Tasks live in HQ](#tasks-live-in-hq) below.
 - Needs: `needs.yaml` states what the repo needs per context; add a new need in the commit that introduces it, then run `needs lint` and `render` (the README table is generated; never copy a pinned version into it; [HQ needs-by-context](https://github.com/evocaslab/hq/blob/main/practices/needs-by-context.md)).
 - Push every commit right away; keep `main` equal to `origin/main`.
