@@ -73,6 +73,12 @@ repos:
         language: system
         pass_filenames: false
         files: \.rs$|Cargo\.(toml|lock)$
+      - id: docs-site
+        name: docs site builds and follows the site rules (no script, inline style or broken link)
+        entry: scripts/docs_site.py check
+        language: system
+        pass_filenames: false
+        files: ^(docs/|scripts/docs_site\.py$|branding/)
       - id: wasm-check
         name: committed diagram.wasm matches its sources
         entry: scripts/wasm.sh check

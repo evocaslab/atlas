@@ -1,0 +1,31 @@
+$ evocaslab-atlas --version
+evocaslab-atlas 0.1.0
+$ evocaslab-atlas validate crates/atlas/tests/samples/library
+atlas validate ok: workspace library: 10 elements, 8 relations, 1 views, 1 layouts; 0 errors, 0 warnings
+$ evocaslab-atlas summary lib-containers crates/atlas/tests/samples/library
+View lib-containers "Library containers": 9 elements, 8 relations
+Elements:
+  lib.api (container, Rust, HTTP): Library API in lib
+  lib.catalog (container, Markdown in git): Book catalog in lib
+  lib.jobs (container, Python, systemd): Job queue in lib
+  lib.librarian (person): Librarian
+  lib.loans (container, SQLite): loans.db in lib
+  lib.search (container, Tantivy): Search index in lib
+  lib.stats (container, Python, systemd): Loan statistics in lib
+  lib.web (container, Rust axum + Vue): Library web app in lib
+  readers-app (external-system): Readers mobile app
+Relations:
+  lib.api -> lib.catalog: serves book records
+  lib.jobs -> lib.search: rebuilds the index at night
+  lib.jobs -> lib.loans: overdue reminders
+  lib.librarian -> lib.web: checks loans, edits catalog
+  lib.stats -> lib.loans: daily rollups
+  lib.web -> lib.catalog: lists titles
+  lib.web -> lib.loans: shows loans and returns
+  readers-app -> lib.api: searches and renews loans
+$ evocaslab-atlas query impact lib.catalog crates/atlas/tests/samples/library
+lib.catalog impact: 4 element(s)
+  lib.api (container, Library API)
+  lib.librarian (person, Librarian)
+  lib.web (container, Library web app)
+  readers-app (external-system, Readers mobile app)

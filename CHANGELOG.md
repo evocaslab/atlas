@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- A docs site at https://docs.evocaslab.com/atlas/ (install, a first run, tasks, the CLI reference and the existing
+  docs as pages), built by `just docs-site` from `docs/site/` and `docs/*.md` and deployed by the `pages.yml` workflow
+  (the maintainer still has to switch GitHub Pages on).
 - Every file now states its licence and copyright holder (`REUSE.toml`, `LICENSES/`); the licence terms are unchanged.
 - `export plantuml` writes flow and state views as PlantUML state diagrams and other views as nested boxes. In the
   library, `export::plantuml` is new.
