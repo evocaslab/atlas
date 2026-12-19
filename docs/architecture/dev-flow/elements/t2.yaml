@@ -5,4 +5,5 @@ parent: atlas
 tech: "GitHub Actions"
 sources:
   - {kind: file, ref: .github/workflows/check.yml}
+  - {kind: file, ref: .github/workflows/autofix.yml}
 effect: blocks the merge
