@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- A release (version tag) now carries prebuilt `evocaslab-atlas` archives for Linux, macOS and Windows, with
+  `SHA256SUMS` and provenance attestations.
 - A docs site at https://docs.evocaslab.com/atlas/ (install, a first run, tasks, the CLI reference and the existing
   docs as pages), built by `just docs-site` from `docs/site/` and `docs/*.md` and deployed by the `pages.yml` workflow
   (the maintainer still has to switch GitHub Pages on).
