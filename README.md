@@ -33,6 +33,7 @@ chosen (`branding/`). The history before 2026-11-25 is kept in a private archive
 | Draw a view as SVG or one-file HTML | `evocaslab-atlas render <view> docs/atlas -o view.html` (a long chain: `--wrap 16:9` for a slide, `--wrap 9:16` for a phone; several on one page: `--format svg --id-prefix`) | the CLI |
 | Build the [docs site](https://docs.evocaslab.com/atlas/) into `_site/` (`just docs-site-check` fails on a script, inline style or broken link) | `just docs-site` | `uv` |
 | Check this repo (the gate: prek hooks on all files) | `just q-check` | `just`, `prek`, `uv`, `cargo` |
+| Tag a release locally (never pushes) | `just release <version>` | `just`, `git`, the gate's tools |
 | Rebuild the page's layout engine after a change in `crates/diagram-wasm` | `just wasm-build` | `wasm-opt` (binaryen) |
 
 + [Words: model vs renderer](docs/boundaries.md): what each shared word means in each context.
