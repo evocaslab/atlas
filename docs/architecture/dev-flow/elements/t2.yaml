@@ -5,4 +5,6 @@ parent: atlas
 tech: "GitHub Actions"
 sources:
   - {kind: file, ref: .github/workflows/check.yml}
+  - {kind: file, ref: .github/workflows/autofix.yml}
 effect: blocks the merge
+description: "On a fix commit of autofix.yml the gate runs inside that workflow, on the commit merged with the base branch, and is reported as the status gate."
