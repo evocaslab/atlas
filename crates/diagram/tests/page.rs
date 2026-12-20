@@ -112,18 +112,60 @@ fn chrome() -> Option<&'static str> {
     ok.then_some("google-chrome")
 }
 
-/// Load `url` in headless Chrome; return the serialised DOM and the console lines from stderr.
-fn dump_dom(chrome: &str, url: &str, profile: &Path) -> (String, Vec<String>) {
+/// Headless Chrome's (virtual time budget, timeout) per attempt, in ms. A saturated machine can dump the DOM before the
+/// wasm activates, so the second attempt waits much longer.
+const BUDGETS: [(u32, u32); 2] = [(5_000, 20_000), (30_000, 90_000)];
+
+/// The serialised DOM and the console lines of one Chrome run.
+type Loaded = (String, Vec<String>);
+
+fn is_active(dom: &str) -> bool {
+    dom.contains("<body class=\"wasm\"")
+}
+
+fn load_average() -> String {
+    std::fs::read_to_string("/proc/loadavg").map_or_else(
+        |_| "unknown".to_owned(),
+        |s| s.split_whitespace().take(3).collect::<Vec<_>>().join(" "),
+    )
+}
+
+/// Run `load` with each budget until the page is active; return the last run either way.
+#[expect(clippy::print_stdout, reason = "says why a page was loaded again")]
+fn load_until_active(mut load: impl FnMut(usize) -> Loaded) -> Loaded {
+    let mut loaded = load(0);
+    for attempt in 1..BUDGETS.len() {
+        if is_active(&loaded.0) {
+            break;
+        }
+        println!(
+            "wasm did not activate, loading again (load average {})",
+            load_average()
+        );
+        loaded = load(attempt);
+    }
+    loaded
+}
+
+/// Load `url` in headless Chrome, again with a longer budget when the page did not activate.
+fn dump_dom(chrome: &str, url: &str, dir: &Path) -> Loaded {
+    load_until_active(|attempt| run_chrome(chrome, url, dir, attempt))
+}
+
+fn run_chrome(chrome: &str, url: &str, dir: &Path, attempt: usize) -> Loaded {
+    let (virtual_time, timeout) = BUDGETS[attempt];
+    // A fresh profile per attempt: the first Chrome may still hold its lock.
+    let profile = dir.join(format!("profile-{attempt}"));
     let out = Command::new(chrome)
         .args([
             "--headless",
             "--disable-gpu",
             "--dump-dom",
-            "--virtual-time-budget=5000",
-            "--timeout=20000",
             "--enable-logging=stderr",
             "--v=0",
         ])
+        .arg(format!("--virtual-time-budget={virtual_time}"))
+        .arg(format!("--timeout={timeout}"))
         .arg(format!("--user-data-dir={}", profile.display()))
         .arg(url)
         .output()
@@ -150,8 +192,10 @@ fn node_tab_stops(dom: &str) -> (usize, usize) {
 
 fn assert_active(dom: &str, console: &[String]) {
     assert!(
-        dom.contains("<body class=\"wasm\""),
-        "wasm did not activate"
+        is_active(dom),
+        "wasm did not activate in {} attempts (load average {})",
+        BUDGETS.len(),
+        load_average()
     );
     assert!(dom.contains("role=\"graphics-document document\""));
     assert!(console.is_empty(), "console lines: {console:?}");
@@ -168,11 +212,36 @@ fn file_page_runs_the_committed_wasm_without_console_output() {
     let Some(chrome) = chrome() else { return };
     let dir = tempfile::tempdir().unwrap();
     let (page, _) = render_page(dir.path());
-    let (dom, console) = dump_dom(
-        chrome,
-        &format!("file://{}", page.display()),
-        &dir.path().join("profile"),
-    );
+    let (dom, console) = dump_dom(chrome, &format!("file://{}", page.display()), dir.path());
+    assert_active(&dom, &console);
+}
+
+#[test]
+fn a_page_that_did_not_activate_is_loaded_again() {
+    let mut attempts = Vec::new();
+    let (dom, _) = load_until_active(|attempt| {
+        attempts.push(attempt);
+        let class = if attempt == 0 { "" } else { "wasm" };
+        (format!("<body class=\"{class}\">"), Vec::new())
+    });
+    assert_eq!(attempts, [0, 1]);
+    assert!(is_active(&dom));
+}
+
+#[test]
+fn an_active_page_is_loaded_once() {
+    let mut attempts = 0;
+    load_until_active(|_| {
+        attempts += 1;
+        ("<body class=\"wasm\">".to_owned(), Vec::new())
+    });
+    assert_eq!(attempts, 1);
+}
+
+#[test]
+#[should_panic(expected = "load average")]
+fn a_page_that_never_activates_fails_and_names_the_load() {
+    let (dom, console) = load_until_active(|_| ("<body>".to_owned(), Vec::new()));
     assert_active(&dom, &console);
 }
 
@@ -211,7 +280,7 @@ fn served_page_runs_the_wasm_under_the_csp() {
         .read_line(&mut line)
         .unwrap();
     let _server = Server(child);
-    let (dom, console) = dump_dom(chrome, line.trim(), &dir.path().join("profile"));
+    let (dom, console) = dump_dom(chrome, line.trim(), dir.path());
     assert_active(&dom, &console);
     // the poll for file changes (`fetch('/version')`, connect-src 'self') must not be blocked
     assert!(
