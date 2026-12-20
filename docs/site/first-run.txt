@@ -1,5 +1,5 @@
 $ evocaslab-atlas --version
-evocaslab-atlas 0.1.0
+evocaslab-atlas 0.1.0 (1a2b3c4d5e)
 $ evocaslab-atlas validate crates/atlas/tests/samples/library
 atlas validate ok: workspace library: 10 elements, 8 relations, 1 views, 1 layouts; 0 errors, 0 warnings
 $ evocaslab-atlas summary lib-containers crates/atlas/tests/samples/library
