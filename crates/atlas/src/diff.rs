@@ -256,6 +256,8 @@ fn git(dir: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
         .env_remove("GIT_DIR")
         .env_remove("GIT_INDEX_FILE")
         .env_remove("GIT_WORK_TREE")
+        // `dir` may be a hostile checkout: its .git/config must not run a command (`core.fsmonitor`).
+        .args(["-c", "core.fsmonitor=false"])
         .arg("-C")
         .arg(dir)
         .args(args)
