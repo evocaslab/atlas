@@ -498,6 +498,8 @@ fn tracked_files(root: &Path) -> Option<Vec<String>> {
         .env_remove("GIT_DIR")
         .env_remove("GIT_INDEX_FILE")
         .env_remove("GIT_WORK_TREE")
+        // `root` may be a hostile checkout: its .git/config must not run a command (`core.fsmonitor`).
+        .args(["-c", "core.fsmonitor=false"])
         .arg("-C")
         .arg(root)
         .args(["ls-files", "-z"])
@@ -980,4 +982,52 @@ fn report(
     )
     .map_err(|e| e.to_string())?;
     Ok(code)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    use super::tracked_files;
+
+    /// `git <args>` in `dir`, outside any calling hook's `GIT_*` variables.
+    fn git(dir: &std::path::Path, args: &[&str]) {
+        let ok = Command::new("git")
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_INDEX_FILE")
+            .env_remove("GIT_WORK_TREE")
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args(["-c", "commit.gpgsign=false"])
+            .args(args)
+            .output()
+            .unwrap()
+            .status
+            .success();
+        assert!(ok, "git {args:?}");
+    }
+
+    /// A checkout whose own `.git/config` names a `core.fsmonitor` command that leaves `ran` behind when it runs.
+    #[test]
+    fn tracked_files_runs_no_command_from_the_checkouts_config() {
+        let repo = tempfile::tempdir().unwrap();
+        let ran = repo.path().join("ran");
+        git(repo.path(), &["init", "-q"]);
+        std::fs::write(repo.path().join("main.rs"), "fn main() {}\n").unwrap();
+        git(repo.path(), &["add", "main.rs"]);
+        git(repo.path(), &["commit", "-q", "-m", "m"]);
+        let hook = repo.path().join("hook.sh");
+        std::fs::write(&hook, format!("#!/bin/sh\ntouch {}\n", ran.display())).unwrap();
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+        git(
+            repo.path(),
+            &["config", "core.fsmonitor", &hook.display().to_string()],
+        );
+
+        let files = tracked_files(repo.path()).unwrap();
+        assert!(files.iter().any(|f| f == "main.rs"), "{files:?}");
+        assert!(!ran.exists(), "the checkout's core.fsmonitor command ran");
+    }
 }

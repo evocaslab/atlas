@@ -328,6 +328,11 @@ pub fn git_show(rev: &str, file: &std::path::Path) -> Result<String, RenderError
         _ => std::path::Path::new("."),
     };
     let out = std::process::Command::new("git")
+        // A calling git hook's GIT_DIR would override `-C`; the checkout may be hostile: no `core.fsmonitor` command.
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_WORK_TREE")
+        .args(["-c", "core.fsmonitor=false"])
         .arg("-C")
         .arg(dir)
         .arg("show")
