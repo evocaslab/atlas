@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Lines that join the same two boxes in the same direction and look alike draw as one line with a count badge, in box
+  views and flow views; the side panel of a box view still lists each one. In the library, `model::Edge`,
+  `flow::FlowEdge` and `layout::PlacedEdge` have a new `merged` field.
 - `evocaslab-atlas --version` names the commit it was built from (`0.1.0 (1a2b3c4d5e)`), so an old installed binary
   shows as old. A build from a source tree without git data prints the version alone.
 - A release carries `evocaslab-atlas` binary archives for Linux, macOS and Windows, with `SHA256SUMS` and build

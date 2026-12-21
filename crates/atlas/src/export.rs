@@ -801,6 +801,7 @@ fn flow_edges(r: &Resolved<'_>, lang: Option<&str>) -> Vec<FlowEdge> {
             dashed: rel.is_async,
             default: rel.default,
             kind: rel.kind.clone().unwrap_or_default(),
+            merged: 0,
         })
         .collect()
 }

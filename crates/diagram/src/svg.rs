@@ -750,15 +750,23 @@ const fn mark_char(m: Mark) -> &'static str {
 
 /// A round badge with the mark's character, centred on `(cx, cy)`.
 fn mark_badge(cx: i32, cy: i32, m: Mark) -> String {
+    badge("diff-badge", (cx, cy), mark_color(m), 14, mark_char(m))
+}
+
+/// The number of lines one drawn line stands for, in a round badge centred on `(cx, cy)`.
+pub(crate) fn count_badge(cx: i32, cy: i32, count: u32) -> String {
+    badge("line-count", (cx, cy), INK, 11, &count.to_string())
+}
+
+fn badge(class: &str, (cx, cy): (i32, i32), fill: &str, size: i32, words: &str) -> String {
     format!(
-        r##"<circle class="diff-badge" cx="{cx}" cy="{cy}" r="9" fill="{}" stroke="#FFFFFF" stroke-width="1.5"/>{}"##,
-        mark_color(m),
+        r##"<circle class="{class}" cx="{cx}" cy="{cy}" r="9" fill="{fill}" stroke="#FFFFFF" stroke-width="1.5"/>{}"##,
         text(
             cx,
-            cy + 5,
-            14,
+            cy + (size + 3) / 3,
+            size,
             "700",
-            mark_char(m),
+            words,
             r##" text-anchor="middle" fill="#FFFFFF""##
         )
     )
@@ -792,7 +800,7 @@ fn node_mark(r: Rect, m: Mark) -> String {
 }
 
 /// The middle of the longest piece of a line, where its badge sits.
-fn badge_spot(points: &[(i32, i32)]) -> (i32, i32) {
+pub(crate) fn badge_spot(points: &[(i32, i32)]) -> (i32, i32) {
     points
         .windows(2)
         .max_by_key(|w| (w[0].0 - w[1].0).abs() + (w[0].1 - w[1].1).abs())
@@ -1143,6 +1151,22 @@ fn cardinalities(e: &PlacedEdge, dir: Dir) -> String {
     out
 }
 
+/// Where the count badge of a line sits: just past the end of its label (up the lane for a turned one), else on the
+/// line, beside the diff badge when there is one.
+fn count_spot(e: &PlacedEdge) -> (i32, i32) {
+    if e.label.is_empty() {
+        let (x, y) = badge_spot(&e.points);
+        return (if e.mark.is_some() { x + 20 } else { x }, y);
+    }
+    let (lx, ly) = e.label_at;
+    let past = i32::midpoint(metrics::width(&e.label, 11, false), 12) + 9;
+    if e.label_turn == crate::layout::LabelTurn::Flat {
+        (lx + past, ly - 4)
+    } else {
+        (lx - 4, ly - past)
+    }
+}
+
 fn edge(e: &PlacedEdge, vs: &[Vertical<'_>]) -> String {
     let (ex, ey) = e.points.last().copied().unwrap_or((0, 0));
     let (sx, sy) = e.points.first().copied().unwrap_or((0, 0));
@@ -1214,6 +1238,10 @@ fn edge(e: &PlacedEdge, vs: &[Vertical<'_>]) -> String {
         ));
         let (bx, by) = badge_spot(&e.points);
         parts.push(mark_badge(bx, by, m));
+    }
+    if e.merged > 1 {
+        let (bx, by) = count_spot(e);
+        parts.push(count_badge(bx, by, e.merged));
     }
     parts.push("</g>".to_owned());
     parts.join("")

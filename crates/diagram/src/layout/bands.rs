@@ -529,6 +529,7 @@ impl Router<'_, '_> {
                 same: false,
                 label_turn: LabelTurn::Flat,
                 mark: None,
+                merged: 0,
             });
         }
         edges

@@ -1197,6 +1197,7 @@ impl Ctx<'_, '_> {
                 same: false,
                 label_turn: LabelTurn::Flat,
                 mark: None,
+                merged: 0,
             });
         }
         let boxes: Vec<Rect> = rects.iter().copied().filter(|r| r.h > 0).collect();
