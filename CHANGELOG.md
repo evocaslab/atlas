@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `evocaslab-atlas --version` names the commit it was built from (`0.1.0 (1a2b3c4d5e)`), so an old installed binary
+  shows as old. A build from a source tree without git data prints the version alone.
+- A release carries `evocaslab-atlas` binary archives for Linux, macOS and Windows, with `SHA256SUMS` and build
+  attestations.
 - A docs site at https://docs.evocaslab.com/atlas/ (install, a first run, tasks, the CLI reference and the existing
   docs as pages), built by `just docs-site` from `docs/site/` and `docs/*.md` and deployed by the `pages.yml` workflow
   (the maintainer still has to switch GitHub Pages on).
