@@ -7,3 +7,4 @@ sources:
   - {kind: file, ref: .pre-commit-config.yaml}
 limit: 15s
 effect: refuses the commit
+description: "The dev-flow hook checks this model with the atlas built from the checkout, not the one installed on PATH."
