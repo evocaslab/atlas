@@ -74,7 +74,7 @@ JSON contract (every `--json`):
 
 /// Architecture model as files: validate it, check it against the code, export it.
 #[derive(Debug, Parser)]
-#[command(name = "evocaslab-atlas", version, about)]
+#[command(name = "evocaslab-atlas", version = env!("ATLAS_VERSION"), about)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
