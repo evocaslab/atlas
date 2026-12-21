@@ -17,7 +17,7 @@ repos:
         args: [--maxkb=1024]
   # Every file has a licence and a copyright holder (REUSE.toml).
   - repo: https://github.com/fsfe/reuse-tool
-    rev: v6.2.0
+    rev: v6.3.0
     hooks:
       - id: reuse
   # Secret scan of the staged changes on every commit; the whole history runs nightly (nightly.yml):

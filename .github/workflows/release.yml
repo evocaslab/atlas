@@ -1,4 +1,5 @@
-# On a version tag: create a GitHub release with generated notes. Nothing is built or published yet (the code is in HQ).
+# On a version tag: create a GitHub release with generated notes, then add the `evocaslab-atlas` binary archives to it
+# (the org's reusable workflow, evocaslab/.github README "Release kit"). Nothing goes to a registry (`publish = false`).
 name: release
 
 on:
@@ -18,3 +19,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
+
+  binaries:
+    # Per-target archives with SHA256SUMS and attestations. No `binstall-check`: the crate is not on crates.io.
+    needs: release
+    permissions:
+      contents: write # upload the archives to the release
+      id-token: write # sign the attestations
+      attestations: write # store them
+    uses: evocaslab/.github/.github/workflows/rust-cli-release.yml@a4e91d449e681f01dae4a5aa90c1e1096aae0a30 # main
+    with:
+      bin: evocaslab-atlas
+      package: evocaslab-atlas
+      # Always hosted, whatever the variable RUNNER says: a public repo never uses a self-hosted runner.
+      runs-on: ubuntu-latest
