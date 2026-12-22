@@ -1,0 +1,5 @@
+id: bookclub.web--reads--bookclub.db
+from: bookclub.web
+to: bookclub.db
+label: "reads, writes"
+tech: "SQL"
