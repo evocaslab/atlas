@@ -420,7 +420,7 @@ if(SERVER){$("fad").hidden=false;$("fk").hidden=false;
   else if($("ag").value)f.parent=$("ag").value;
   const r=await call("POST","/patch",JSON.stringify({op:"add",section:t==="source"?"nodes":t,fields:f}));
   if(!r.ok){$("am").hidden=false;$("am").textContent="Not added, the file is as it was:\n"+r.text;return}
-  location.href=location.pathname+location.search+"#"+f.id;location.reload()};
+  location.hash=f.id;location.reload()};
  let CF=null;const nodeG=id=>V.querySelector("g.node[data-id='"+id+"']");
  const stop=()=>{if(CF){const g=nodeG(CF);if(g)g.classList.remove("pin")}CF=null};
  $("fk").onclick=()=>{const on=$("fk").getAttribute("aria-pressed")!=="true";$("fk").setAttribute("aria-pressed",on);stop();
