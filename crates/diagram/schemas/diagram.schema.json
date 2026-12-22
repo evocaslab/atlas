@@ -326,6 +326,10 @@
           "type": "boolean",
           "default": true
         },
+        "description": {
+          "description": "Longer words about the line, shown on hover (a `<title>`), never drawn.",
+          "type": "string"
+        },
         "from": {
           "description": "Start node id.",
           "type": "string"

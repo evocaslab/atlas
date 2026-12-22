@@ -39,6 +39,8 @@ fixtures in `crates/atlas/tests/samples/`.
   `kind`; neither changes the line pattern, and other kinds keep the line's usual colour. The label's frame, the start
   dot and the head take the line's colour, so a label reads as part of its own line. A `color` that is not `#RRGGBB`
   is the warning `relation-color`.
+- In box views a relation's `description` is the hover text of its line (in the SVG and the HTML page); the drawn
+  `label` stays short. `description-labels` gives it in other languages. Flow and state views ignore it.
 - A flow view's `kind-tones` says what a kind means: `{deploy: good, rollback: bad, wait: warning, change: neutral}`.
   `good` is green, `bad` red, `warning` orange. Without it a kind named `pass`, `passed`, `ok`, `success`,
   `approved`, `accepted`, `good` or `green` is good; `fail`, `failed`, `failure`, `refused`, `rejected`, `denied`,

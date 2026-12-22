@@ -503,6 +503,9 @@ pub struct Edge {
     /// Short label on the line.
     #[serde(default)]
     pub label: String,
+    /// Longer words about the line, shown on hover (a `<title>`), never drawn.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
     /// `false` draws it dotted: not covered today.
     #[serde(default = "yes")]
     pub covered: bool,

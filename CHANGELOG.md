@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- A relation can carry a `description` (and `description-labels`): box views show it when you hover over its line, in
+  the SVG and the HTML page. The diagram model's edges have the same field.
 - The agent skill has a "No model yet" section: draft a first model from a plain description (`init` or by hand,
   `validate`, `render` one view, confirm names before `sources` tags), with a worked example in
   `docs/examples/from-description/` that a test validates and renders.

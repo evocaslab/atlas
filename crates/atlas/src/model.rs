@@ -328,6 +328,12 @@ pub struct Relation {
     /// `label` in other languages, picked by `atlas render --lang`.
     #[serde(default)]
     pub labels: BTreeMap<String, String>,
+    /// Box views: longer words about the line, shown on hover; the drawn label stays `label`.
+    #[serde(default)]
+    pub description: Option<String>,
+    /// `description` in other languages.
+    #[serde(default, rename = "description-labels")]
+    pub description_labels: BTreeMap<String, String>,
     /// Flow and state views: the condition for taking this arrow, drawn `[guard]` after the label.
     #[serde(default)]
     pub guard: Option<String>,
