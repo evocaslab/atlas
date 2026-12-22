@@ -359,6 +359,10 @@ fn diagram_edge(
     };
     let mut edge = serde_json::json!({"from": d.from, "to": d.to, "label": label});
     if let Some(map) = edge.as_object_mut() {
+        if let Some(text) = &rel.description {
+            let text = say(&rel.description_labels, lang, text).trim();
+            map.insert("description".to_owned(), text.into());
+        }
         if let Some(f) = d.from_frame {
             map.insert("from_frame".to_owned(), f.into());
         }

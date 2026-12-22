@@ -239,6 +239,8 @@ pub struct PlacedEdge {
     pub to: String,
     /// Label.
     pub label: String,
+    /// Hover text of the line (empty: none).
+    pub description: String,
     /// Solid when covered, dotted when not.
     pub covered: bool,
     /// Style and width set in the model (none: the defaults).
@@ -1618,6 +1620,7 @@ fn return_line(a: Rect, b: Rect, by: i32, bottom: i32, r: i32, color: String) ->
         from: String::new(),
         to: String::new(),
         label: String::new(),
+        description: String::new(),
         covered: false,
         style: None,
         width: None,
@@ -1648,6 +1651,7 @@ fn same_column_line(a: Rect, b: Rect, (ay, by): (i32, i32), lx: i32, color: Stri
         from: String::new(),
         to: String::new(),
         label: String::new(),
+        description: String::new(),
         covered: false,
         style: None,
         width: None,
@@ -1757,6 +1761,7 @@ fn place_edges(
             back.label_at.1 = label_y(&mut taken, back.label_at.0 + 5, from_y, by, &shown_label);
             (back.from, back.to, back.covered) = (e.from.clone(), e.to.clone(), e.covered);
             back.label = shown_label;
+            back.description.clone_from(&e.description);
             edges.push(back);
             continue;
         }
@@ -1793,6 +1798,7 @@ fn place_edges(
             from: e.from.clone(),
             to: e.to.clone(),
             label: shown_label.clone(),
+            description: e.description.clone(),
             covered: e.covered,
             style: e.style,
             width: e.width,
