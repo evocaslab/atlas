@@ -25,6 +25,34 @@ Status: early (format `atlas/0`). The CLI is `evocaslab-atlas`, built from this 
 4. Run `evocaslab-atlas check <dir>` when the CLI is available: it validates the files and the drift between model and code.
    A drift error names the element and the missing source; fix the model or the code, never delete the check.
 
+## No model yet
+
+The person describes a system in words and no `atlas.yaml` exists. Draft a first model; the CLI never calls an LLM, you
+write the YAML.
+
+1. If a repo exists, run `evocaslab-atlas init [repo]`: it drafts a first model from code, compose files and SQL into
+   `docs/atlas` with `draft: true`. For a pure description (no code yet) write `atlas.yaml` by hand:
+   `format: atlas/0`, `workspace: <id>`, `title`.
+2. From the description, write one file per element in `elements/<id>.yaml` (`id`, `kind`, `name`, optional `parent`
+   and `tech`; kinds `system`, `container`, `component`, `person`, `external-system`, `store`), and one per relation in
+   `relations/<from>--<verb>--<to>.yaml` (`id`, `from`, `to`, `label`, `tech`). Use one `system` element as the parent
+   of the containers. Name only what the person said; do not invent parts.
+3. Add a view `views/<id>.yaml` (`id`, `title`, `include`) and run `evocaslab-atlas validate <dir> --strict`; fix every
+   finding.
+4. Render one view: `evocaslab-atlas render <view> <dir> --format svg -o <view>.svg`, and show it.
+5. Ask the person to confirm the element names, kinds and arrows. Only after that, add `sources` tags
+   (`{kind: crate|folder|file|compose-service|table, ref: ...}`) to elements that exist in code, then run
+   `evocaslab-atlas check <dir>`. Never add a tag for a part you have not seen in the repo.
+6. Remove `draft: true` from `atlas.yaml` (when `init` set it) only when the person has confirmed.
+
+Worked example: a book club app with a member, a web app, a database and an email provider (5 elements, 3 relations,
+1 view) is in `docs/examples/from-description/`; a test runs its `validate --strict` and its `render`:
+
+```bash
+evocaslab-atlas validate docs/examples/from-description --strict
+evocaslab-atlas render overview docs/examples/from-description --format svg -o overview.svg
+```
+
 ## Machine contract
 
 - `evocaslab-atlas agent-help` prints the commands, flags, exit codes and the JSON contract as plain text; read it

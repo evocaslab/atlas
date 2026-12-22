@@ -38,6 +38,22 @@
       "type": "boolean",
       "default": false
     },
+    "description": {
+      "description": "Box views: longer words about the line, shown on hover; the drawn label stays `label`.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "description-labels": {
+      "description": "`description` in other languages.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {}
+    },
     "from": {
       "description": "The calling end (an element id or `alias:id` of an import).",
       "type": "string"

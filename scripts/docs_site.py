@@ -393,7 +393,7 @@ def check_html(name: str, text: str, site: Path) -> list[str]:
             errs.append(f"{name}: missing {need}")
     if name != "404.html" and 'rel="canonical" href="https://docs.evocaslab.com/atlas/' not in text:
         errs.append(f"{name}: no canonical on the docs URL")
-    if "github.io" in text:
+    if re.search(r"github\.io\b", text):
         errs.append(f"{name}: links a github.io URL")
     for ref in scan.refs:
         if ref.startswith(("http://",)):

@@ -7,8 +7,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 - Lines that join the same two boxes in the same direction and look alike draw as one line with a count badge, in box
-  views and flow views; the side panel of a box view still lists each one. In the library, `model::Edge`,
-  `flow::FlowEdge` and `layout::PlacedEdge` have a new `merged` field.
+  views and flow views; the side panel of a box view still lists each one. Box view lines with different descriptions
+  stay apart, so each keeps its hover text. In the library, `model::Edge`, `flow::FlowEdge` and `layout::PlacedEdge`
+  have a new `merged` field.
+- A relation can carry a `description` (and `description-labels`): box views show it when you hover over its line, in
+  the SVG and the HTML page. The diagram model's edges have the same field.
+- The agent skill has a "No model yet" section: draft a first model from a plain description (`init` or by hand,
+  `validate`, `render` one view, confirm names before `sources` tags), with a worked example in
+  `docs/examples/from-description/` that a test validates and renders.
 - `evocaslab-atlas --version` names the commit it was built from (`0.1.0 (1a2b3c4d5e)`), so an old installed binary
   shows as old. A build from a source tree without git data prints the version alone.
 - A release carries `evocaslab-atlas` binary archives for Linux, macOS and Windows, with `SHA256SUMS` and build

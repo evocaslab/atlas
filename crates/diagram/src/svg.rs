@@ -1187,6 +1187,9 @@ fn edge(e: &PlacedEdge, vs: &[Vertical<'_>]) -> String {
         u8::from(e.covered),
         esc(&owners.join(" "))
     )];
+    if !e.description.is_empty() {
+        parts.push(format!("<title>{}</title>", esc(&e.description)));
+    }
     parts.push(format!(
         r##"<circle cx="{sx}" cy="{sy}" r="4" fill="{c}" stroke="#FFFFFF" stroke-width="1.5"/>"##
     ));
