@@ -8,6 +8,7 @@ pub mod behavior;
 pub mod bridge;
 #[cfg(feature = "cli")]
 pub mod cli;
+pub mod colour;
 pub mod diff;
 pub mod edits;
 pub mod flow;

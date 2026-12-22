@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `evocaslab-atlas-diagram validate` and `render` report two sources whose lines cross or run side by side in colours
+  that look alike, one line per pair with the `OKLab` distance and the vision (normal, protanopia, deuteranopia,
+  tritanopia). It is a note instead of a warning when only a colour-vision deficiency confuses them, because their
+  marker shapes differ. In the library, `layout::colour_clashes` and `colour` are new.
 - Lines that join the same two boxes in the same direction and look alike draw as one line with a count badge, in box
   views and flow views; the side panel of a box view still lists each one. Box view lines with different descriptions
   stay apart, so each keeps its hover text. In the library, `model::Edge`, `flow::FlowEdge` and `layout::PlacedEdge`
