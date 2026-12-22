@@ -492,7 +492,7 @@ pub struct Part {
 }
 
 /// A flow from a node to a node in a later column.
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Edge {
@@ -535,6 +535,9 @@ pub struct Edge {
     /// A group that contains `to`: the line ends at that frame's border, not at the box. Layers layout only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to_frame: Option<String>,
+    /// How many lines of the model this one stands for in a picture; set by the layout, never read from a file.
+    #[serde(skip)]
+    pub merged: u32,
 }
 
 /// How the end of a line is drawn.

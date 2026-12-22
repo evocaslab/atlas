@@ -271,6 +271,8 @@ pub struct PlacedEdge {
     pub label_turn: LabelTurn,
     /// A diff mark (added, removed, changed); none for an ordinary picture.
     pub mark: Option<Mark>,
+    /// How many model lines it stands for; a count badge is drawn from 2 up.
+    pub merged: u32,
 }
 
 /// Which way a line's label reads.
@@ -866,6 +868,8 @@ pub fn layout_themed(
     if view != crate::model::FULL_VIEW && !model.views.iter().any(|v| v.id == view) {
         return Err(RenderError::UnknownView(view.to_owned()));
     }
+    let merged = merge_parallel(model);
+    let model = merged.as_ref().unwrap_or(model);
     let visible: Vec<&Node> = model
         .nodes
         .iter()
@@ -930,6 +934,45 @@ pub fn layout_themed(
         [collectors, outputs, consumers],
     );
     Ok(finish(model, view, &sources, placed, (d, orientation)))
+}
+
+/// Lines with the same ends and the same look would lie side by side saying one thing: they become one line that
+/// counts them, its label their different labels. `None` when the model has no such lines.
+fn merge_parallel(model: &Model) -> Option<Model> {
+    let look = |e: &crate::model::Edge| crate::model::Edge {
+        label: String::new(),
+        merged: 0,
+        ..e.clone()
+    };
+    let mut groups: Vec<(crate::model::Edge, Vec<&crate::model::Edge>)> = Vec::new();
+    for e in &model.edges {
+        let key = look(e);
+        match groups.iter_mut().find(|g| g.0 == key) {
+            Some(group) => group.1.push(e),
+            None => groups.push((key, vec![e])),
+        }
+    }
+    if groups.len() == model.edges.len() {
+        return None;
+    }
+    let edges = groups
+        .into_iter()
+        .map(|(mut one, all)| {
+            let mut said: Vec<&str> = Vec::new();
+            for e in &all {
+                if !e.label.is_empty() && !said.contains(&e.label.as_str()) {
+                    said.push(&e.label);
+                }
+            }
+            one.label = said.join(", ");
+            one.merged = u32::try_from(all.len()).unwrap_or(u32::MAX);
+            one
+        })
+        .collect();
+    Some(Model {
+        edges,
+        ..model.clone()
+    })
 }
 
 /// The Columns orientation: order the boxes and lanes, stack the columns, apply the manual offsets, route the lines.
@@ -1209,12 +1252,18 @@ fn finish(
     (d, orientation): (Spacing, Orientation),
 ) -> Layout {
     // Line style, width and end: the edge's own, else the defaults of the kind of its source box (`kinds:`).
+    // Several lines of different looks may join one pair of boxes: each placed line takes its own, in model order.
+    let mut used = vec![false; model.edges.len()];
     for pe in &mut p.edges {
-        if let Some(me) = model
-            .edges
-            .iter()
-            .find(|e| e.from == pe.from && e.to == pe.to)
-        {
+        if let Some((i, me)) = model.edges.iter().enumerate().find(|(i, e)| {
+            !used[*i]
+                && e.from == pe.from
+                && e.to == pe.to
+                && e.covered == pe.covered
+                && e.color.as_ref().is_none_or(|c| *c == pe.color)
+        }) {
+            used[i] = true;
+            pe.merged = me.merged;
             (pe.style, pe.width) = model.edge_line(me);
             pe.arrow = me.arrow;
             pe.from_card.clone_from(&me.from_card);
@@ -1650,6 +1699,7 @@ fn return_line(a: Rect, b: Rect, by: i32, bottom: i32, r: i32, color: String) ->
         same: false,
         label_turn: LabelTurn::Up,
         mark: None,
+        merged: 0,
     }
 }
 
@@ -1674,6 +1724,7 @@ fn same_column_line(a: Rect, b: Rect, (ay, by): (i32, i32), lx: i32, color: Stri
         same: true,
         label_turn: LabelTurn::Up,
         mark: None,
+        merged: 0,
     }
 }
 
@@ -1835,6 +1886,7 @@ fn place_edges(
             same: false,
             label_turn: LabelTurn::Up,
             mark: None,
+            merged: 0,
         });
     }
 

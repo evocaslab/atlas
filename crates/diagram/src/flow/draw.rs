@@ -14,7 +14,7 @@ use super::{
     tier, widest, wrap,
 };
 use crate::metrics;
-use crate::svg::{BORDER, BORDER_STRONG};
+use crate::svg::{BORDER, BORDER_STRONG, badge_spot, count_badge};
 
 fn diamond(cx: i32, cy: i32, w: i32, h: i32, attrs: &str) -> String {
     let (hw, hh) = (w / 2, h / 2);
@@ -419,6 +419,17 @@ fn draw_routes(
                 .map_or_else(|| midway(pts[0], pts[1]), |(x, y)| (x + dx, y + dy));
             out.push_str(&default_slash(at, &ink));
         }
+        // An arrow with words carries its count on the label; a piece inside a frame leaves it to the outer piece.
+        if let Some(ei) = d.route_edge.get(ri).copied().flatten()
+            && head
+            && !d.label_edge.contains(&ei)
+            && !d.ports.iter().any(|p| p.2 == ri)
+            && let Some(e) = chart.edges.get(ei)
+            && e.merged > 1
+        {
+            let (x, y) = badge_spot(&pts);
+            out.push_str(&count_badge(x, y, e.merged));
+        }
         if marked.is_some() {
             out.push_str("</g>");
         }
@@ -654,6 +665,11 @@ fn draw_labels(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32,
             );
         }
         text_block(out, (tx + dx, ty + dy), anchor, lines, true, theme);
+        if let Some(e) = d.label_edge.get(i).and_then(|&ei| chart.edges.get(ei))
+            && e.merged > 1
+        {
+            out.push_str(&count_badge(r[2] + dx + air, r[1] + dy, e.merged));
+        }
         if edge.is_some() {
             out.push_str("</g>");
         }
