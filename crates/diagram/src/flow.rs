@@ -183,6 +183,9 @@ pub struct FlowEdge {
     /// empty for the plain arrow.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub kind: String,
+    /// How many arrows this one stands for in a picture (a count badge from 2 up); set by the renderer.
+    #[serde(skip)]
+    pub merged: u32,
 }
 
 /// One partition (swimlane).
@@ -595,6 +598,7 @@ fn merged(group: &[&FlowEdge]) -> Option<FlowEdge> {
         .filter(|line| !line.is_empty())
         .collect();
     one.label = lines.join("\n");
+    one.merged = u32::try_from(group.len()).unwrap_or(u32::MAX);
     one.default = group.iter().any(|e| e.default);
     if mixed {
         one.kind.clear();
@@ -745,6 +749,7 @@ mod tests {
             default: false,
             id: String::new(),
             kind: String::new(),
+            merged: 0,
         }
     }
 

@@ -9,14 +9,42 @@ use super::{Layout, PlacedEdge, Trunk};
 /// One straight run: `(fixed, from, to)`, `from <= to`.
 type Run = (i32, i32, i32);
 
+/// Two parallel runs no farther apart than this run side by side: the widest step between two lanes of a gutter.
+const BESIDE: i32 = 24;
+
 /// The horizontal and vertical runs of one owner.
 #[derive(Default)]
-struct Owner {
+pub(super) struct Owner {
     flat: Vec<Run>,
     up: Vec<Run>,
 }
 
+/// The points where a horizontal run of `a` passes strictly through a vertical run of `b`.
+fn crossing_points<'a>(a: &'a Owner, b: &'a Owner) -> impl Iterator<Item = (i32, i32)> + 'a {
+    a.flat.iter().flat_map(move |&(y, x1, x2)| {
+        b.up.iter()
+            .filter(move |&&(x, y1, y2)| x1 < x && x < x2 && y1 < y && y < y2)
+            .map(move |&(x, _, _)| (x, y))
+    })
+}
+
+/// Some parallel runs of `a` and `b` overlap along their length and lie within [`BESIDE`] of each other.
+fn beside(a: &[Run], b: &[Run]) -> bool {
+    a.iter().any(|&(at, from, to)| {
+        b.iter()
+            .any(|&(bt, bf, be)| (at - bt).abs() <= BESIDE && from.max(bf) < to.min(be))
+    })
+}
+
 impl Owner {
+    /// The lines of `self` and `other` cross or run side by side.
+    pub(super) fn meets(&self, other: &Self) -> bool {
+        crossing_points(self, other).next().is_some()
+            || crossing_points(other, self).next().is_some()
+            || beside(&self.flat, &other.flat)
+            || beside(&self.up, &other.up)
+    }
+
     fn add(&mut self, (x1, y1): (i32, i32), (x2, y2): (i32, i32)) {
         if y1 == y2 && x1 != x2 {
             self.flat.push((y1, x1.min(x2), x1.max(x2)));
@@ -25,14 +53,14 @@ impl Owner {
         }
     }
 
-    fn polyline(&mut self, pts: &[(i32, i32)]) {
+    pub(super) fn polyline(&mut self, pts: &[(i32, i32)]) {
         for w in pts.windows(2) {
             self.add(w[0], w[1]);
         }
     }
 }
 
-fn trunk_runs(t: &Trunk) -> Owner {
+pub(super) fn trunk_runs(t: &Trunk) -> Owner {
     let mut o = Owner::default();
     let (sx, sy, tx) = t.stub;
     if t.branches.first().is_some_and(|b| !b.points.is_empty()) {
@@ -84,13 +112,7 @@ pub(super) fn count(trunks: &[Trunk], edges: &[PlacedEdge]) -> usize {
             if a == b {
                 continue;
             }
-            for &(y, x1, x2) in &oa.flat {
-                for &(x, y1, y2) in &ob.up {
-                    if x1 < x && x < x2 && y1 < y && y < y2 {
-                        points.push((x, y, a, b));
-                    }
-                }
-            }
+            points.extend(crossing_points(oa, ob).map(|(x, y)| (x, y, a, b)));
         }
     }
     points.sort_unstable();

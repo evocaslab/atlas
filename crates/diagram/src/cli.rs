@@ -261,48 +261,57 @@ pub fn main() -> ExitCode {
     }
 }
 
+fn validate_cmd(a: &ModelArg) -> Result<(), RenderError> {
+    if let Some(b) = Behavior::load_if_behavior(&a.model, None)? {
+        let problems = behavior::validate(&b);
+        if !problems.is_empty() {
+            return Err(RenderError::Parse(problems.join("; ")));
+        }
+        say(&format!(
+            "ok: {:?} {}, languages [{}], {} nodes, {} edges, {} participants, {} steps",
+            b.kind,
+            b.title,
+            b.languages().join(", "),
+            b.nodes.len(),
+            b.edges.len(),
+            b.participants.len(),
+            b.steps.len()
+        ));
+        return Ok(());
+    }
+    let model = edits::load_model(&a.model, a.edits.as_ref(), a.no_edits)?;
+    let problems = validate::validate(&model);
+    if !problems.is_empty() {
+        return Err(RenderError::Invalid(problems));
+    }
+    // Manual offsets that do not fit are warnings, not errors: the box takes the nearest free place.
+    let full = layout::layout_in(
+        &model,
+        FULL_VIEW,
+        layout::Density::Normal,
+        layout::Orientation::Columns,
+    )?;
+    warn(&full.warnings);
+    // Colours are judged on the picture a reader sees first.
+    let start = model.start_orientation();
+    if start == layout::Orientation::Columns {
+        warn_colours(&model, &full);
+    } else {
+        let shown = layout::layout_in(&model, FULL_VIEW, layout::Density::Normal, start)?;
+        warn_colours(&model, &shown);
+    }
+    say(&format!(
+        "ok: {} divisions, {} nodes, {} edges",
+        model.divisions.len(),
+        model.nodes.len(),
+        model.edges.len()
+    ));
+    Ok(())
+}
+
 fn run(command: Command) -> Result<(), RenderError> {
     match command {
-        Command::Validate(a) => {
-            if let Some(b) = Behavior::load_if_behavior(&a.model, None)? {
-                let problems = behavior::validate(&b);
-                if !problems.is_empty() {
-                    return Err(RenderError::Parse(problems.join("; ")));
-                }
-                say(&format!(
-                    "ok: {:?} {}, languages [{}], {} nodes, {} edges, {} participants, {} steps",
-                    b.kind,
-                    b.title,
-                    b.languages().join(", "),
-                    b.nodes.len(),
-                    b.edges.len(),
-                    b.participants.len(),
-                    b.steps.len()
-                ));
-                return Ok(());
-            }
-            let model = edits::load_model(&a.model, a.edits.as_ref(), a.no_edits)?;
-            let problems = validate::validate(&model);
-            if problems.is_empty() {
-                // Manual offsets that do not fit are warnings, not errors: the box takes the nearest free place.
-                let full = layout::layout_in(
-                    &model,
-                    FULL_VIEW,
-                    layout::Density::Normal,
-                    layout::Orientation::Columns,
-                )?;
-                warn(&full.warnings);
-                say(&format!(
-                    "ok: {} divisions, {} nodes, {} edges",
-                    model.divisions.len(),
-                    model.nodes.len(),
-                    model.edges.len()
-                ));
-                Ok(())
-            } else {
-                Err(RenderError::Invalid(problems))
-            }
-        }
+        Command::Validate(a) => validate_cmd(&a),
         Command::Views(a) => {
             let model = edits::load_model(&a.model, a.edits.as_ref(), a.no_edits)?;
             say(&format!("{FULL_VIEW}\tevery node"));
@@ -424,6 +433,18 @@ fn warn(warnings: &[String]) {
     }
 }
 
+/// Sources whose lines meet in look-alike colours, one line each on stderr.
+fn warn_colours(model: &crate::model::Model, placed: &layout::Layout) {
+    let mut err = std::io::stderr().lock();
+    for clash in layout::colour_clashes(model, placed) {
+        let level = match clash.level {
+            layout::ClashLevel::Warning => "warning",
+            layout::ClashLevel::Note => "note",
+        };
+        writeln!(err, "evocaslab-atlas-diagram: {level}: {clash}").unwrap_or_default();
+    }
+}
+
 fn render(a: &RenderArgs) -> Result<(), RenderError> {
     if let Some(b) = Behavior::load_if_behavior(&a.model, a.lang.as_deref())? {
         if a.format != Format::Svg {
@@ -457,6 +478,7 @@ fn render(a: &RenderArgs) -> Result<(), RenderError> {
             .map_or_else(|| model.start_orientation(), Into::into),
     )?;
     warn(&placed.warnings);
+    warn_colours(&model, &placed);
     let svg_text = svg::render(&placed);
     let (text, out) = match a.format {
         Format::Svg => (svg_text, a.out.as_ref()),
