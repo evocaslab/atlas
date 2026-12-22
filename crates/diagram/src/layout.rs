@@ -7,11 +7,13 @@ use crate::model::{
 use crate::{RenderError, metrics};
 
 mod bands;
+mod clash;
 mod cross;
 mod layers;
 mod nudge;
 mod order;
 
+pub use clash::{ClashLevel, ColourClash, colour_clashes};
 pub use cross::crossings;
 
 const MARGIN: i32 = 40;
@@ -1523,8 +1525,8 @@ fn line_color(model: &Model, e: &crate::model::Edge) -> String {
         .unwrap_or_else(|| edge_color(model, &e.from))
 }
 
-/// Colour of the lines that leave `id`: the colour of its one source, else its group's colour, else a neutral dark.
-fn edge_color(model: &Model, id: &str) -> String {
+/// The sources that reach box `id` along the edges (in the order found), and whether an unknown one does.
+fn origin_divisions<'a>(model: &'a Model, id: &'a str) -> (Vec<&'a str>, bool) {
     let mut seen: Vec<&str> = Vec::new();
     let mut stack = vec![id];
     let mut divisions: Vec<&str> = Vec::new();
@@ -1550,6 +1552,12 @@ fn edge_color(model: &Model, id: &str) -> String {
                 .map(|e| e.from.as_str()),
         );
     }
+    (divisions, unknown)
+}
+
+/// Colour of the lines that leave `id`: the colour of its one source, else its group's colour, else a neutral dark.
+fn edge_color(model: &Model, id: &str) -> String {
+    let (divisions, unknown) = origin_divisions(model, id);
     if divisions.is_empty() && !unknown {
         let own = model.nodes.iter().find(|n| n.id == id);
         if let Some(c) = group_color(model, own.and_then(|n| n.group.as_deref())) {
