@@ -1,6 +1,6 @@
 id: t4
 kind: container
-name: "T4 nightly: hooks, history scan"
+name: "T4 nightly: hooks, history scan, cargo-deny"
 parent: atlas
 tech: "GitHub Actions"
 sources:

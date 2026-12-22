@@ -75,7 +75,7 @@ Generated from `needs.yaml` (`needs render`).
 | `just` (tool) | develop | optional | the task runner for every recipe |
 | `prek` (tool) | develop | optional | runs the gate hooks |
 | `wasm-opt` (tool) | develop | optional | shrinks the layout engine in just wasm-build (binaryen) |
-| `cargo-deny` (tool) | develop | optional | licence, advisory and source checks of the dependencies |
+| `cargo-deny` (tool) | develop, ci | optional | licence, advisory and source checks of the dependencies |
 | `gh` (tool) | develop | optional | issues and pull requests |
 | `claude` (tool) | develop | optional | Claude Code is the agent that works in this repo |
 <!-- needs:end -->

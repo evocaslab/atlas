@@ -1,5 +1,5 @@
-# T4, once a day on `main`: what can turn red with no commit. The prek hooks again, and a secret scan of the whole git
-# history. A red run blocks the next release tag, never a landing.
+# T4, once a day on `main`: what can turn red with no commit. The prek hooks again, a secret scan of the whole git
+# history, and cargo-deny (`just q-deny`). A red run blocks the next release tag, never a landing.
 # GitHub-hosted runner only (public repo); actions are pinned by full commit SHA; the token can only read.
 name: nightly
 
@@ -40,3 +40,20 @@ jobs:
         run: git diff --exit-code
       - name: Scan the whole history for secrets
         run: uvx prek@0.6.1 run gitleaks-history --hook-stage manual --all-files
+
+  # Advisories, licenses, bans and sources (deny.toml). Not a hook: it fetches the RustSec database.
+  deny:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721 # v2
+        with:
+          tool: cargo-deny,just
+      # The runner's rustup installs the toolchain of rust-toolchain.toml on first use.
+      - name: cargo-deny
+        run: just q-deny

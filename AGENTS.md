@@ -43,9 +43,9 @@ the model is `docs/architecture/dev-flow` (Atlas; `evocaslab-atlas validate docs
 | T1 push | `just q-check`, the pre-push hook | the same hooks on all files, plus `cargo test` (pre-push stage), before hand-back |
 | T2 landing | `check.yml` on a pull request, required check `gate` | the same hooks on a runner; no browser or e2e layer exists. `autofix.yml` commits formatter changes to an own pull request, runs the gate on that commit merged with the base branch and reports it as the status `gate` |
 | T3 main | `check.yml` on push to main | the same gate again; nothing heavier to add |
-| T4 nightly | `nightly.yml`, daily at 02:13 UTC and by hand | the same hooks, then `gitleaks-history` over the whole git history |
+| T4 nightly | `nightly.yml`, daily at 02:13 UTC and by hand | the same hooks, then `gitleaks-history` over the whole git history; a second job runs `just q-deny` (cargo-deny) |
 
-- A red T4 blocks the next release tag, never a landing. `just q-deny` and `q-ommascan` stay manual.
+- A red T4 blocks the next release tag, never a landing. `just q-ommascan` stays manual.
 - Environments: none. A tag `vX.Y.Z` runs `release.yml`, which creates a GitHub release with generated notes and adds the
   `evocaslab-atlas` binary archives (the org's rust-cli-release workflow); nothing goes to a registry. `just release <version>` runs the release checks and `just q-check`, then tags locally; it
   never pushes. The tag is pushed only on the maintainer's word. No smoke recipe.

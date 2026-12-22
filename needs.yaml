@@ -17,7 +17,7 @@ needs:
   - {kind: tool, name: wasm-opt, contexts: [develop], level: optional,
      fallback: "leave crates/diagram-wasm alone; the committed diagram.wasm is used",
      why: "shrinks the layout engine in just wasm-build (binaryen)", check: command, fix: "install binaryen"}
-  - {kind: tool, name: cargo-deny, contexts: [develop], level: optional, fallback: "skip just q-deny",
+  - {kind: tool, name: cargo-deny, contexts: [develop, ci], level: optional, fallback: "skip just q-deny",
      why: "licence, advisory and source checks of the dependencies", check: command, fix: "cargo install --locked cargo-deny"}
   - {kind: tool, name: gh, contexts: [develop], level: optional, fallback: "use the GitHub web UI",
      why: "issues and pull requests", check: command, fix: "install GitHub CLI, then: gh auth login"}
