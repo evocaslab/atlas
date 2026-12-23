@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- A GitHub release shows that version's section of this file as its notes, in place of generated ones.
 - `evocaslab-atlas-diagram validate` and `render` report two sources whose lines cross or run side by side in colours
   that look alike, one line per pair with the `OKLab` distance and the vision (normal, protanopia, deuteranopia,
   tritanopia). It is a note instead of a warning when only a colour-vision deficiency confuses them, because their
