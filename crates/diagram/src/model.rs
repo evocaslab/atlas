@@ -680,6 +680,13 @@ impl Model {
         })
     }
 
+    /// Whether only the `layers` layout is offered: a model that starts in layers and has no lineage, as an exported
+    /// box view does. `columns` and `bands` are built for sources and their lines, and clip and overlap such a picture.
+    #[must_use]
+    pub fn layers_only(&self) -> bool {
+        self.start_orientation() == crate::layout::Orientation::Layers && !self.uses_lineage()
+    }
+
     /// The caption of a node kind in the key and in a box's description, in the model's language: the model's own
     /// (`kinds: {<kind>: {legend: {uk, en}}}`, the other language when only one is given), else the built-in one. The
     /// built-in caption of `source` is the neutral "Source" in a lineage model ([`Self::uses_lineage`]) and the generic

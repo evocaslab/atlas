@@ -895,6 +895,13 @@ pub fn layout_themed(
     let consumers = column_items(&visible, Role::Consumer, model);
     let outputs = column_items(&visible, Role::Output, model);
     let collectors = column_items(&visible, Role::Collector, model);
+    if orientation != Orientation::Layers && model.layers_only() {
+        let mut shown = layout_themed(model, view, density, Orientation::Layers, theme)?;
+        shown.warnings.push(
+            "columns and bands need a model with sources: this one is drawn in layers".to_owned(),
+        );
+        return Ok(shown);
+    }
     if orientation == Orientation::Bands {
         let placed = bands::layout(
             bands::Input {

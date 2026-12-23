@@ -241,7 +241,7 @@ pub fn info_json(model: &Model, layout: &Layout, docs: Documents) -> String {
     }
     map.insert(
         "_model".to_owned(),
-        json!({"label": model.title, "lineage": model.uses_lineage(), "lang": lang_code(model.lang), "kinds": serde_json::to_value(&model.kinds).unwrap_or_default(), "attachments": attachments_json(&model.attachments, |e| docs.allows(true, e)), "glossary": model.glossary.iter().map(|g| json!({"term": g.term, "full": g.full, "detail": g.detail})).collect::<Vec<_>>()}),
+        json!({"label": model.title, "lineage": model.uses_lineage(), "oneLayout": model.layers_only(),"lang": lang_code(model.lang), "kinds": serde_json::to_value(&model.kinds).unwrap_or_default(), "attachments": attachments_json(&model.attachments, |e| docs.allows(true, e)), "glossary": model.glossary.iter().map(|g| json!({"term": g.term, "full": g.full, "detail": g.detail})).collect::<Vec<_>>()}),
     );
     // "</" must not end the script block.
     serde_json::Value::Object(map)

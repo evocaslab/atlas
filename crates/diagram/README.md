@@ -187,6 +187,8 @@ containers.
 - **Layers:** `render --orientation layers` (wasm request field `orientation: "layers"`, the page's orientation
   button cycles columns → bands → layers) is for models whose boxes chain through many steps, such as the Atlas
   views from `atlas export evocaslab-atlas-diagram`. Code: `src/layout/layers.rs`.
+  - A model that starts in layers and has no sources (as those views are) has this layout
+    only: the page shows no orientation button, and `columns` or `bands` asked for is drawn in layers with a warning.
   - Each box sits in the layer of its longest path from the boxes nothing points to, left to right; roles are
     ignored.
   - `wrap: N` in the model cuts the layers into rows of `N`. A line over a row break runs down a lane on the right,
