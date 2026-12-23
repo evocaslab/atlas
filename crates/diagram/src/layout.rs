@@ -273,6 +273,8 @@ pub struct PlacedEdge {
     pub mark: Option<Mark>,
     /// How many model lines it stands for; a count badge is drawn from 2 up.
     pub merged: u32,
+    /// The model's `kind` word, for the key; empty: none.
+    pub kind: String,
 }
 
 /// Which way a line's label reads.
@@ -1127,6 +1129,15 @@ pub enum KeyEntry {
     UnknownBox,
     /// A line style set in the model (`kinds:` or `style:`) and used by a line.
     Line(crate::model::LineStyle),
+    /// The lines of one `kind` word: their colour and pattern.
+    Kind {
+        /// The kind.
+        word: String,
+        /// The lines' colour.
+        color: String,
+        /// The lines' pattern; `None` is solid.
+        style: Option<crate::model::LineStyle>,
+    },
     /// A line that is not covered (dotted).
     NotCovered,
     /// The date chips: a box has `when:`. A wide entry.
@@ -1203,10 +1214,37 @@ pub fn key_entries(
         crate::model::LineStyle::Dashed,
         crate::model::LineStyle::Dotted,
     ] {
-        if edges.iter().any(|e| e.style == Some(style)) {
+        if edges
+            .iter()
+            .any(|e| e.style == Some(style) && e.kind.is_empty())
+        {
             out.push(KeyEntry::Line(style));
         }
     }
+    let kinds: std::collections::BTreeSet<_> = edges
+        .iter()
+        .filter(|e| !e.kind.is_empty())
+        .map(|e| {
+            (
+                &e.kind,
+                &e.color,
+                e.style == Some(crate::model::LineStyle::Dashed),
+                e.style == Some(crate::model::LineStyle::Dotted),
+            )
+        })
+        .collect();
+    out.extend(kinds.into_iter().map(|(word, color, dashed, dotted)| {
+        let style = if dashed {
+            Some(crate::model::LineStyle::Dashed)
+        } else {
+            dotted.then_some(crate::model::LineStyle::Dotted)
+        };
+        KeyEntry::Kind {
+            word: word.clone(),
+            color: color.clone(),
+            style,
+        }
+    }));
     if edges.iter().any(|e| !e.covered) {
         out.push(KeyEntry::NotCovered);
     }
@@ -1271,6 +1309,7 @@ fn finish(
         }) {
             used[i] = true;
             pe.merged = me.merged;
+            pe.kind.clone_from(&me.kind);
             (pe.style, pe.width) = model.edge_line(me);
             pe.arrow = me.arrow;
             pe.from_card.clone_from(&me.from_card);
@@ -1707,6 +1746,7 @@ fn return_line(a: Rect, b: Rect, by: i32, bottom: i32, r: i32, color: String) ->
         label_turn: LabelTurn::Up,
         mark: None,
         merged: 0,
+        kind: String::new(),
     }
 }
 
@@ -1732,6 +1772,7 @@ fn same_column_line(a: Rect, b: Rect, (ay, by): (i32, i32), lx: i32, color: Stri
         label_turn: LabelTurn::Up,
         mark: None,
         merged: 0,
+        kind: String::new(),
     }
 }
 
@@ -1894,6 +1935,7 @@ fn place_edges(
             label_turn: LabelTurn::Up,
             mark: None,
             merged: 0,
+            kind: String::new(),
         });
     }
 

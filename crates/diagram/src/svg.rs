@@ -1401,6 +1401,15 @@ fn key(l: &Layout) -> String {
                 };
                 parts.push(text(left + 56, cy + 4, 12, "400", &t(lang, caption), ""));
             }
+            KeyEntry::Kind { word, color, style } => {
+                parts.push(format!(
+                    r#"<path class="lgl" d="M{left},{cy} H{}" stroke="{color}" stroke-width="3" fill="none"{}/>{}"#,
+                    left + 36,
+                    style.map_or("", style_dash),
+                    arrow(left + 44, cy, color)
+                ));
+                parts.push(text(left + 56, cy + 4, 12, "400", word, ""));
+            }
             KeyEntry::NotCovered => {
                 parts.push(legend_line(left, cy, MIXED, true));
                 parts.push(text(

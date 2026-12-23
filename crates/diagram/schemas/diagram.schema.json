@@ -345,6 +345,10 @@
             "null"
           ]
         },
+        "kind": {
+          "description": "The word the key gives for lines of this `color` and `style` (`blocked`); empty: no key line.",
+          "type": "string"
+        },
         "label": {
           "description": "Short label on the line.",
           "type": "string",

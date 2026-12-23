@@ -522,6 +522,9 @@ pub struct Edge {
     /// so the label reads as part of its own line.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// The word the key gives for lines of this `color` and `style` (`blocked`); empty: no key line.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub kind: String,
     /// Cardinality (or any short text) written at the start of the line, by the `from` box (`1`, `0..1`).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub from_card: String,

@@ -31,7 +31,7 @@ mod fold;
 mod lines;
 
 pub use fold::fold;
-pub use kinds::tone_colour;
+pub use kinds::{tone_colour, tone_pattern};
 pub use lines::Audit;
 pub use tier::{Tier, tier_lines};
 

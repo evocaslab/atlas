@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use super::{FlowChart, Theme};
+use crate::model::LineStyle;
 
 /// (light, dark). Every neutral kind takes [`GREY`]; the last three are good, bad and warning. The others are kept for
 /// a chart that asks for them by name later.
@@ -55,6 +56,17 @@ fn tone(chart: &FlowChart, kind: &str) -> Option<usize> {
 #[must_use]
 pub fn tone_colour(tones: &BTreeMap<String, String>, kind: &str) -> Option<&'static str> {
     tone_in(tones, kind).map(|i| COLOURS[i % COLOURS.len()].0)
+}
+
+/// The line pattern that goes with [`tone_colour`], so colour is not the only sign: solid for good (`None`), dashed
+/// for bad, dotted for a warning.
+#[must_use]
+pub fn tone_pattern(tones: &BTreeMap<String, String>, kind: &str) -> Option<LineStyle> {
+    match tone_in(tones, kind)? {
+        BAD => Some(LineStyle::Dashed),
+        WARNING => Some(LineStyle::Dotted),
+        _ => None,
+    }
 }
 
 fn tone_in(tones: &BTreeMap<String, String>, kind: &str) -> Option<usize> {

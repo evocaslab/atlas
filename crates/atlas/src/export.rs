@@ -376,14 +376,30 @@ fn diagram_edge(
         map.insert("style".to_owned(), "dotted".into());
     }
     // An explicit colour wins; else a kind that says how it went (green, red, orange).
-    let colour = rel
+    let own = rel
         .color
         .as_deref()
-        .filter(|c| crate::model::is_hex_colour(c))
-        .or_else(|| {
-            let kind = rel.kind.as_deref()?;
-            evocaslab_atlas_diagram::flow::tone_colour(tones, kind)
+        .filter(|c| crate::model::is_hex_colour(c));
+    let by_kind = rel
+        .kind
+        .as_deref()
+        .filter(|_| own.is_none())
+        .and_then(|kind| {
+            let colour = evocaslab_atlas_diagram::flow::tone_colour(tones, kind)?;
+            Some((kind, colour))
         });
+    if let Some((kind, _)) = by_kind
+        && let Some(map) = edge.as_object_mut()
+    {
+        map.insert("kind".to_owned(), kind.into());
+        // An async line stays dotted.
+        if let Some(pattern) = evocaslab_atlas_diagram::flow::tone_pattern(tones, kind)
+            && !rel.is_async
+        {
+            map.insert("style".to_owned(), serde_json::json!(pattern));
+        }
+    }
+    let colour = own.or_else(|| by_kind.map(|(_, colour)| colour));
     if let Some(c) = colour
         && let Some(map) = edge.as_object_mut()
     {
