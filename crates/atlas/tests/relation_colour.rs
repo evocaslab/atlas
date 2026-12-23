@@ -111,6 +111,34 @@ fn the_label_frame_and_the_head_follow_the_line() {
 }
 
 #[test]
+fn a_kind_that_paints_a_line_also_gives_it_a_pattern_and_a_key_line() {
+    let out = svg(&chain("kind: pass\n", "kind: blocked\n", ""));
+    assert!(
+        !edge_group(&out, "a", "b").contains("stroke-dasharray"),
+        "{out}"
+    );
+    assert!(
+        edge_group(&out, "b", "c").contains("stroke-dasharray"),
+        "{out}"
+    );
+    assert!(out.contains(">pass</text>"), "{out}");
+    assert!(out.contains(">blocked</text>"), "{out}");
+    // The key names the kind, so it does not also explain a bare "dashed line".
+    assert!(!out.contains("Dashed line"), "{out}");
+}
+
+#[test]
+fn a_kind_without_a_colour_of_its_own_gets_no_key_line() {
+    let out = svg(&chain(
+        "kind: deploy\n",
+        "kind: pass\ncolor: \"#0B5CAD\"\n",
+        "",
+    ));
+    assert!(!out.contains(">deploy</text>"), "{out}");
+    assert!(!out.contains(">pass</text>"), "{out}");
+}
+
+#[test]
 fn a_color_that_is_not_hex_is_found() {
     let ws = chain("color: red\n", "", "");
     let found = validate::validate(&ws);

@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Box views: a line coloured by its `kind` also takes a pattern (bad dashed, warning dotted), and the key names each
+  such kind. This changes existing pictures that use toned kinds. In the library, the diagram model's `Edge`,
+  `layout::PlacedEdge` and `layout::KeyEntry` gained a kind, and `flow::tone_pattern` is new.
 - `evocaslab-atlas-diagram validate` and `render` report two sources whose lines cross or run side by side in colours
   that look alike, one line per pair with the `OKLab` distance and the vision (normal, protanopia, deuteranopia,
   tritanopia). It is a note instead of a warning when only a colour-vision deficiency confuses them, because their

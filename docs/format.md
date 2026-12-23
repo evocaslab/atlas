@@ -36,8 +36,10 @@ fixtures in `crates/atlas/tests/samples/`.
   patterns repeat after that. An `async: true` arrow stays dashed. Box views ignore `kind`.
 - Box views (no `style: flow`) colour a line two ways: `color: "#RRGGBB"` on the relation, or a `kind` that says how it
   went (`pass` is green, `blocked` red, `retry` orange; the view's `kind-tones` sets it as below). `color` wins over
-  `kind`; neither changes the line pattern, and other kinds keep the line's usual colour. The label's frame, the start
-  dot and the head take the line's colour, so a label reads as part of its own line. A `color` that is not `#RRGGBB`
+  `kind`, and other kinds keep the line's usual colour. A line coloured by its `kind` also takes a pattern, so colour
+  is never the only sign (good solid, bad dashed, warning dotted; an `async` line stays dotted), and the key names each
+  such kind beside a sample of its line. An explicit `color` changes no pattern and adds no key line. The label's frame,
+  the start dot and the head take the line's colour, so a label reads as part of its own line. A `color` that is not `#RRGGBB`
   is the warning `relation-color`.
 - In box views a relation's `description` is the hover text of its line (in the SVG and the HTML page); the drawn
   `label` stays short. `description-labels` gives it in other languages. Flow and state views ignore it.

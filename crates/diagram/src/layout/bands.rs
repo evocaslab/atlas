@@ -531,6 +531,7 @@ impl Router<'_, '_> {
                 label_turn: LabelTurn::Flat,
                 mark: None,
                 merged: 0,
+                kind: String::new(),
             });
         }
         edges
