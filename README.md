@@ -3,6 +3,9 @@
 atlas keeps a repo's architecture as YAML files next to the code, checks them against the code and draws diagrams,
 for teams that develop with AI agents.
 
+Status: experimental. First release [v0.1.0](https://github.com/evocaslab/atlas/releases/tag/v0.1.0); the format is
+`atlas/0` and may still change, and the crates are not published to a registry.
+
 - **What.** A text model of elements and relations (format `atlas/0`), validated against the real repo and exported to
   diagrams (SVG, one-file HTML, Mermaid, LikeC4).
 - **Why.** An agent reads the model before it changes the code, and a check is meant to fail when the model and the
@@ -12,16 +15,26 @@ for teams that develop with AI agents.
 - **How.** `cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas`, then
   `evocaslab-atlas validate docs/atlas`.
 
-Status: early, format `atlas/0`, no release yet. The code is in `crates/`: `crates/atlas` (the CLI and library),
+The code is in `crates/`: `crates/atlas` (the CLI and library),
 `crates/diagram` (the diagram model, layout and renderer) and `crates/diagram-wasm` (the layout engine for the
 interactive page) ([extraction plan](docs/extraction.md)). Name: `atlas`, for now (R-2611251529-8a7d; the
-maintainer may still rename it before the first release). Public package names carry the umbrella prefix:
+maintainer may still rename it). Public package names carry the umbrella prefix:
 `evocaslab-atlas` on crates.io and PyPI, `@evocaslab/atlas` on npm. The binary (command) is `evocaslab-atlas`
 (R-2611251919-6aa1; it avoids Ariga's `atlas` CLI); it is one value in [branding/brand.config.json](branding/brand.config.json).
 The mark is
 chosen (`branding/`). The history before 2026-11-25 is kept in a private archive repo.
 
 ## Quick start
+
+Install the CLI (needs Rust), then draft a model of your repo and check it. Run the last two commands in your repo's
+root; they use `docs/atlas`. `init` drafts from Cargo workspace members, compose services and `CREATE TABLE`
+statements; a repo with none of these needs a model written by hand ([format](docs/format.md)).
+
+```bash
+cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas
+evocaslab-atlas init
+evocaslab-atlas validate
+```
 
 | Goal | Command | Needs |
 | --- | --- | --- |
