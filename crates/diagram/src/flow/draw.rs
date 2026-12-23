@@ -916,6 +916,15 @@ fn legend_svg(chart: &FlowChart, t: &Tree, (mut w, mut h): (i32, i32)) -> (Strin
                             kind_sample(&mut legend, style, (x0 + 12, cy), theme);
                         }
                     }
+                    // A named end is a pill on the page, so its sample is one too (wider than high).
+                    Sample::Shape(Shape::Final)
+                        if chart
+                            .nodes
+                            .iter()
+                            .any(|n| n.shape == Shape::Final && !n.text.is_empty()) =>
+                    {
+                        shape_svg(&mut legend, Shape::Final, (x0 + 12, cy, 24, 14), theme);
+                    }
                     _ => sample_svg(&mut legend, s, (x0 + 12, cy), theme),
                 }
                 put!(

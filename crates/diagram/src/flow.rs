@@ -1766,6 +1766,21 @@ mod tests {
     }
 
     #[test]
+    fn the_legend_draws_a_named_end_as_the_pill_it_is() {
+        let svg = render(&FlowChart {
+            legend: true,
+            ..parcel(Direction::Tb)
+        });
+        let legend = svg
+            .split_once(r#"<g aria-hidden="true">"#)
+            .and_then(|(_, rest)| rest.split_once("</g>"))
+            .map_or("", |(legend, _)| legend);
+        assert!(legend.contains(">end<"), "{legend}");
+        // The start dot is the only circle: the end sample is a double pill, not a ring.
+        assert_eq!(legend.matches("<circle").count(), 1, "{legend}");
+    }
+
+    #[test]
     fn branches_of_a_decision_leave_from_different_points() {
         for direction in ALL_WAYS {
             let svg = render(&parcel(direction));
