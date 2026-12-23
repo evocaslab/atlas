@@ -39,7 +39,7 @@ the model is `docs/architecture/dev-flow` (Atlas; `evocaslab-atlas validate docs
 
 | Tier | Where | What runs |
 | --- | --- | --- |
-| T0 commit | prek hooks (`.pre-commit-config.yaml`) | whitespace, YAML/JSON, REUSE, gitleaks, zizmor, fmt, clippy, doc, wasm fingerprint and import kinds, needs, no-backlog-files, `dev-flow` (`tierline check`) |
+| T0 commit | prek hooks (`.pre-commit-config.yaml`) | whitespace, YAML/JSON, REUSE, gitleaks, zizmor, `dossier`, fmt, clippy, doc, wasm fingerprint and import kinds, needs, no-backlog-files, `dev-flow` (`tierline check`) |
 | T1 push | `just q-check`, the pre-push hook | the same hooks on all files, plus `cargo test` (pre-push stage), before hand-back |
 | T2 landing | `check.yml` on a pull request, required check `gate` | the same hooks on a runner; no browser or e2e layer exists. `autofix.yml` commits formatter changes to an own pull request, runs the gate on that commit merged with the base branch and reports it as the status `gate` |
 | T3 main | `check.yml` on push to main | the same gate again; nothing heavier to add |
