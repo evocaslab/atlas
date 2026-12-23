@@ -37,6 +37,11 @@ repos:
     rev: v1.33.1
     hooks:
       - id: zizmor
+  # The repo dossier (dossier.yaml): the documents that explain this repo exist and match it.
+  - repo: https://github.com/evocaslab/dossier
+    rev: 6cff083cd1c38e8095ca2726ac36bb9dbaad9325 # frozen: v0.4.0
+    hooks:
+      - id: dossier
   - repo: local
     hooks:
       - id: diagrams

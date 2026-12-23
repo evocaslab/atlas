@@ -2,6 +2,8 @@
 # Each part: `present` with its paths, or `exempt` with a reason. `dossier new <part>` writes a template.
 schema: 1
 kind: cli
+boundaries:
+  cmd: [scripts/boundaries.sh]
 parts:
   identity:
     present: [branding/brand.yaml, docs/brand.md]
