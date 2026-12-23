@@ -133,6 +133,8 @@ All notable changes to this project are documented here. The format follows
 - `query drift` reads only paths inside the repo root: a model path that is absolute or holds `..` is skipped.
 
 ### Fixed
+- Box views exported as a diagram model are drawn in layers only: the `columns` and `bands` layouts clipped and
+  overlapped their labels, so the page no longer offers them, and asking for one draws layers with a warning.
 - Box views (layers layout): a relation whose end is a frame is drawn, up to the frame's border; before, it was left
   out (the `render` note listed it). An `evocaslab-atlas-diagram` edge may carry `from_frame` / `to_frame` (a group
   around its end box), which is how the export says it; in the library, `model::Edge` gained both.

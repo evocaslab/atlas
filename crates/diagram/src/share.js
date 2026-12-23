@@ -78,6 +78,8 @@ function setOb() {
   $("ob").textContent = (ORIS[ORI] || ORIS.columns)[0];
   $("ob").setAttribute("aria-pressed", ORI !== "columns");
 }
+/* a plain box model has one layout: no switch */
+if (I._model && I._model.oneLayout) $("ob").hidden = true;
 $("ob").onclick = () => {
   const prev = ORI;
   ORI = ORI === "columns" ? "bands" : ORI === "bands" ? "layers" : "columns";

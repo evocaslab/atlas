@@ -252,14 +252,12 @@ fn layers_render_the_same_svg_every_time() {
         let m = load(rel);
         let a = svg::render(&layers(&m));
         assert_eq!(a, svg::render(&layers(&m)), "{rel}");
-        assert_ne!(
-            a,
-            svg::render(
-                &layout::layout_in(&m, FULL_VIEW, Density::Normal, Orientation::Columns)
-                    .expect("columns")
-            )
-        );
     }
+    // Only a model with sources has another layout to differ from.
+    let m = load(PIPELINE);
+    let columns =
+        layout::layout_in(&m, FULL_VIEW, Density::Normal, Orientation::Columns).expect("columns");
+    assert_ne!(svg::render(&layers(&m)), svg::render(&columns));
 }
 
 #[test]
@@ -340,6 +338,35 @@ fn the_model_orientation_sets_the_start_state() {
         evocaslab_atlas_diagram::html::Documents::All,
     );
     assert!(page.contains("const ORI0=\"layers\";"));
+}
+
+#[test]
+fn a_box_model_that_starts_in_layers_offers_no_other_layout() {
+    let m = load(ATLAS);
+    let want =
+        layout::layout_in(&m, FULL_VIEW, Density::Normal, Orientation::Layers).expect("lays out");
+    for asked in [Orientation::Columns, Orientation::Bands] {
+        let l = layout::layout_in(&m, FULL_VIEW, Density::Normal, asked).expect("lays out");
+        assert_eq!(l.orientation, Orientation::Layers, "{asked:?}");
+        assert_eq!(svg::render(&l), svg::render(&want), "{asked:?}");
+        assert!(
+            l.warnings.iter().any(|w| w.contains("drawn in layers")),
+            "{asked:?}: {:?}",
+            l.warnings
+        );
+    }
+    let page = evocaslab_atlas_diagram::html::page(
+        &m,
+        &want,
+        &svg::render(&want),
+        evocaslab_atlas_diagram::html::Documents::All,
+    );
+    assert!(page.contains("\"oneLayout\":true"));
+    // A model with sources and roles keeps every layout.
+    let lineage = load(PIPELINE);
+    let l = layout::layout_in(&lineage, FULL_VIEW, Density::Normal, Orientation::Bands)
+        .expect("lays out");
+    assert_eq!(l.orientation, Orientation::Bands);
 }
 
 #[test]
