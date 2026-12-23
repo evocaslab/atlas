@@ -1,4 +1,4 @@
-# On a version tag: create a GitHub release with generated notes, then add the `evocaslab-atlas` binary archives to it
+# On a version tag: create a GitHub release with that version's CHANGELOG.md section as its notes, then add the `evocaslab-atlas` binary archives to it
 # (the org's reusable workflow, evocaslab/.github README "Release kit"). Nothing goes to a registry (`publish = false`).
 name: release
 
@@ -14,11 +14,40 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Create the release
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The previous tag, for the compare link, is found in the history.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Cut the release notes from CHANGELOG.md
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          notes="$RUNNER_TEMP/release-notes.md"
+          # The lines under "## [X.Y.Z]" or "## X.Y.Z" (a date may follow), up to the next "## " heading.
+          awk -v version="${TAG#v}" '
+            /^## / { found = ($2 == version || $2 == "[" version "]"); next }
+            found
+          ' CHANGELOG.md > "$notes"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "::error file=CHANGELOG.md::no section, or an empty one, for ${TAG#v}"
+            exit 1
+          fi
+          if previous="$(git describe --tags --abbrev=0 --match 'v*' "${TAG}^" 2>/dev/null)"; then
+            printf '\nFull Changelog: https://github.com/%s/compare/%s...%s\n' \
+              "$GITHUB_REPOSITORY" "$previous" "$TAG" >> "$notes"
+          fi
+      - name: Create or update the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
+        run: |
+          notes="$RUNNER_TEMP/release-notes.md"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file "$notes"
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file "$notes"
+          fi
 
   binaries:
     # Per-target archives with SHA256SUMS and attestations. No `binstall-check`: the crate is not on crates.io.

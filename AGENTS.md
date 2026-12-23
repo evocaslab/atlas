@@ -46,7 +46,7 @@ the model is `docs/architecture/dev-flow` (Atlas; `evocaslab-atlas validate docs
 | T4 nightly | `nightly.yml`, daily at 02:13 UTC and by hand | the same hooks, then `gitleaks-history` over the whole git history; a second job runs `just q-deny` (cargo-deny) |
 
 - A red T4 blocks the next release tag, never a landing. `just q-ommascan` stays manual.
-- Environments: none. A tag `vX.Y.Z` runs `release.yml`, which creates a GitHub release with generated notes and adds the
+- Environments: none. A tag `vX.Y.Z` runs `release.yml`, which creates a GitHub release with that version's `CHANGELOG.md` section as its notes (it fails if there is none) and adds the
   `evocaslab-atlas` binary archives (the org's rust-cli-release workflow); nothing goes to a registry. `just release <version>` runs the release checks and `just q-check`, then tags locally; it
   never pushes. The tag is pushed only on the maintainer's word. No smoke recipe.
 - Changelog: every user-visible change adds its entry under `## [Unreleased]` in `CHANGELOG.md` in the same commit; the
