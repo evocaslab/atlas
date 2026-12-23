@@ -380,7 +380,7 @@ fn diagram_edge(
         .color
         .as_deref()
         .filter(|c| crate::model::is_hex_colour(c));
-    let toned = rel
+    let by_kind = rel
         .kind
         .as_deref()
         .filter(|_| own.is_none())
@@ -388,7 +388,7 @@ fn diagram_edge(
             let colour = evocaslab_atlas_diagram::flow::tone_colour(tones, kind)?;
             Some((kind, colour))
         });
-    if let Some((kind, _)) = toned
+    if let Some((kind, _)) = by_kind
         && let Some(map) = edge.as_object_mut()
     {
         map.insert("kind".to_owned(), kind.into());
@@ -399,7 +399,7 @@ fn diagram_edge(
             map.insert("style".to_owned(), serde_json::json!(pattern));
         }
     }
-    let colour = own.or_else(|| toned.map(|(_, colour)| colour));
+    let colour = own.or_else(|| by_kind.map(|(_, colour)| colour));
     if let Some(c) = colour
         && let Some(map) = edge.as_object_mut()
     {
