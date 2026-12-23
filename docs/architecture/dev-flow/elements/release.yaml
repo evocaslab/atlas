@@ -2,7 +2,7 @@ id: release
 kind: container
 name: "Release: just release tags vX.Y.Z"
 parent: atlas
-tech: "just, GitHub Actions (notes: the version's CHANGELOG.md section; binaries:the org's rust-cli-release workflow, pinned by commit SHA)"
+tech: "just, GitHub Actions (notes: the version's CHANGELOG.md section; binaries: the org's rust-cli-release workflow, pinned by commit SHA)"
 sources:
   - {kind: file, ref: scripts/release.sh}
   - {kind: file, ref: .github/workflows/release.yml}
