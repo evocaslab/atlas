@@ -5,6 +5,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
+### Breaking changes
+Details are in the sections below.
+- `check` and `check-tags` are stricter: a `depends-on` relation between crates that Cargo no longer has is the error
+  `stale-dependency`.
+- A `covers` of kind `crate` now sees every workspace member, and counts a `crate` tag without the `crates/` prefix.
+- A diagram model without `lang:` is now English; write `lang: uk` to keep the Ukrainian page.
+- Box views are drawn in layers only: the `columns` and `bands` layouts are no longer offered.
+- Pictures change: flow views, flowcharts and box views with toned kinds are laid out and coloured differently.
+- Library: public types gained fields (`Relation`, `Element`, `View`, `Edge`, `FlowEdge`, `FlowNode`, `FlowChart`,
+  `render::Options` and more), and the constructors of `Finding` take a `Code` first.
+
 ### Changed
 - `render --id-prefix` also writes an element's `tags` on its box as `data-atlas-tags`, so a page can style or find
   boxes by tag. Output without the flag is unchanged.

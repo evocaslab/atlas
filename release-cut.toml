@@ -1,0 +1,3 @@
+# Read by HQ's `just repos-release` (HQ practices/releases-and-versions.md).
+# The version is in Cargo.lock entries that the wasm fingerprint covers: rebuild the committed module.
+after-bump = ["just wasm-build"]
