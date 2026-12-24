@@ -66,7 +66,7 @@ fn escape(text: &str) -> String {
 ///
 /// A message when a link is neither relative nor `http`, `https` or `mailto`: a page that holds the picture must not
 /// run a script from it.
-pub fn targets<'a>(ws: &'a Workspace, kind: &str) -> Result<BTreeMap<&'a str, &'a str>, String> {
+fn targets<'a>(ws: &'a Workspace, kind: &str) -> Result<BTreeMap<&'a str, &'a str>, String> {
     let mut found = BTreeMap::new();
     for element in ws.elements.iter().map(|d| &d.value) {
         let Some(link) = element.links.iter().find(|l| l.kind == kind) else {
@@ -87,6 +87,23 @@ pub fn targets<'a>(ws: &'a Workspace, kind: &str) -> Result<BTreeMap<&'a str, &'
         found.insert(element.id.as_str(), target);
     }
     Ok(found)
+}
+
+/// The [`targets`] of the kind the caller asked for, none when it asked for no links.
+///
+/// # Errors
+///
+/// As [`targets`], and when links are asked for a picture without a prefix (`marked` is false).
+pub fn asked_targets<'a>(
+    ws: &'a Workspace,
+    kind: Option<&str>,
+    marked: bool,
+) -> Result<BTreeMap<&'a str, &'a str>, String> {
+    match kind {
+        None => Ok(BTreeMap::new()),
+        Some(_) if !marked => Err("links need an id prefix".to_owned()),
+        Some(kind) => targets(ws, kind),
+    }
 }
 
 /// The byte where the group that `inside` is the content of ends (its `</g>`).

@@ -132,16 +132,8 @@ pub fn render_view_with(
         .map(|asked| crate::embed::prefix(asked, view))
         .transpose()
         .map_err(|e| fail(&e))?;
-    if options.links.is_some() && prefix.is_none() {
-        return Err(fail(&"links need an id prefix"));
-    }
-    let targets = options
-        .links
-        .as_deref()
-        .map(|kind| crate::embed::targets(ws, kind))
-        .transpose()
-        .map_err(|e| fail(&e))?
-        .unwrap_or_default();
+    let targets = crate::embed::asked_targets(ws, options.links.as_deref(), prefix.is_some())
+        .map_err(|e| fail(&e))?;
     let marked = |svg: String| match prefix {
         Some(p) => crate::embed::link(&crate::embed::mark(&svg, ws, view, p), p, &targets),
         None => svg,
