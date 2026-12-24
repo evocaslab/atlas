@@ -271,12 +271,12 @@ fn dependency_names(text: &str, renames: &BTreeMap<String, String>) -> BTreeSet<
         } else if in_table && !line.starts_with('#') {
             let (name, field) = key.split_once('.').unwrap_or((key, ""));
             let name = name.trim().trim_matches(['"', '\'']);
-            let renamed = if field.trim() == "package" {
+            let package = if field.trim() == "package" {
                 Some(quoted_value(value))
             } else {
                 package_of(value)
             };
-            let real = renamed.or_else(|| renames.get(name).map(String::as_str));
+            let real = package.or_else(|| renames.get(name).map(String::as_str));
             names.insert(real.unwrap_or(name).to_owned());
         }
     }
