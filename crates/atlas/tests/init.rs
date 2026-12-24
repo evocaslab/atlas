@@ -365,6 +365,107 @@ fn a_dependency_declared_any_cargo_way_is_not_stale() {
     }
 }
 
+/// Add a source to the drafted element whose file ends in `suffix`.
+fn add_source(repo: &Path, suffix: &str, source: &str) {
+    let path = fs::read_dir(repo.join("docs/atlas/elements"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.to_str().unwrap().ends_with(suffix))
+        .unwrap();
+    let body = fs::read_to_string(&path).unwrap();
+    let body = body.replace("sources:\n", &format!("sources:\n  - {source}\n"));
+    fs::write(path, body).unwrap();
+}
+
+#[test]
+fn any_toml_spelling_of_a_dependency_is_not_stale() {
+    let plain = "[package]\nname = \"a\"\n";
+    let dependency = "[package]\nname = \"b\"\n\n[dependencies]\na = { path = \"../a\" }\n";
+    for (target, manifest) in [
+        (
+            plain,
+            "[package]\nname = \"b\"\n\n[dependencies]\nx = { path = \"../../packages/a\", package = \"a\" }\n",
+        ),
+        (
+            plain,
+            "[package]\nname = \"b\"\n\n[dependencies]\nshort.package = \"a\"\nshort.path = \"../a\"\n",
+        ),
+        ("[package]\nname = \"a\" # the library\n", dependency),
+        ("[package]\nname = 'a'\n", dependency),
+    ] {
+        let dir = drafted_pair();
+        write(
+            dir.path(),
+            &[
+                ("crates/a/Cargo.toml", target),
+                ("crates/b/Cargo.toml", manifest),
+            ],
+        );
+        let out = check(dir.path(), &["--strict"]);
+        assert!(
+            out.status.success(),
+            "{target}{manifest}\n{}",
+            text(&out.stderr)
+        );
+    }
+}
+
+#[test]
+fn elements_that_share_a_crate_or_are_compose_services_need_no_cargo_dependency() {
+    let dir = drafted_pair();
+    write(
+        dir.path(),
+        &[("crates/b/Cargo.toml", "[package]\nname = \"b\"\n")],
+    );
+    add_source(dir.path(), ".b.yaml", "{kind: crate, ref: \"crates/a\"}");
+    let out = check(dir.path(), &["--strict"]);
+    assert!(out.status.success(), "shared: {}", text(&out.stderr));
+
+    let dir = drafted_pair();
+    write(
+        dir.path(),
+        &[
+            ("crates/b/Cargo.toml", "[package]\nname = \"b\"\n"),
+            (
+                "compose.yaml",
+                "services:\n  a:\n    image: x\n  b:\n    image: y\n    depends_on: [a]\n",
+            ),
+        ],
+    );
+    add_source(dir.path(), ".a.yaml", "{kind: compose-service, ref: a}");
+    add_source(dir.path(), ".b.yaml", "{kind: compose-service, ref: b}");
+    let out = check(dir.path(), &["--strict"]);
+    assert!(out.status.success(), "compose: {}", text(&out.stderr));
+}
+
+#[test]
+fn a_dotted_ref_covers_its_crate_and_an_excluded_member_is_not_covered() {
+    let dir = drafted_pair();
+    let element = fs::read_dir(dir.path().join("docs/atlas/elements"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.to_str().unwrap().ends_with(".a.yaml"))
+        .unwrap();
+    let body = fs::read_to_string(&element).unwrap();
+    assert!(body.contains("\"crates/a\""), "{body}");
+    fs::write(&element, body.replace("\"crates/a\"", "\"./crates/a/\"")).unwrap();
+    write(
+        dir.path(),
+        &[
+            (
+                "Cargo.toml",
+                "[workspace]\nmembers = [\"crates/*\"]\nexclude = [\"crates/scratch\"]\n",
+            ),
+            (
+                "crates/scratch/Cargo.toml",
+                "[package]\nname = \"scratch\"\n",
+            ),
+        ],
+    );
+    let out = check(dir.path(), &["--strict"]);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+}
+
 #[test]
 fn a_crate_outside_crates_is_covered_and_its_absence_is_reported() {
     let dir = tempfile::tempdir().unwrap();
