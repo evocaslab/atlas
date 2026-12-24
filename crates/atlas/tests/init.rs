@@ -285,3 +285,111 @@ fn check_finds_the_repo_root_and_works_without_contexts() {
     let (w, _) = load::load(&ws).unwrap();
     assert!(w.manifest.value.draft);
 }
+
+/// Two crates, `b` depending on `a`, and a model drafted from them.
+fn drafted_pair() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        dir.path(),
+        &[
+            ("Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n"),
+            ("crates/a/Cargo.toml", "[package]\nname = \"a\"\n"),
+            (
+                "crates/b/Cargo.toml",
+                "[package]\nname = \"b\"\n\n[dependencies]\na = { path = \"../a\" }\n",
+            ),
+        ],
+    );
+    let init = atlas(&["init", dir.path().to_str().unwrap()]);
+    assert!(init.status.success(), "{}", text(&init.stderr));
+    dir
+}
+
+fn check(repo: &Path, extra: &[&str]) -> Output {
+    let ws = repo.join("docs/atlas");
+    let mut args = vec![
+        "check",
+        ws.to_str().unwrap(),
+        "--repo-root",
+        repo.to_str().unwrap(),
+    ];
+    args.extend_from_slice(extra);
+    atlas(&args)
+}
+
+#[test]
+fn check_fails_on_a_removed_crate_dependency_and_reports_a_new_crate() {
+    let dir = drafted_pair();
+    let before = check(dir.path(), &["--strict"]);
+    assert!(before.status.success(), "{}", text(&before.stderr));
+    write(
+        dir.path(),
+        &[
+            ("crates/b/Cargo.toml", "[package]\nname = \"b\"\n"),
+            (
+                "crates/c/Cargo.toml",
+                "[package]\nname = \"c\"\n\n[dependencies]\na = { path = \"../a\" }\n",
+            ),
+        ],
+    );
+    let after = check(dir.path(), &[]);
+    let said = text(&after.stderr);
+    assert_eq!(after.status.code(), Some(1), "{said}");
+    assert!(said.contains("has no Cargo dependency"), "{said}");
+    assert!(said.contains("crate `crates/c` has no element"), "{said}");
+}
+
+#[test]
+fn a_dependency_declared_any_cargo_way_is_not_stale() {
+    for manifest in [
+        "[package]\nname = \"b\"\n\n[dev-dependencies]\na = { path = \"../a\" }\n",
+        "[package]\nname = \"b\"\n\n[build-dependencies.a]\npath = \"../a\"\n",
+        "[package]\nname = \"b\"\n\n[target.'cfg(unix)'.dependencies]\na.path = \"../a\"\n",
+        "[package]\nname = \"b\"\n\n[dependencies]\nrenamed = { package = \"a\", path = \"../a\" }\n",
+        "[package]\nname = \"b\"\n\n[dependencies.renamed]\npackage = \"a\"\npath = \"../a\"\n",
+        "[package]\nname = \"b\"\n\n[dependencies]\nshort.workspace = true\n",
+    ] {
+        let dir = drafted_pair();
+        write(
+            dir.path(),
+            &[
+                (
+                    "Cargo.toml",
+                    "[workspace]\nmembers = [\"crates/*\"]\n\n[workspace.dependencies]\nshort = { package = \"a\", path = \"crates/a\" }\n",
+                ),
+                ("crates/b/Cargo.toml", manifest),
+            ],
+        );
+        let out = check(dir.path(), &["--strict"]);
+        assert!(out.status.success(), "{manifest}\n{}", text(&out.stderr));
+    }
+}
+
+#[test]
+fn a_crate_outside_crates_is_covered_and_its_absence_is_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        dir.path(),
+        &[
+            ("Cargo.toml", "[workspace]\nmembers = [\"tools/one\"]\n"),
+            ("tools/one/Cargo.toml", "[package]\nname = \"one\"\n"),
+        ],
+    );
+    let init = atlas(&["init", dir.path().to_str().unwrap()]);
+    assert!(init.status.success(), "{}", text(&init.stderr));
+    assert!(check(dir.path(), &["--strict"]).status.success());
+    write(
+        dir.path(),
+        &[
+            (
+                "Cargo.toml",
+                "[workspace]\nmembers = [\"tools/one\", \"tools/two\"]\n",
+            ),
+            ("tools/two/Cargo.toml", "[package]\nname = \"two\"\n"),
+        ],
+    );
+    let out = check(dir.path(), &["--strict"]);
+    let said = text(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{said}");
+    assert!(said.contains("crate `tools/two` has no element"), "{said}");
+}
