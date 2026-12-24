@@ -47,6 +47,8 @@ pub struct Options {
     /// SVG only: mark the picture for a page that holds several (see [`crate::embed`]); an empty text means the
     /// view id.
     pub id_prefix: Option<String>,
+    /// SVG with an `id_prefix` only: a box is a link to the target of its element's first link of this kind.
+    pub links: Option<String>,
 }
 
 /// The most steps per row tried for a target shape.
@@ -130,8 +132,18 @@ pub fn render_view_with(
         .map(|asked| crate::embed::prefix(asked, view))
         .transpose()
         .map_err(|e| fail(&e))?;
+    if options.links.is_some() && prefix.is_none() {
+        return Err(fail(&"links need an id prefix"));
+    }
+    let targets = options
+        .links
+        .as_deref()
+        .map(|kind| crate::embed::targets(ws, kind))
+        .transpose()
+        .map_err(|e| fail(&e))?
+        .unwrap_or_default();
     let marked = |svg: String| match prefix {
-        Some(p) => crate::embed::mark(&svg, ws, view, p),
+        Some(p) => crate::embed::link(&crate::embed::mark(&svg, ws, view, p), p, &targets),
         None => svg,
     };
     let page_has_no_marks = (format == Format::Html && prefix.is_some())

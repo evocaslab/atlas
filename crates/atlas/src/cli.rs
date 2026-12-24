@@ -302,10 +302,14 @@ struct RenderArgs {
     #[arg(long)]
     wrap: Option<crate::model::Wrap>,
     /// SVG: mark the picture for a document that holds several. Every id starts with the prefix (the view id when
-    /// none is given), each box has the id `<prefix>/<element id>`, and a box with an inside view names it in
-    /// `data-atlas-view`.
+    /// none is given), each box has the id `<prefix>/<element id>` and its tags in `data-atlas-tags`, and a box with
+    /// an inside view names it in `data-atlas-view`.
     #[arg(long, num_args = 0..=1, default_missing_value = "", value_name = "PREFIX")]
     id_prefix: Option<String>,
+    /// SVG with `--id-prefix`: make each box a link to the `ref` of its element's first link of this kind (one kind
+    /// per language or target works: `page-en`, `page-uk`).
+    #[arg(long, value_name = "KIND", requires = "id_prefix")]
+    links: Option<String>,
 }
 
 /// `--theme` of `atlas render`.
@@ -682,6 +686,7 @@ fn run_render(
         interactive: args.interactive,
         wrap: args.wrap,
         id_prefix: args.id_prefix.clone(),
+        links: args.links.clone(),
         theme: match args.theme {
             RenderTheme::Auto => evocaslab_atlas_diagram::flow::Theme::Auto,
             RenderTheme::Light => evocaslab_atlas_diagram::flow::Theme::Light,

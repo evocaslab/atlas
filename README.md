@@ -43,7 +43,7 @@ evocaslab-atlas validate
 | Validate the sample model | `just atlas-validate` (or `cargo run -p evocaslab-atlas -- validate crates/atlas/tests/samples/library`) | `cargo` |
 | Validate your repo's model | `evocaslab-atlas validate docs/atlas` | the CLI |
 | Draw the [dev-flow timeline](docs/architecture/dev-flow/timeline.svg) | `evocaslab-atlas render timeline docs/architecture/dev-flow --format svg -o docs/architecture/dev-flow/timeline.svg` | the CLI |
-| Draw a view as SVG or one-file HTML | `evocaslab-atlas render <view> docs/atlas -o view.html` (a long chain: `--wrap 16:9` for a slide, `--wrap 9:16` for a phone; several on one page: `--format svg --id-prefix`) | the CLI |
+| Draw a view as SVG or one-file HTML | `evocaslab-atlas render <view> docs/atlas -o view.html` (a long chain: `--wrap 16:9` for a slide, `--wrap 9:16` for a phone; several on one page: `--format svg --id-prefix`, boxes as links: `--links <kind>`) | the CLI |
 | Build the [docs site](https://docs.evocaslab.com/atlas/) into `_site/` (`just docs-site-check` fails on a script, inline style or broken link) | `just docs-site` | `uv` |
 | Check this repo (the gate: prek hooks on all files) | `just q-check` | `just`, `prek`, `uv`, `cargo` |
 | Tag a release locally (never pushes) | `just release <version>` | `just`, `git`, the gate's tools |
