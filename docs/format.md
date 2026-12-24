@@ -171,9 +171,19 @@ several. These marks are the embedding contract; without the flag the output has
 | `data-atlas="<view>"` | the root `<svg>` | the view drawn |
 | `id="<prefix>-title"`, `id="<prefix>-desc"` | a box view's title and description | every `id` starts with the prefix (the view id when none is given; ASCII letters, digits, `_`, `.`, `-`) |
 | `id="<prefix>/<element id>"` | each box and frame | the target of an in-page link; a frame drawn once per row has it on the first |
+| `data-atlas-tags="<tag> <tag>"` | a box or frame | the element's `tags`, for the page's own CSS or script; absent when it has none |
+| an `a` element with the `ref` as its address | around the content of a box, with `--links <kind>` | the element's first link of that kind; such a box is no button, and the root's role is `group` |
 | `data-atlas-view="<view>"` | a box or frame | another view includes `parent = <element id>`: it shows the inside (the first view id when several do) |
 
 Give each picture on a page its own prefix: the same view twice needs two.
+
+`--links page` makes a box a link when its element says `links: [{kind: page, ref: guide.html}]`; an element without
+that kind stays a plain box. One kind per language (`page-en`, `page-uk`) with `--lang` gives each language its own
+pages. A `ref` that is neither relative nor `http`, `https` or `mailto` is refused.
+
+A page with a light and dark switch of its own draws flowcharts with `--theme light` and sets the colours by class in
+its stylesheet: `f-step`, `f-terminal`, `f-state` (fill and stroke), `f-ink` (text), `f-arrow` (stroke), `f-head` and
+`f-bg` (fill).
 
 For hover, pin and play, add `--interactive`. The page may keep each picture's own `<style>` and `<script>`, or remove
 them and write one copy of `interactive::STYLE` and, after the pictures, of `interactive::PAGE_SCRIPT` (crate
@@ -202,7 +212,7 @@ rule. Compose and `infra/services.yaml` files that `check-tags` reads keep the l
 | `evocaslab-atlas diff <rev-a> <rev-b> [dir] [--json] [--render <out-dir>]` | added, removed and changed elements, relations and views between two git revisions of the workspace folder (blobs read from git, no checkout); `changed views` are the views whose definition, members or relations differ; `--render` writes only those, from `rev-b`, as `<out-dir>/<view>.svg` |
 | `evocaslab-atlas validate [dir] [--strict] [--json]` | ids, file names, duplicates, references, parent cycles, relation id shape, view predicates, layouts, import aliases, exports |
 | `evocaslab-atlas check-tags [dir] [--strict] [--json] [--repo-root p] [--services f]` | resolves source tags against the real repo; warns for code a view `covers` that has no element |
-| `evocaslab-atlas render <view> [dir] [--format svg\|html] [--wrap n\|W:H\|none] [--id-prefix [p]] [-o file]` | one view drawn as SVG or the interactive page; `--wrap` cuts a long chain into rows (see "Long chains"); `--help` lists the rest |
+| `evocaslab-atlas render <view> [dir] [--format svg\|html] [--wrap n\|W:H\|none] [--id-prefix [p] [--links kind]] [-o file]` | one view drawn as SVG or the interactive page; `--wrap` cuts a long chain into rows (see "Long chains"); `--help` lists the rest |
 | `evocaslab-atlas export mermaid [dir] [--view id]` | one flowchart per view (the repo's colour classes) |
 | `evocaslab-atlas export plantuml [dir] [--view id]` | one `@startuml` block per view |
 | `evocaslab-atlas export likec4 [dir] [--view id]` | one `.c4` file: specification, model, relations, views |

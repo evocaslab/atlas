@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
+- `render --id-prefix` also writes an element's `tags` on its box as `data-atlas-tags`, so a page can style or find
+  boxes by tag. Output without the flag is unchanged.
 - **Stricter `check` and `check-tags`:** a relation `<from>--depends-on--<to>` between two `crate`-tagged elements
   that Cargo no longer has is the error `stale-dependency`. Remove the relation, add the dependency, or name the
   link with another verb. Elements that share a crate, or that are both compose services, are not judged.
@@ -15,6 +17,9 @@ All notable changes to this project are documented here. The format follows
   without that prefix now counts for it. `[workspace] exclude` is left out, by `init` too.
 
 ### Added
+- `render --links <kind>` (SVG with `--id-prefix`) makes a box a link to its element's first link of that kind, in
+  flowcharts and box views, for keyboard and screen reader too. Only relative, `http`, `https` and `mailto` targets
+  are drawn; another one is an error. In the library, `render::Options` gained `links`.
 - Box views: a line coloured by its `kind` also takes a pattern (bad dashed, warning dotted), and the key names each
   such kind. This changes existing pictures that use toned kinds. In the library, the diagram model's `Edge`,
   `layout::PlacedEdge` and `layout::KeyEntry` gained a kind, and `flow::tone_pattern` is new.
