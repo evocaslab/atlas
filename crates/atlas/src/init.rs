@@ -147,46 +147,45 @@ fn has_extension(path: &Path, ext: &str) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case(ext))
 }
 
-/// The quoted strings of `members = [ ... ]` in the `[workspace]` section, and whether the file has a `[package]`.
-fn workspace_members(text: &str) -> (Vec<String>, bool) {
-    let mut section = "";
-    let mut collecting = false;
-    let mut members = Vec::new();
-    let mut has_package = false;
-    for line in text.lines().map(str::trim) {
-        if !collecting && line.starts_with('[') {
-            section = line;
-            has_package |= line == "[package]";
-            continue;
-        }
-        if section != "[workspace]" {
-            continue;
-        }
-        let body = if collecting {
-            Some(line)
-        } else {
-            line.strip_prefix("members")
-                .and_then(|r| r.trim_start().strip_prefix('='))
-        };
-        if let Some(body) = body {
-            collecting = !body.contains(']');
-            members.extend(body.split('"').skip(1).step_by(2).map(str::to_owned));
-        }
-    }
-    (members, has_package)
+/// The root `Cargo.toml`; empty when it is missing or not TOML.
+pub(crate) fn root_manifest(root: &Path) -> toml::Table {
+    fs::read_to_string(root.join("Cargo.toml"))
+        .ok()
+        .and_then(|text| text.parse().ok())
+        .unwrap_or_default()
+}
+
+/// The paths of `[workspace] <key>`, without a leading `./` or a trailing `/`.
+fn workspace_paths<'t>(manifest: &'t toml::Table, key: &str) -> Vec<&'t str> {
+    manifest
+        .get("workspace")
+        .and_then(|workspace| workspace.get(key))
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(toml::Value::as_str)
+        .map(crate::tags::tidy)
+        .collect()
+}
+
+/// Whether Cargo leaves `dir` out of the workspace: under an `exclude` path and not listed in `members`.
+pub(crate) fn excluded(manifest: &toml::Table, dir: &str) -> bool {
+    let under = |key| {
+        workspace_paths(manifest, key)
+            .iter()
+            .any(|path| Path::new(dir).starts_with(path))
+    };
+    under("exclude") && !under("members")
 }
 
 /// Member directories (relative to the root, sorted): `crates/*` expands to its folders with a `Cargo.toml`.
-fn member_dirs(root: &Path) -> Vec<String> {
-    let Ok(text) = fs::read_to_string(root.join("Cargo.toml")) else {
-        return Vec::new();
-    };
-    let (patterns, has_package) = workspace_members(&text);
+pub(crate) fn member_dirs(root: &Path) -> Vec<String> {
+    let manifest = root_manifest(root);
     let mut dirs = BTreeSet::new();
-    if has_package {
+    if manifest.contains_key("package") {
         dirs.insert(".".to_owned());
     }
-    for pattern in patterns {
+    for pattern in workspace_paths(&manifest, "members") {
         if let Some(base) = pattern.strip_suffix("/*") {
             let mut found = Vec::new();
             files_under(
@@ -200,11 +199,13 @@ fn member_dirs(root: &Path) -> Vec<String> {
                     dirs.insert(rel_path(root, dir));
                 }
             }
-        } else if root.join(&pattern).join("Cargo.toml").is_file() {
-            dirs.insert(pattern.trim_end_matches('/').to_owned());
+        } else if root.join(pattern).join("Cargo.toml").is_file() {
+            dirs.insert(pattern.to_owned());
         }
     }
-    dirs.into_iter().collect()
+    dirs.into_iter()
+        .filter(|dir| !excluded(&manifest, dir))
+        .collect()
 }
 
 /// The paths of `.route("<path>"` calls in the Rust files under `dir`, sorted and unique.
@@ -494,6 +495,16 @@ pub fn draft(root: &Path, workspace: &str) -> Result<Vec<(String, String)>, Stri
                 .to_owned(),
         ),
     });
+    // With `covers`, `atlas check` reports a crate added later that no element stands for.
+    let has_crates = model
+        .elements
+        .iter()
+        .any(|e| e.sources.iter().any(|(kind, _)| *kind == "crate"));
+    let covers = if has_crates {
+        "covers:\n  - {kind: crate, match: \"*\"}\n"
+    } else {
+        ""
+    };
     let mut files = vec![
         (
             "atlas.yaml".to_owned(),
@@ -506,7 +517,7 @@ pub fn draft(root: &Path, workspace: &str) -> Result<Vec<(String, String)>, Stri
         (
             "views/overview.yaml".to_owned(),
             format!(
-                "id: overview\ntitle: \"Overview (draft)\"\ninclude: [{}]\n",
+                "id: overview\ntitle: \"Overview (draft)\"\ninclude: [{}]\n{covers}",
                 quoted(&format!("parent = {system}"))
             ),
         ),

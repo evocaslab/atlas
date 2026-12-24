@@ -166,10 +166,19 @@ fn push_rel(root: &Path, file: &Path, out: &mut Vec<String>) {
     }
 }
 
+/// The `[package] name` of a `Cargo.toml`, however TOML spells it.
+fn package_name(text: &str) -> Option<String> {
+    let manifest: toml::Table = text.parse().ok()?;
+    manifest
+        .get("package")?
+        .get("name")?
+        .as_str()
+        .map(str::to_owned)
+}
+
 /// `(package name, [(dependency name, line)])` of a `Cargo.toml`.
 pub(crate) fn cargo_deps(text: &str) -> (Option<String>, Vec<(String, usize)>) {
     let mut section = "";
-    let mut name = None;
     let mut deps = Vec::new();
     for (i, line) in text.lines().enumerate() {
         let t = line.trim();
@@ -183,27 +192,21 @@ pub(crate) fn cargo_deps(text: &str) -> (Option<String>, Vec<(String, usize)>) {
             }
             continue;
         }
-        let Some((key, value)) = t.split_once('=') else {
+        let Some((key, _)) = t.split_once('=') else {
             continue;
         };
         let key = key.trim();
-        match section {
-            "[package]" if key == "name" => {
-                name = Some(value.trim().trim_matches('"').to_owned());
-            }
-            "[dependencies]" => {
-                let dep = key.split('.').next().unwrap_or(key);
-                deps.push((dep.to_owned(), i + 1));
-            }
-            _ => {}
+        if section == "[dependencies]" {
+            let dep = key.split('.').next().unwrap_or(key);
+            deps.push((dep.to_owned(), i + 1));
         }
     }
-    (name, deps)
+    (package_name(text), deps)
 }
 
 /// `root` joined with the model-given relative path `rel`, or `None` when `rel` could leave `root`: an absolute path,
 /// a drive or root prefix, or a `..` component. The model is input, so its paths are not trusted.
-fn inside(root: &Path, rel: &str) -> Option<PathBuf> {
+pub(crate) fn inside(root: &Path, rel: &str) -> Option<PathBuf> {
     let rel = Path::new(rel);
     rel.components()
         .all(|c| {
