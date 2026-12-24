@@ -80,7 +80,11 @@ fixtures in `crates/atlas/tests/samples/`.
   Icons) before a lane's heading; a lane that is an element shows its `icon`. An unknown lane is the finding
   `lane-order`, an unknown icon the finding `icon`.
 - `covers` (added in `atlas/0` by the implementation): `[{kind, match}]`, a name pattern with `*`. Every code thing of
-  that kind matching the pattern needs an element with a source tag for it (the reverse drift check).
+  that kind matching the pattern needs an element with a source tag for it (the reverse drift check). For `crate`, the
+  code things are the Cargo workspace members and the folders of `crates/`.
+- Stale dependencies: a relation `<from>--depends-on--<to>` whose two elements both carry `crate` tags must still be a
+  Cargo dependency (normal, dev, build or target, renamed ones too), else the error `stale-dependency`. Use another
+  verb for a link Cargo does not know.
 
 View predicates (one string per list entry; the view is the union of `include` minus the union of `exclude`):
 `parent = <id>`, `kind = <kind>`, `tag = <tag>`, `neighbours(<predicate>)` (linked to a match, without the matches),
@@ -298,7 +302,8 @@ CI: `cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-a
 - **SQLAlchemy models:** `__tablename__ = "x"` or `table_name("app", "x")` (read as `app_x`) in `.py` files (six folders
   deep) become `store` elements (tech `SQLAlchemy table`); other expressions are skipped. A table found in SQL and in a
   model is one element.
-- One `system` element (the workspace name) holds them all, and a view `overview` shows its children.
+- One `system` element (the workspace name) holds them all, and a view `overview` shows its children. With crates
+  in the draft, that view says `covers: [{kind: crate, match: "*"}]`, so `check` reports a crate added later.
 
 The manifest gets `draft: true`: `render` ignores it and `validate` reports a note (never a failure, even with
 `--strict`) until a human checks names, kinds and relations and removes the flag. Output is sorted and holds no time or

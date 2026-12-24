@@ -203,7 +203,7 @@ pub(crate) fn cargo_deps(text: &str) -> (Option<String>, Vec<(String, usize)>) {
 
 /// `root` joined with the model-given relative path `rel`, or `None` when `rel` could leave `root`: an absolute path,
 /// a drive or root prefix, or a `..` component. The model is input, so its paths are not trusted.
-fn inside(root: &Path, rel: &str) -> Option<PathBuf> {
+pub(crate) fn inside(root: &Path, rel: &str) -> Option<PathBuf> {
     let rel = Path::new(rel);
     rel.components()
         .all(|c| {

@@ -3,6 +3,7 @@
 //! Direction 1, tag points nowhere (error): a `repo`, `crate`, `folder`, `file`, `systemd-unit` or `compose-service`
 //! tag whose target is not there. Direction 2, code with no element (warning): a view's `covers` pattern matches a
 //! unit, compose service or crate that no element carries a tag for. `table` and `symbol` tags are not checked yet.
+//! A `depends-on` relation between two crates that Cargo no longer has is an error too.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -223,6 +224,161 @@ fn crate_dirs(root: &Path) -> BTreeSet<String> {
         .collect()
 }
 
+/// The workspace's crates as a `covers` pattern sees them: its members, and the folders of `crates/`.
+fn covered_crates(root: &Path) -> BTreeSet<String> {
+    let mut all = crate_dirs(root);
+    all.extend(crate::init::member_dirs(root));
+    all
+}
+
+/// The folder a `crate` source means: the ref itself, or its folder under `crates/`.
+fn crate_dir(root: &Path, reference: &str) -> String {
+    let under = format!("crates/{reference}");
+    if root.join(&under).join("Cargo.toml").is_file() {
+        under
+    } else {
+        reference.trim_end_matches('/').to_owned()
+    }
+}
+
+/// Every `package` name a `Cargo.toml` can depend on: the normal, dev, build and target tables, with renamed
+/// dependencies (here or in `renames`, the workspace's own) under their real name.
+fn dependency_names(text: &str, renames: &BTreeMap<String, String>) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    let mut in_table = false;
+    let mut in_one = false;
+    for line in text.lines().map(str::trim) {
+        if let Some(header) = line.strip_prefix('[') {
+            let header = header.split(']').next().unwrap_or(header);
+            let ours = !header.starts_with("workspace.");
+            in_table = ours && header.ends_with("dependencies");
+            let one = header
+                .rsplit_once("dependencies.")
+                .filter(|_| ours)
+                .map(|(_, name)| name.trim_matches(['"', '\'']));
+            in_one = one.is_some();
+            if let Some(name) = one {
+                names.insert(renames.get(name).map_or(name, String::as_str).to_owned());
+            }
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        let key = key.trim();
+        if in_one && key == "package" {
+            names.insert(quoted_value(value).to_owned());
+        } else if in_table && !line.starts_with('#') {
+            let (name, field) = key.split_once('.').unwrap_or((key, ""));
+            let name = name.trim().trim_matches(['"', '\'']);
+            let renamed = if field.trim() == "package" {
+                Some(quoted_value(value))
+            } else {
+                package_of(value)
+            };
+            let real = renamed.or_else(|| renames.get(name).map(String::as_str));
+            names.insert(real.unwrap_or(name).to_owned());
+        }
+    }
+    names
+}
+
+fn quoted_value(value: &str) -> &str {
+    value.split(['"', '\'']).nth(1).unwrap_or_default()
+}
+
+/// The `package = "x"` of an inline dependency table.
+fn package_of(value: &str) -> Option<&str> {
+    let rest = value.split_once("package")?.1.trim_start();
+    rest.strip_prefix('=').map(quoted_value)
+}
+
+/// The renamed entries of the root `[workspace.dependencies]`: key -> package.
+fn workspace_renames(root: &Path) -> BTreeMap<String, String> {
+    let text = fs::read_to_string(root.join("Cargo.toml")).unwrap_or_default();
+    let mut renames = BTreeMap::new();
+    let mut section = "";
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('[') {
+            section = line;
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        let key = key.trim();
+        if section == "[workspace.dependencies]" {
+            if let Some(package) = package_of(value) {
+                renames.insert(key.to_owned(), package.to_owned());
+            }
+        } else if key == "package"
+            && let Some(name) = section
+                .strip_prefix("[workspace.dependencies.")
+                .and_then(|s| s.strip_suffix(']'))
+        {
+            renames.insert(name.to_owned(), quoted_value(value).to_owned());
+        }
+    }
+    renames
+}
+
+/// The manifests of an element's `crate` sources, `None` when it has none or one cannot be read (a dangling tag,
+/// reported on its own).
+fn manifests(ws: &Workspace, root: &Path, id: &str) -> Option<Vec<(String, String)>> {
+    let element = ws.elements.iter().find(|e| e.value.id == id)?;
+    let found: Option<Vec<(String, String)>> = element
+        .value
+        .sources
+        .iter()
+        .filter(|s| s.kind == SourceKind::Crate)
+        .map(|s| {
+            let dir = crate_dir(root, &s.reference);
+            let path = crate::drift::inside(root, &format!("{dir}/Cargo.toml"))?;
+            fs::read_to_string(path).ok().map(|text| (dir, text))
+        })
+        .collect();
+    found.filter(|f| !f.is_empty())
+}
+
+/// A `from--depends-on--to` relation between crates must be a Cargo dependency of one on the other.
+fn stale_dependencies(ws: &Workspace, root: &Path, findings: &mut Vec<Finding>) {
+    let renames = workspace_renames(root);
+    for r in &ws.relations {
+        let v = &r.value;
+        if v.id != format!("{}--depends-on--{}", v.from, v.to) {
+            continue;
+        }
+        let (Some(from), Some(to)) = (manifests(ws, root, &v.from), manifests(ws, root, &v.to))
+        else {
+            continue;
+        };
+        let targets: BTreeSet<String> = to
+            .iter()
+            .filter_map(|(_, text)| crate::drift::cargo_deps(text).0)
+            .collect();
+        if targets.is_empty()
+            || from
+                .iter()
+                .any(|(_, text)| !dependency_names(text, &renames).is_disjoint(&targets))
+        {
+            continue;
+        }
+        let list = |all: &mut dyn Iterator<Item = &String>| {
+            all.map(|s| format!("`{s}`")).collect::<Vec<_>>().join(", ")
+        };
+        findings.push(Finding::error(
+            Code::StaleDependency,
+            &r.file,
+            format!(
+                "relation `{}` is stale: {} has no Cargo dependency on {}; remove the relation or add the dependency",
+                v.id,
+                list(&mut from.iter().map(|(dir, _)| dir)),
+                list(&mut targets.iter()),
+            ),
+        ));
+    }
+}
+
 /// Check every source tag of every element, then the `covers` patterns of the views.
 #[must_use]
 pub fn check_tags(ws: &Workspace, opts: &TagOptions) -> TagReport {
@@ -293,7 +449,14 @@ pub fn check_tags(ws: &Workspace, opts: &TagOptions) -> TagReport {
         }
     }
 
-    covers(ws, units.as_ref(), &compose, &crates, &mut findings);
+    covers(
+        ws,
+        units.as_ref(),
+        &compose,
+        &covered_crates(&opts.repo_root),
+        &mut findings,
+    );
+    stale_dependencies(ws, &opts.repo_root, &mut findings);
     for e in &ws.elements {
         for p in &e.value.paths {
             let pat = p.trim_end_matches('/');
@@ -350,10 +513,12 @@ fn covers(
             };
             for name in candidates.iter().filter(|n| glob_match(&c.pattern, n)) {
                 let tagged = ws.elements.iter().any(|e| {
-                    e.value
-                        .sources
-                        .iter()
-                        .any(|s| s.kind == c.kind && s.reference == *name)
+                    e.value.sources.iter().any(|s| {
+                        s.kind == c.kind
+                            && (s.reference == *name
+                                || (c.kind == SourceKind::Crate
+                                    && format!("crates/{}", s.reference) == *name))
+                    })
                 });
                 if !tagged {
                     findings.push(Finding::warning(Code::Uncovered,

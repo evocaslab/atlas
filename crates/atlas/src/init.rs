@@ -177,7 +177,7 @@ fn workspace_members(text: &str) -> (Vec<String>, bool) {
 }
 
 /// Member directories (relative to the root, sorted): `crates/*` expands to its folders with a `Cargo.toml`.
-fn member_dirs(root: &Path) -> Vec<String> {
+pub(crate) fn member_dirs(root: &Path) -> Vec<String> {
     let Ok(text) = fs::read_to_string(root.join("Cargo.toml")) else {
         return Vec::new();
     };
@@ -494,6 +494,16 @@ pub fn draft(root: &Path, workspace: &str) -> Result<Vec<(String, String)>, Stri
                 .to_owned(),
         ),
     });
+    // With `covers`, `atlas check` reports a crate added later that no element stands for.
+    let has_crates = model
+        .elements
+        .iter()
+        .any(|e| e.sources.iter().any(|(kind, _)| *kind == "crate"));
+    let covers = if has_crates {
+        "covers:\n  - {kind: crate, match: \"*\"}\n"
+    } else {
+        ""
+    };
     let mut files = vec![
         (
             "atlas.yaml".to_owned(),
@@ -506,7 +516,7 @@ pub fn draft(root: &Path, workspace: &str) -> Result<Vec<(String, String)>, Stri
         (
             "views/overview.yaml".to_owned(),
             format!(
-                "id: overview\ntitle: \"Overview (draft)\"\ninclude: [{}]\n",
+                "id: overview\ntitle: \"Overview (draft)\"\ninclude: [{}]\n{covers}",
                 quoted(&format!("parent = {system}"))
             ),
         ),

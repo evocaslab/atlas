@@ -104,6 +104,7 @@ codes! {
     DanglingPath => "dangling-path", "Fix the entry of `paths` or remove it.";
     UncheckableCovers => "uncheckable-covers", "Use a `covers` kind that can be checked.";
     Uncovered => "uncovered-code", "Add an element for it or narrow `covers`.";
+    StaleDependency => "stale-dependency", "Remove the relation or add the Cargo dependency.";
     UndeclaredCoupling => "undeclared-coupling", "Declare the relation or remove the reference.";
     LowOwnership => "low-ownership", "Add the missing folders to a context's `paths`.";
 }
