@@ -275,8 +275,8 @@ fn dependency_names(text: &str, renames: &BTreeMap<String, String>) -> Option<BT
         .flatten()
         .map(|(key, entry)| {
             let inherited = entry.get("workspace").and_then(toml::Value::as_bool) == Some(true);
-            let renamed = renames.get(key).filter(|_| inherited).map(String::as_str);
-            package_of(entry).or(renamed).unwrap_or(key).to_owned()
+            let from_root = renames.get(key).filter(|_| inherited).map(String::as_str);
+            package_of(entry).or(from_root).unwrap_or(key).to_owned()
         })
         .collect();
     Some(names)
