@@ -89,11 +89,12 @@ fn targets<'a>(ws: &'a Workspace, kind: &str) -> Result<BTreeMap<&'a str, &'a st
     Ok(found)
 }
 
-/// The [`targets`] of the kind the caller asked for, none when it asked for no links.
+/// The first link of the asked kind for each element, by element id; none when the caller asked for no links.
 ///
 /// # Errors
 ///
-/// As [`targets`], and when links are asked for a picture without a prefix (`marked` is false).
+/// A message when a link is neither relative nor `http`, `https` or `mailto`, and when links are asked for a picture
+/// without a prefix (`marked` is false).
 pub fn asked_targets<'a>(
     ws: &'a Workspace,
     kind: Option<&str>,
