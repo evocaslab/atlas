@@ -224,102 +224,87 @@ fn crate_dirs(root: &Path) -> BTreeSet<String> {
         .collect()
 }
 
-/// The workspace's crates as a `covers` pattern sees them: its members, and the folders of `crates/`.
+/// The workspace's crates as a `covers` pattern sees them: its members, and the folders of `crates/`, without what
+/// the workspace excludes.
 fn covered_crates(root: &Path) -> BTreeSet<String> {
+    let manifest = crate::init::root_manifest(root);
     let mut all = crate_dirs(root);
+    all.retain(|dir| !crate::init::excluded(&manifest, dir));
     all.extend(crate::init::member_dirs(root));
     all
 }
 
+/// A path as written by hand, without a leading `./` or a trailing `/`.
+pub(crate) fn tidy(path: &str) -> &str {
+    let path = path.trim_end_matches('/');
+    path.strip_prefix("./").unwrap_or(path)
+}
+
 /// The folder a `crate` source means: the ref itself, or its folder under `crates/`.
 fn crate_dir(root: &Path, reference: &str) -> String {
+    let reference = tidy(reference);
     let under = format!("crates/{reference}");
     if root.join(&under).join("Cargo.toml").is_file() {
         under
     } else {
-        reference.trim_end_matches('/').to_owned()
+        reference.to_owned()
     }
 }
 
-/// Every `package` name a `Cargo.toml` can depend on: the normal, dev, build and target tables, with renamed
-/// dependencies (here or in `renames`, the workspace's own) under their real name.
-fn dependency_names(text: &str, renames: &BTreeMap<String, String>) -> BTreeSet<String> {
-    let mut names = BTreeSet::new();
-    let mut in_table = false;
-    let mut in_one = false;
-    for line in text.lines().map(str::trim) {
-        if let Some(header) = line.strip_prefix('[') {
-            let header = header.split(']').next().unwrap_or(header);
-            let ours = !header.starts_with("workspace.");
-            in_table = ours && header.ends_with("dependencies");
-            let one = header
-                .rsplit_once("dependencies.")
-                .filter(|_| ours)
-                .map(|(_, name)| name.trim_matches(['"', '\'']));
-            in_one = one.is_some();
-            if let Some(name) = one {
-                names.insert(renames.get(name).map_or(name, String::as_str).to_owned());
-            }
-            continue;
-        }
-        let Some((key, value)) = line.split_once('=') else {
-            continue;
-        };
-        let key = key.trim();
-        if in_one && key == "package" {
-            names.insert(quoted_value(value).to_owned());
-        } else if in_table && !line.starts_with('#') {
-            let (name, field) = key.split_once('.').unwrap_or((key, ""));
-            let name = name.trim().trim_matches(['"', '\'']);
-            let package = if field.trim() == "package" {
-                Some(quoted_value(value))
-            } else {
-                package_of(value)
-            };
-            let real = package.or_else(|| renames.get(name).map(String::as_str));
-            names.insert(real.unwrap_or(name).to_owned());
-        }
-    }
-    names
+/// The `package` a dependency entry names, when it renames one.
+fn package_of(entry: &toml::Value) -> Option<&str> {
+    entry.get("package").and_then(toml::Value::as_str)
 }
 
-fn quoted_value(value: &str) -> &str {
-    value.split(['"', '\'']).nth(1).unwrap_or_default()
-}
-
-/// The `package = "x"` of an inline dependency table.
-fn package_of(value: &str) -> Option<&str> {
-    let rest = value.split_once("package")?.1.trim_start();
-    rest.strip_prefix('=').map(quoted_value)
+/// Every package name a `Cargo.toml` depends on: the normal, dev, build and target tables, with renamed dependencies
+/// (here or in `renames`, the workspace's own) under their real name. `None` when it is not TOML.
+fn dependency_names(text: &str, renames: &BTreeMap<String, String>) -> Option<BTreeSet<String>> {
+    let manifest: toml::Table = text.parse().ok()?;
+    let targets = manifest
+        .get("target")
+        .and_then(toml::Value::as_table)
+        .into_iter()
+        .flat_map(|all| all.values().filter_map(toml::Value::as_table));
+    let names = std::iter::once(&manifest)
+        .chain(targets)
+        .flat_map(|table| {
+            ["dependencies", "dev-dependencies", "build-dependencies"]
+                .into_iter()
+                .filter_map(|key| table.get(key)?.as_table())
+        })
+        .flatten()
+        .map(|(key, entry)| {
+            let inherited = entry.get("workspace").and_then(toml::Value::as_bool) == Some(true);
+            let renamed = renames.get(key).filter(|_| inherited).map(String::as_str);
+            package_of(entry).or(renamed).unwrap_or(key).to_owned()
+        })
+        .collect();
+    Some(names)
 }
 
 /// The renamed entries of the root `[workspace.dependencies]`: key -> package.
 fn workspace_renames(root: &Path) -> BTreeMap<String, String> {
-    let text = fs::read_to_string(root.join("Cargo.toml")).unwrap_or_default();
-    let mut renames = BTreeMap::new();
-    let mut section = "";
-    for line in text.lines().map(str::trim) {
-        if line.starts_with('[') {
-            section = line;
-            continue;
-        }
-        let Some((key, value)) = line.split_once('=') else {
-            continue;
-        };
-        let key = key.trim();
-        if section == "[workspace.dependencies]" {
-            if let Some(package) = package_of(value) {
-                renames.insert(key.to_owned(), package.to_owned());
-            }
-        } else if key == "package"
-            && let Some(name) = section
-                .strip_prefix("[workspace.dependencies.")
-                .and_then(|s| s.strip_suffix(']'))
-        {
-            renames.insert(name.to_owned(), quoted_value(value).to_owned());
-        }
-    }
-    renames
+    crate::init::root_manifest(root)
+        .get("workspace")
+        .and_then(|workspace| workspace.get("dependencies"))
+        .and_then(toml::Value::as_table)
+        .into_iter()
+        .flatten()
+        .filter_map(|(key, entry)| Some((key.clone(), package_of(entry)?.to_owned())))
+        .collect()
+}
+
+/// Whether both elements are compose services, so their `depends-on` can come from a compose file.
+fn both_compose(ws: &Workspace, ids: [&str; 2]) -> bool {
+    ids.iter().all(|id| {
+        ws.elements.iter().any(|e| {
+            e.value.id == *id
+                && e.value
+                    .sources
+                    .iter()
+                    .any(|s| s.kind == SourceKind::ComposeService)
+        })
+    })
 }
 
 /// The manifests of an element's `crate` sources, `None` when it has none or one cannot be read (a dangling tag,
@@ -345,21 +330,29 @@ fn stale_dependencies(ws: &Workspace, root: &Path, findings: &mut Vec<Finding>) 
     let renames = workspace_renames(root);
     for r in &ws.relations {
         let v = &r.value;
-        if v.id != format!("{}--depends-on--{}", v.from, v.to) {
+        if v.id != format!("{}--depends-on--{}", v.from, v.to)
+            || both_compose(ws, [v.from.as_str(), v.to.as_str()])
+        {
             continue;
         }
         let (Some(from), Some(to)) = (manifests(ws, root, &v.from), manifests(ws, root, &v.to))
         else {
             continue;
         };
+        if from
+            .iter()
+            .any(|(dir, _)| to.iter().any(|(at, _)| at == dir))
+        {
+            continue;
+        }
         let targets: BTreeSet<String> = to
             .iter()
             .filter_map(|(_, text)| crate::drift::cargo_deps(text).0)
             .collect();
         if targets.is_empty()
-            || from
-                .iter()
-                .any(|(_, text)| !dependency_names(text, &renames).is_disjoint(&targets))
+            || from.iter().any(|(_, text)| {
+                dependency_names(text, &renames).is_none_or(|names| !names.is_disjoint(&targets))
+            })
         {
             continue;
         }
@@ -517,7 +510,8 @@ fn covers(
                         s.kind == c.kind
                             && (s.reference == *name
                                 || (c.kind == SourceKind::Crate
-                                    && format!("crates/{}", s.reference) == *name))
+                                    && (tidy(&s.reference) == name
+                                        || format!("crates/{}", tidy(&s.reference)) == *name)))
                     })
                 });
                 if !tagged {

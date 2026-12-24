@@ -81,10 +81,11 @@ fixtures in `crates/atlas/tests/samples/`.
   `lane-order`, an unknown icon the finding `icon`.
 - `covers` (added in `atlas/0` by the implementation): `[{kind, match}]`, a name pattern with `*`. Every code thing of
   that kind matching the pattern needs an element with a source tag for it (the reverse drift check). For `crate`, the
-  code things are the Cargo workspace members and the folders of `crates/`.
+  code things are the Cargo workspace members and the folders of `crates/`, without what `[workspace] exclude` names.
 - Stale dependencies: a relation `<from>--depends-on--<to>` whose two elements both carry `crate` tags must still be a
   Cargo dependency (normal, dev, build or target, renamed ones too), else the error `stale-dependency`. Use another
-  verb for a link Cargo does not know.
+  verb for a link Cargo does not know. Not checked when the two elements share a crate, or when both also carry
+  `compose-service` tags (the relation can come from Compose).
 
 View predicates (one string per list entry; the view is the union of `include` minus the union of `exclude`):
 `parent = <id>`, `kind = <kind>`, `tag = <tag>`, `neighbours(<predicate>)` (linked to a match, without the matches),

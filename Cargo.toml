@@ -27,6 +27,7 @@ serde-saphyr = "2.0.0"
 svgward = { git = "https://github.com/evocaslab/svgward", rev = "aa2c5da3eccf3f22833417e4d5498fe29bd1b609" }
 tempfile = "3.27.0"
 thiserror = "2.0.21"
+toml = { version = "1.1", default-features = false, features = ["parse", "serde", "std"] }
 
 # Lints warn here; the gate (`cargo clippy -- -D warnings`) denies warnings.
 [workspace.lints.rust]

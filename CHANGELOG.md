@@ -8,11 +8,11 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 - **Stricter `check` and `check-tags`:** a relation `<from>--depends-on--<to>` between two `crate`-tagged elements
   that Cargo no longer has is the error `stale-dependency`. Remove the relation, add the dependency, or name the
-  link with another verb.
+  link with another verb. Elements that share a crate, or that are both compose services, are not judged.
 - `init` writes `covers: [{kind: crate, match: "*"}]` into the overview view, so `check` warns about a crate added
   later (an error under `--strict`). A model drafted earlier gets this once you add that line yourself.
 - A `covers` of kind `crate` sees every workspace member, not only the folders of `crates/`, and a `crate` tag
-  without that prefix now counts for it.
+  without that prefix now counts for it. `[workspace] exclude` is left out, by `init` too.
 
 ### Added
 - Box views: a line coloured by its `kind` also takes a pattern (bad dashed, warning dotted), and the key names each
