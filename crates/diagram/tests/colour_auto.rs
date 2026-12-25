@@ -5,7 +5,9 @@
 use std::path::PathBuf;
 
 use evocaslab_atlas_diagram::bridge::render_json;
-use evocaslab_atlas_diagram::layout::{Density, Orientation, colour_clashes, layout_in};
+use evocaslab_atlas_diagram::layout::{
+    ColourClash, Density, Orientation, colour_clashes, layout_in,
+};
 use evocaslab_atlas_diagram::model::{FULL_VIEW, Model};
 use evocaslab_atlas_diagram::{colour, render_svg, svg, validate};
 
@@ -29,9 +31,9 @@ fn colour_of<'a>(model: &'a Model, id: &str) -> &'a str {
     &model.divisions.iter().find(|d| d.id == id).unwrap().color
 }
 
-fn clashes(model: &Model, orientation: Orientation) -> usize {
+fn clashes(model: &Model, orientation: Orientation) -> Vec<ColourClash> {
     let placed = layout_in(model, FULL_VIEW, Density::Normal, orientation).unwrap();
-    colour_clashes(model, &placed).len()
+    colour_clashes(model, &placed)
 }
 
 #[test]
@@ -43,9 +45,34 @@ fn ten_sources_with_three_fixed_have_no_look_alike_neighbours() {
     for (id, fixed) in FIXED {
         assert_eq!(colour_of(&ten, id), fixed, "{id} is fixed");
     }
-    for (name, orientation) in ORIENTATIONS {
-        assert_eq!(clashes(&ten, orientation), 0, "{name}");
+    let mut one_colour = ten.clone();
+    for d in &mut one_colour.divisions {
+        "#3763AD".clone_into(&mut d.color);
     }
+    let chosen: Vec<(&str, &str)> = ten
+        .divisions
+        .iter()
+        .map(|d| (d.id.as_str(), d.color.as_str()))
+        .collect();
+    let found: Vec<String> = ORIENTATIONS
+        .iter()
+        .flat_map(|&(name, orientation)| {
+            clashes(&ten, orientation)
+                .into_iter()
+                .map(move |c| format!("{name}: {c}"))
+        })
+        .collect();
+    let meeting: Vec<String> = ORIENTATIONS
+        .iter()
+        .map(|&(name, orientation)| {
+            let pairs: Vec<String> = clashes(&one_colour, orientation)
+                .into_iter()
+                .map(|c| format!("{}-{}", c.first, c.second))
+                .collect();
+            format!("{name}: {}", pairs.join(" "))
+        })
+        .collect();
+    assert_eq!(found, [""; 0], "{chosen:?}\n{meeting:#?}");
 }
 
 /// The zero above means something: lines do meet in this picture.
@@ -56,7 +83,7 @@ fn the_ten_source_model_has_lines_that_meet() {
         "#3763AD".clone_into(&mut d.color);
     }
     for (name, orientation) in ORIENTATIONS {
-        assert!(clashes(&one_colour, orientation) > 0, "{name}");
+        assert_ne!(clashes(&one_colour, orientation), [], "{name}");
     }
 }
 
