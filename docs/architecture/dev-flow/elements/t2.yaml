@@ -7,4 +7,4 @@ sources:
   - {kind: file, ref: .github/workflows/check.yml}
   - {kind: file, ref: .github/workflows/autofix.yml}
 effect: blocks the merge
-description: "On a fix commit of autofix.yml the gate runs inside that workflow, on the commit merged with the base branch, and is reported as the status gate. Beside the gate, the action job runs this repo's own action.yml on Linux, macOS and Windows; it is not a required check."
+description: "On a fix commit of autofix.yml the gate runs inside that workflow, on the commit merged with the base branch, and is reported as the status gate. Beside the gate, the action job runs this repo's own action.yml on Linux, macOS and Windows; it is not a required check. autofix.yml never commits a change under .github/, whatever the file name."
