@@ -168,6 +168,29 @@ mod tests {
     }
 
     #[test]
+    fn folding_a_container_with_boxes_and_sources_keeps_them_apart() {
+        let model = Model::parse(concat!(
+            "title: T\n",
+            "groups:\n  - {id: g, label: G}\n",
+            "nodes:\n",
+            "  - {id: s, kind: source, label: S, color: \"#112233\", group: g}\n",
+            "  - {id: d, kind: document, label: D, sources: [s], group: g}\n",
+            "  - {id: u, kind: document, label: U, unknown: true, group: g}\n",
+            "  - {id: o, kind: program, role: output, label: O}\n",
+            "edges:\n  - {from: d, to: o}\n",
+        ))
+        .expect("parses");
+        let folded = fold(&model, &["g".to_owned()]).expect("folds");
+        assert_eq!(crate::validate::validate(&folded), vec![]);
+        let layout = crate::layout::layout(&folded, "full").expect("lays out");
+        let mut ids: Vec<&str> = layout.nodes.iter().map(|n| n.id.as_str()).collect();
+        let total = ids.len();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), total, "two boxes share an id: {ids:?}");
+    }
+
+    #[test]
     fn an_unknown_container_is_an_error() {
         let model = Model::parse(YAML).expect("fixture parses");
         assert!(matches!(

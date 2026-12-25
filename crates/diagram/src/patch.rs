@@ -1666,6 +1666,22 @@ mod tests {
     }
 
     #[test]
+    fn deleting_the_only_source_marks_every_collector_unknown() {
+        // The default role, a quoted role as `add` writes it, and an explicit `unknown: false`.
+        let y = concat!(
+            "nodes:\n",
+            "  - {id: a, kind: source, label: \"A\", color: \"#112233\"}\n",
+            "  - {id: d, kind: document, label: \"D\", sources: [a]}\n",
+            "  - {id: e, kind: datum, role: \"collector\", label: \"E\", sources: [a]}\n",
+            "  - {id: f, kind: datum, role: collector, label: \"F\", sources: [a], unknown: false}\n",
+        );
+        let out = apply(y, &op(r#"{"op":"delete","id":"a"}"#)).unwrap();
+        assert_eq!(out.matches("unknown: true").count(), 3, "{out}");
+        let model = crate::model::Model::parse(&out).unwrap();
+        assert_eq!(crate::validate::validate(&model), vec![], "{out}");
+    }
+
+    #[test]
     fn delete_removes_the_box_and_its_edges_only() {
         let out = apply(Y, &op(r#"{"op":"delete","id":"n1"}"#)).unwrap();
         assert!(!out.contains("n1"));

@@ -25,6 +25,9 @@ fn fingerprint_inputs_follow_the_bridge_imports() -> Result<(), Box<dyn std::err
         "icons.rs",
         "flow.rs",
         "layout/layers.rs",
+        // Compiled into the module with `include_str!`.
+        "flow/interactive.js",
+        "flow/interactive.css",
     ] {
         assert!(has(reached), "{reached} is missing from:\n{listed}");
     }

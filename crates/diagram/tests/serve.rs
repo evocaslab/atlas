@@ -295,6 +295,41 @@ fn an_old_edits_file_is_merged_into_the_yaml_when_serve_starts() {
 }
 
 #[test]
+fn saved_page_edits_can_be_undone() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = start(dir.path());
+    let path = dir.path().join("model.yaml");
+    let before = std::fs::read_to_string(&path).unwrap();
+    let (status, why) = call(
+        &s,
+        "PUT",
+        "/edits",
+        r#"{"nodes":{"plan":{"label":"Other name"}}}"#,
+    );
+    assert!(status.contains("200"), "{status} {why}");
+    assert_ne!(std::fs::read_to_string(&path).unwrap(), before);
+    let (status, why) = call(&s, "POST", "/undo", "");
+    assert!(status.contains("200"), "{status} {why}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+}
+
+#[test]
+fn attachments_sent_for_a_source_are_refused_and_nothing_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = start(dir.path());
+    let path = dir.path().join("model.yaml");
+    let before = std::fs::read_to_string(&path).unwrap();
+    let (status, why) = call(
+        &s,
+        "PUT",
+        "/edits",
+        r#"{"divisions":{"wh":{"add_attachments":[{"name":"site","url":"https://example.com"}]}}}"#,
+    );
+    assert!(status.contains("422"), "{status} {why}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+}
+
+#[test]
 fn undo_and_redo_step_through_the_saved_texts() {
     let dir = tempfile::tempdir().unwrap();
     let s = start(dir.path());
