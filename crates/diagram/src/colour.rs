@@ -124,6 +124,20 @@ pub fn distance(a: &str, b: &str, vision: Vision) -> Option<f64> {
     )
 }
 
+/// The smallest distance between two `#RRGGBB` colours over [`Vision::ALL`] and the vision with it; `None` when either
+/// is not one.
+#[must_use]
+pub fn closest(a: &str, b: &str) -> Option<(f64, Vision)> {
+    let mut worst: Option<(f64, Vision)> = None;
+    for vision in Vision::ALL {
+        let d = distance(a, b, vision)?;
+        if worst.is_none_or(|w| d < w.0) {
+            worst = Some((d, vision));
+        }
+    }
+    worst
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

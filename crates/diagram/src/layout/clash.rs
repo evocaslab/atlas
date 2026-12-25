@@ -79,16 +79,8 @@ fn drawn<'a>(model: &Model, layout: &'a Layout) -> Vec<Drawn<'a>> {
 }
 
 fn judge(a: &Drawn<'_>, b: &Drawn<'_>) -> Option<ColourClash> {
-    let mut worst: Option<(f64, Vision)> = None;
-    let mut plain = false;
-    for vision in Vision::ALL {
-        let d = colour::distance(a.colour, b.colour, vision)?;
-        plain |= vision == Vision::Normal && d < ALIKE;
-        if worst.is_none_or(|w| d < w.0) {
-            worst = Some((d, vision));
-        }
-    }
-    let (distance, vision) = worst.filter(|w| w.0 < ALIKE)?;
+    let plain = colour::distance(a.colour, b.colour, Vision::Normal)? < ALIKE;
+    let (distance, vision) = colour::closest(a.colour, b.colour).filter(|w| w.0 < ALIKE)?;
     Some(ColourClash {
         level: if plain || a.mark == b.mark {
             ClashLevel::Warning
@@ -107,12 +99,25 @@ fn judge(a: &Drawn<'_>, b: &Drawn<'_>) -> Option<ColourClash> {
 #[must_use]
 pub fn colour_clashes(model: &Model, layout: &Layout) -> Vec<ColourClash> {
     let sources = drawn(model, layout);
+    meeting(&sources).filter_map(|(a, b)| judge(a, b)).collect()
+}
+
+/// The pairs whose lines cross or run side by side, in source order.
+fn meeting<'a, 'b>(
+    sources: &'b [Drawn<'a>],
+) -> impl Iterator<Item = (&'b Drawn<'a>, &'b Drawn<'a>)> {
     sources
         .iter()
         .enumerate()
         .flat_map(|(i, a)| sources.iter().skip(i + 1).map(move |b| (a, b)))
         .filter(|(a, b)| a.lines.meets(&b.lines))
-        .filter_map(|(a, b)| judge(a, b))
+}
+
+/// The ids of the sources whose lines meet in `layout`, whatever their colours.
+pub(super) fn meetings(model: &Model, layout: &Layout) -> Vec<(String, String)> {
+    let sources = drawn(model, layout);
+    meeting(&sources)
+        .map(|(a, b)| (a.id.to_owned(), b.id.to_owned()))
         .collect()
 }
 

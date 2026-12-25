@@ -88,6 +88,9 @@ pub struct Model {
     /// The edits applied on load (JSON text), so the page can keep adding to them.
     #[serde(skip)]
     pub edits_json: String,
+    /// Ids of the sources written `color: auto`; their `color` holds the chosen one.
+    #[serde(skip)]
+    pub auto_colours: Vec<String>,
 }
 
 /// A glossary entry: a short term (an abbreviation), what it stands for and an explanation.
@@ -339,7 +342,7 @@ pub struct Node {
     /// Column (a source has none).
     #[serde(default = "Role::default_role")]
     pub role: Role,
-    /// Line colour of a source, `#RRGGBB`.
+    /// Line colour of a source, `#RRGGBB`, or `auto` to have one chosen.
     #[serde(default)]
     pub color: Option<String>,
     /// Shown in the box.
@@ -751,6 +754,7 @@ impl Model {
             ));
         }
         model.split_sources()?;
+        crate::layout::assign_auto_colours(&mut model);
         Ok(model)
     }
 
@@ -762,7 +766,10 @@ impl Model {
         self.nodes = nodes;
         for n in sources {
             let color = n.color.clone().ok_or_else(|| {
-                RenderError::Parse(format!("source `{}` needs a `color: \"#RRGGBB\"`", n.id))
+                RenderError::Parse(format!(
+                    "source `{}` needs a `color: \"#RRGGBB\"` or `color: auto`",
+                    n.id
+                ))
             })?;
             if !n.sources.is_empty()
                 || n.unknown
@@ -776,6 +783,9 @@ impl Model {
                     "source `{}` takes only id, label, color, icon, group, views, tags, detail and pos",
                     n.id
                 )));
+            }
+            if color == "auto" {
+                self.auto_colours.push(n.id.clone());
             }
             self.divisions.push(Division {
                 id: n.id,

@@ -13,8 +13,28 @@ evocaslab-atlas-diagram diff old.yaml new.yaml --format svg -o diff.svg   # adde
 evocaslab-atlas-diagram render model.yaml --format pdf  -o out.pdf    # A3 landscape through headless Chrome (`--chrome`)
 ```
 
-Model (strict YAML 1.2 subset, see `tests/fixtures/model.diagram.yaml`): `nodes` (`kind` source / document / datum / program / operation, `role` collector / output / consumer, `when`, `views`), `edges`. A source is a node with `kind: source` and a `color` (`#RRGGBB`), no column and no
+Model (strict YAML 1.2 subset, see `tests/fixtures/model.diagram.yaml`): `nodes` (`kind` source / document / datum / program / operation, `role` collector / output / consumer, `when`, `views`), `edges`. A source is a node with `kind: source` and a `color` (`#RRGGBB` or `auto`), no column and no
 `sources:`; other nodes name it in `sources: [<id>]`. A `divisions:` section is refused.
+
+**`color: auto`.** A source may leave its colour to the renderer:
+
+```yaml
+nodes:
+  - {id: loans, kind: source, label: "Loans", color: "#3763AD"}  # written: never changes
+  - {id: returns, kind: source, label: "Returns", color: auto}   # chosen
+```
+
+The colour comes from eight in a fixed order (`PALETTE` in `src/layout/auto.rs`; each keeps 3:1 contrast on the light
+and the dark page). Sources whose lines meet, in any view, orientation or density of the whole model, get colours that
+do not look alike; written colours stay as they are, and the same model always gives the same choice. The choice is
+made when the model is read, so the page and its wasm build draw the same colours. A source without `color` is still
+refused. Limits: only six of the eight stay apart under every vision, so many sources that all meet can still get the
+warning below; adding a source or a line may move other `auto` colours; a `--hide` or `--fold` picture is not analysed
+again. To pin the choice, write it into the model:
+
+```bash
+evocaslab-atlas-diagram validate --write-colours model.yaml   # prints  returns: "#RRGGBB"
+```
 
 `validate` and `render` print one line per pair of sources whose lines cross or run side by side in colours that look
 alike (`OKLab` distance under 0.10, for normal vision or simulated protanopia, deuteranopia or tritanopia; the line

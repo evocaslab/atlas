@@ -6,6 +6,7 @@ use crate::model::{
 };
 use crate::{RenderError, metrics};
 
+mod auto;
 mod bands;
 mod clash;
 mod cross;
@@ -13,6 +14,7 @@ mod layers;
 mod nudge;
 mod order;
 
+pub use auto::{PALETTE, assign as assign_auto_colours};
 pub use clash::{ClashLevel, ColourClash, colour_clashes};
 pub use cross::crossings;
 

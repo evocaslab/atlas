@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 ### Added
 - A composite GitHub action (`uses: evocaslab/atlas@<sha>`): downloads the release binary, verifies its attestation and
   runs `check`.
+- Diagram models: a source may say `color: auto`. The renderer then picks its colour from a fixed palette of eight, so
+  that sources whose lines meet do not look alike; written colours never change. `validate --write-colours` prints the
+  choice. In the library, `layout::PALETTE`, `layout::assign_auto_colours`, `colour::closest` and
+  `Model::auto_colours` are new; code that builds a `Model` by hand sets the new field.
 
 ## [0.2.0] - 2026-12-24
 
