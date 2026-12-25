@@ -701,7 +701,7 @@
           }
         },
         "color": {
-          "description": "Line colour of a source, `#RRGGBB`.",
+          "description": "Line colour of a source, `#RRGGBB`, or `auto` to have one chosen.",
           "type": [
             "string",
             "null"

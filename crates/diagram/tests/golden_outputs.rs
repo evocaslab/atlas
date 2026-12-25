@@ -45,6 +45,21 @@ fn golden_html_page() {
     assert_golden("golden-page-operators.html", &page);
 }
 
+/// Ten sources, three with a colour of their own and seven `color: auto`: the colour of each is pinned here.
+#[test]
+#[expect(clippy::unwrap_used, reason = "test helper")]
+fn golden_auto_colours() {
+    let m = Model::load(&fixture("auto-colour.diagram.yaml")).unwrap();
+    let chosen: String = m
+        .divisions
+        .iter()
+        .map(|d| format!("{} {}\n", d.id, d.color))
+        .collect();
+    let want = std::fs::read_to_string(fixture("golden-auto-colour.txt")).unwrap();
+    // `assert_eq!`, so a failing run on CI shows the new list.
+    assert_eq!(chosen, want);
+}
+
 #[test]
 fn golden_plantuml() {
     let puml = plantuml::render(&model(), "full").unwrap();

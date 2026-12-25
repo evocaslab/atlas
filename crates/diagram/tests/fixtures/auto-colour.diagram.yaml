@@ -1,0 +1,22 @@
+title: "Town library: ten desks"
+nodes:
+  - {id: loans, kind: source, label: "Loans", color: "#3763AD"}
+  - {id: returns, kind: source, label: "Returns", color: auto}
+  - {id: catalogue, kind: source, label: "Catalogue", color: auto}
+  - {id: holds, kind: source, label: "Holds", color: auto}
+  - {id: fines, kind: source, label: "Fines", color: "#F75E13"}
+  - {id: events, kind: source, label: "Events", color: auto}
+  - {id: rooms, kind: source, label: "Rooms", color: auto}
+  - {id: archive, kind: source, label: "Archive", color: auto}
+  - {id: kids, kind: source, label: "Children", color: "#C10B70"}
+  - {id: mobile, kind: source, label: "Mobile van", color: auto}
+  - {id: b0, kind: program, label: "Front desk", sources: [loans, returns]}
+  - {id: b1, kind: program, label: "Sorting", sources: [returns, catalogue]}
+  - {id: b2, kind: program, label: "Indexing", sources: [catalogue, holds]}
+  - {id: b3, kind: program, label: "Pickup shelf", sources: [holds, fines]}
+  - {id: b4, kind: program, label: "Cash box", sources: [fines, events]}
+  - {id: b5, kind: program, label: "Programme", sources: [events, rooms]}
+  - {id: b6, kind: program, label: "Booking", sources: [rooms, archive]}
+  - {id: b7, kind: program, label: "Reading room", sources: [archive, kids]}
+  - {id: b8, kind: program, label: "Story hour", sources: [kids, mobile]}
+  - {id: b9, kind: program, label: "Van route", sources: [mobile]}
