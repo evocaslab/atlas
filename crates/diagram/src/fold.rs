@@ -99,7 +99,7 @@ pub fn fold(model: &Model, ids: &[String]) -> Result<Model, RenderError> {
         if let Some(first) = sources.first() {
             // Beside a folded box the source box needs an id of its own.
             let sid = if members.is_empty() {
-                fid.clone()
+                fid
             } else {
                 format!("{fid}{SOURCES_SUFFIX}")
             };

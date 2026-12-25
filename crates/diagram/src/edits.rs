@@ -286,6 +286,11 @@ impl Edits {
                 g.icon = Some(v.clone()).filter(|v| !v.is_empty());
             }
         }
+        self.apply_edges(model)
+    }
+
+    /// The line edits, keyed `from>to`.
+    fn apply_edges(&self, model: &mut Model) -> Result<(), RenderError> {
         for (key, e) in &self.edges {
             let edge = model
                 .edges
