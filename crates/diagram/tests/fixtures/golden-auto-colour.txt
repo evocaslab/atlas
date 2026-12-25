@@ -1,1 +1,10 @@
-pending
+loans #3763AD
+returns #8F592A
+catalogue #F75E13
+holds #1896FC
+fines #F75E13
+events #3763AD
+rooms #BE817C
+archive #8A87C4
+kids #C10B70
+mobile #8B1DF5
