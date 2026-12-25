@@ -26,6 +26,7 @@ thiserror.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
+rstest.workspace = true
 svgward.workspace = true
 tempfile.workspace = true
 

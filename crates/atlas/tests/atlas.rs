@@ -2,6 +2,7 @@
 
 #![expect(clippy::unwrap_used, reason = "integration tests may panic")]
 
+use rstest::rstest;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -185,15 +186,22 @@ fn strict_yaml_reads_yes_as_text_never_as_a_boolean() {
     );
 }
 
-#[test]
-fn bool_like_ids_are_refused_even_when_quoted() {
-    for word in ["yes", "no", "on", "off", "y", "n", "null", "true", "false"] {
-        let element: &'static str =
-            Box::leak(format!("id: \"{word}\"\nkind: store\nname: X\n").into_boxed_str());
-        let path: &'static str = Box::leak(format!("elements/{word}.yaml").into_boxed_str());
-        let (_, f) = check(&with(path, element));
-        assert!(has(&f, "bool-like"), "{word}: {f:?}");
-    }
+#[rstest]
+#[case::yes("yes")]
+#[case::no("no")]
+#[case::on("on")]
+#[case::off("off")]
+#[case::y("y")]
+#[case::n("n")]
+#[case::null_word("null")]
+#[case::true_word("true")]
+#[case::false_word("false")]
+fn bool_like_ids_are_refused_even_when_quoted(#[case] word: &str) {
+    let element: &'static str =
+        Box::leak(format!("id: \"{word}\"\nkind: store\nname: X\n").into_boxed_str());
+    let path: &'static str = Box::leak(format!("elements/{word}.yaml").into_boxed_str());
+    let (_, f) = check(&with(path, element));
+    assert!(has(&f, "bool-like"), "{word}: {f:?}");
 }
 
 #[test]

@@ -3,6 +3,7 @@
 
 #![expect(clippy::unwrap_used, reason = "integration tests may panic")]
 
+use rstest::rstest;
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -339,30 +340,37 @@ fn check_fails_on_a_removed_crate_dependency_and_reports_a_new_crate() {
     assert!(said.contains("crate `crates/c` has no element"), "{said}");
 }
 
-#[test]
-fn a_dependency_declared_any_cargo_way_is_not_stale() {
-    for manifest in [
-        "[package]\nname = \"b\"\n\n[dev-dependencies]\na = { path = \"../a\" }\n",
-        "[package]\nname = \"b\"\n\n[build-dependencies.a]\npath = \"../a\"\n",
-        "[package]\nname = \"b\"\n\n[target.'cfg(unix)'.dependencies]\na.path = \"../a\"\n",
-        "[package]\nname = \"b\"\n\n[dependencies]\nrenamed = { package = \"a\", path = \"../a\" }\n",
-        "[package]\nname = \"b\"\n\n[dependencies.renamed]\npackage = \"a\"\npath = \"../a\"\n",
-        "[package]\nname = \"b\"\n\n[dependencies]\nshort.workspace = true\n",
-    ] {
-        let dir = drafted_pair();
-        write(
-            dir.path(),
-            &[
-                (
-                    "Cargo.toml",
-                    "[workspace]\nmembers = [\"crates/*\"]\n\n[workspace.dependencies]\nshort = { package = \"a\", path = \"crates/a\" }\n",
-                ),
-                ("crates/b/Cargo.toml", manifest),
-            ],
-        );
-        let out = check(dir.path(), &["--strict"]);
-        assert!(out.status.success(), "{manifest}\n{}", text(&out.stderr));
-    }
+#[rstest]
+#[case::dev_dependencies(
+    "[package]\nname = \"b\"\n\n[dev-dependencies]\na = { path = \"../a\" }\n"
+)]
+#[case::build_dependencies_table(
+    "[package]\nname = \"b\"\n\n[build-dependencies.a]\npath = \"../a\"\n"
+)]
+#[case::target_dependencies_dotted_key(
+    "[package]\nname = \"b\"\n\n[target.'cfg(unix)'.dependencies]\na.path = \"../a\"\n"
+)]
+#[case::renamed_inline(
+    "[package]\nname = \"b\"\n\n[dependencies]\nrenamed = { package = \"a\", path = \"../a\" }\n"
+)]
+#[case::renamed_table(
+    "[package]\nname = \"b\"\n\n[dependencies.renamed]\npackage = \"a\"\npath = \"../a\"\n"
+)]
+#[case::from_the_workspace("[package]\nname = \"b\"\n\n[dependencies]\nshort.workspace = true\n")]
+fn a_dependency_declared_any_cargo_way_is_not_stale(#[case] manifest: &str) {
+    let dir = drafted_pair();
+    write(
+        dir.path(),
+        &[
+            (
+                "Cargo.toml",
+                "[workspace]\nmembers = [\"crates/*\"]\n\n[workspace.dependencies]\nshort = { package = \"a\", path = \"crates/a\" }\n",
+            ),
+            ("crates/b/Cargo.toml", manifest),
+        ],
+    );
+    let out = check(dir.path(), &["--strict"]);
+    assert!(out.status.success(), "{manifest}\n{}", text(&out.stderr));
 }
 
 /// Add a source to the drafted element whose file ends in `suffix`.
@@ -377,38 +385,36 @@ fn add_source(repo: &Path, suffix: &str, source: &str) {
     fs::write(path, body).unwrap();
 }
 
-#[test]
-fn any_toml_spelling_of_a_dependency_is_not_stale() {
-    let plain = "[package]\nname = \"a\"\n";
-    let dependency = "[package]\nname = \"b\"\n\n[dependencies]\na = { path = \"../a\" }\n";
-    for (target, manifest) in [
-        (
-            plain,
-            "[package]\nname = \"b\"\n\n[dependencies]\nx = { path = \"../../packages/a\", package = \"a\" }\n",
-        ),
-        (
-            plain,
-            "[package]\nname = \"b\"\n\n[dependencies]\nshort.package = \"a\"\nshort.path = \"../a\"\n",
-        ),
-        ("[package]\nname = \"a\" # the library\n", dependency),
-        ("[package]\nname = 'a'\n", dependency),
-    ] {
-        let dir = drafted_pair();
-        write(
-            dir.path(),
-            &[
-                ("crates/a/Cargo.toml", target),
-                ("crates/b/Cargo.toml", manifest),
-            ],
-        );
-        let out = check(dir.path(), &["--strict"]);
-        assert!(
-            out.status.success(),
-            "{target}{manifest}\n{}",
-            text(&out.stderr)
-        );
-    }
+#[rstest]
+#[case::renamed_inline_with_another_path(
+    PLAIN_A,
+    "[package]\nname = \"b\"\n\n[dependencies]\nx = { path = \"../../packages/a\", package = \"a\" }\n"
+)]
+#[case::renamed_dotted_keys(
+    PLAIN_A,
+    "[package]\nname = \"b\"\n\n[dependencies]\nshort.package = \"a\"\nshort.path = \"../a\"\n"
+)]
+#[case::target_name_with_a_comment("[package]\nname = \"a\" # the library\n", B_ON_A)]
+#[case::target_name_in_single_quotes("[package]\nname = 'a'\n", B_ON_A)]
+fn any_toml_spelling_of_a_dependency_is_not_stale(#[case] target: &str, #[case] manifest: &str) {
+    let dir = drafted_pair();
+    write(
+        dir.path(),
+        &[
+            ("crates/a/Cargo.toml", target),
+            ("crates/b/Cargo.toml", manifest),
+        ],
+    );
+    let out = check(dir.path(), &["--strict"]);
+    assert!(
+        out.status.success(),
+        "{target}{manifest}\n{}",
+        text(&out.stderr)
+    );
 }
+
+const PLAIN_A: &str = "[package]\nname = \"a\"\n";
+const B_ON_A: &str = "[package]\nname = \"b\"\n\n[dependencies]\na = { path = \"../a\" }\n";
 
 #[test]
 fn elements_that_share_a_crate_or_are_compose_services_need_no_cargo_dependency() {
