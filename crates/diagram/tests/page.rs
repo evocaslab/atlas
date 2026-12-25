@@ -29,10 +29,14 @@ fn fixture() -> PathBuf {
 }
 
 fn render_page(dir: &Path) -> (PathBuf, String) {
+    render_page_of("model.diagram.yaml", dir)
+}
+
+fn render_page_of(name: &str, dir: &Path) -> (PathBuf, String) {
     let out = dir.join("page.html");
     let status = Command::new(env!("CARGO_BIN_EXE_evocaslab-atlas-diagram"))
         .args(["render"])
-        .arg(fixture())
+        .arg(fixture().with_file_name(name))
         .args(["--format", "html", "-o"])
         .arg(&out)
         .status()
@@ -212,6 +216,23 @@ fn file_page_runs_the_committed_wasm_without_console_output() {
     let Some(chrome) = chrome() else { return };
     let dir = tempfile::tempdir().unwrap();
     let (page, _) = render_page(dir.path());
+    let (dom, console) = dump_dom(chrome, &format!("file://{}", page.display()), dir.path());
+    assert_active(&dom, &console);
+}
+
+/// The page turns the engine on only when the wasm build draws the command line's SVG byte for byte, so this pins that
+/// for a model with `color: auto`.
+#[test]
+fn a_page_with_auto_colours_draws_the_same_bytes_in_wasm() {
+    let found = chrome();
+    // On CI (which sets `CI`) this must run, not skip: nothing else executes the wasm on such a model.
+    assert!(
+        found.is_some() || std::env::var_os("CI").is_none(),
+        "google-chrome is missing on CI"
+    );
+    let Some(chrome) = found else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let (page, _) = render_page_of("auto-colour.diagram.yaml", dir.path());
     let (dom, console) = dump_dom(chrome, &format!("file://{}", page.display()), dir.path());
     assert_active(&dom, &console);
 }

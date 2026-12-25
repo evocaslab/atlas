@@ -26,7 +26,7 @@ struct Cli {
 #[derive(Debug, Subcommand)]
 enum Command {
     /// Check the model, including the source rule; print each problem with a fix hint.
-    Validate(ModelArg),
+    Validate(ValidateArgs),
     /// List the audience views.
     Views(ModelArg),
     /// Write the diagram.
@@ -52,6 +52,15 @@ enum Command {
         #[arg(long)]
         behavior: bool,
     },
+}
+
+#[derive(Debug, Args)]
+struct ValidateArgs {
+    #[command(flatten)]
+    input: ModelArg,
+    /// Print the colour chosen for each `color: auto` source, to write into the model and keep.
+    #[arg(long)]
+    write_colours: bool,
 }
 
 #[derive(Debug, Args)]
@@ -261,7 +270,8 @@ pub fn main() -> ExitCode {
     }
 }
 
-fn validate_cmd(a: &ModelArg) -> Result<(), RenderError> {
+fn validate_cmd(args: &ValidateArgs) -> Result<(), RenderError> {
+    let a = &args.input;
     if let Some(b) = Behavior::load_if_behavior(&a.model, None)? {
         let problems = behavior::validate(&b);
         if !problems.is_empty() {
@@ -306,6 +316,13 @@ fn validate_cmd(a: &ModelArg) -> Result<(), RenderError> {
         model.nodes.len(),
         model.edges.len()
     ));
+    if args.write_colours {
+        for d in &model.divisions {
+            if model.auto_colours.contains(&d.id) {
+                say(&format!("{}: \"{}\"", d.id, d.color));
+            }
+        }
+    }
     Ok(())
 }
 
