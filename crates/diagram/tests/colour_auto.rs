@@ -70,8 +70,8 @@ nodes:
   - {id: b, kind: source, label: "B", color: auto}
   - {id: c, kind: source, label: "C", color: auto}
   - {id: d, kind: source, label: "D", color: auto}
-  - {id: x, kind: program, label: "X", sources: [a, b, c, d]}
-  - {id: y, kind: program, label: "Y", sources: [a, b, c, d]}
+  - {id: x, kind: datum, label: "X", sources: [a, b, c, d]}
+  - {id: y, kind: datum, label: "Y", sources: [a, b, c, d]}
 "##,
     );
     for (i, first) in all.divisions.iter().enumerate() {
