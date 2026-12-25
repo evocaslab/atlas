@@ -19,7 +19,7 @@ nodes:
   - {"icon":"🌐","id":"readers-app","kind":"program","label":"Readers mobile app","role":"collector","tags":["external-system"]}
 edges:
   - {"description":"Reads the records to answer a search; it never writes them.","from":"lib.api","label":"serves book records [files]","to":"lib.catalog"}
-  - {"from":"lib.jobs","label":"rebuilds the index at night [HTTP]","to":"lib.search"}
+  - {"color":"#9A4D00","description":"A failed rebuild is tried again; searches use the old index meanwhile.","from":"lib.jobs","kind":"retry","label":"rebuilds the index at night [HTTP]","style":"dotted","to":"lib.search"}
   - {"from":"lib.jobs","label":"overdue reminders [SQL]","to":"lib.loans"}
   - {"from":"lib.librarian","label":"checks loans, edits catalog [HTTPS]","to":"lib.web"}
   - {"from":"lib.stats","label":"daily rollups [SQL]","to":"lib.loans"}
