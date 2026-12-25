@@ -36,7 +36,8 @@ gh attestation verify "$dir/$name.$ext" --repo "$repo" \
     --signer-workflow evocaslab/.github/.github/workflows/rust-cli-release.yml
 
 if [[ "$ext" == zip ]]; then
-    unzip -q "$dir/$name.$ext" -d "$dir"
+    # Git Bash has no unzip; Windows' own tar reads zip files.
+    (cd "$dir" && "$SYSTEMROOT/System32/tar.exe" -xf "$name.$ext")
 else
     tar -xzf "$dir/$name.$ext" -C "$dir"
 fi
