@@ -224,7 +224,13 @@ fn file_page_runs_the_committed_wasm_without_console_output() {
 /// for a model with `color: auto`.
 #[test]
 fn a_page_with_auto_colours_draws_the_same_bytes_in_wasm() {
-    let Some(chrome) = chrome() else { return };
+    let found = chrome();
+    // On CI (which sets `CI`) this must run, not skip: nothing else executes the wasm on such a model.
+    assert!(
+        found.is_some() || std::env::var_os("CI").is_none(),
+        "google-chrome is missing on CI"
+    );
+    let Some(chrome) = found else { return };
     let dir = tempfile::tempdir().unwrap();
     let (page, _) = render_page_of("auto-colour.diagram.yaml", dir.path());
     let (dom, console) = dump_dom(chrome, &format!("file://{}", page.display()), dir.path());
