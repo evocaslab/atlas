@@ -2,6 +2,7 @@
 
 #![expect(clippy::unwrap_used, reason = "integration tests may panic")]
 
+use rstest::rstest;
 use std::fs;
 use std::path::Path;
 
@@ -115,32 +116,30 @@ fn a_picture_without_links_stays_an_image() {
     assert_eq!(none, plain);
 }
 
-#[test]
-fn a_target_that_runs_a_script_is_refused() {
-    for bad in [
-        "javascript:x()",
-        "JavaScript:x()",
-        " javascript:x()",
-        "data:text/html,x",
-    ] {
-        let error = draw(&garden(bad), "flow", Some("p"), Some("page-en")).unwrap_err();
-        assert!(
-            error.contains("neither relative nor http"),
-            "{bad}: {error}"
-        );
-    }
-    for good in [
-        "a/b:c.html",
-        "?q=a:b",
-        "#a:b",
-        "https://example.org/a",
-        "mailto:a@example.org",
-    ] {
-        assert!(
-            draw(&garden(good), "flow", Some("p"), Some("page-en")).is_ok(),
-            "{good}"
-        );
-    }
+#[rstest]
+#[case::javascript("javascript:x()")]
+#[case::mixed_case("JavaScript:x()")]
+#[case::leading_space(" javascript:x()")]
+#[case::data_url("data:text/html,x")]
+fn a_target_that_runs_a_script_is_refused(#[case] bad: &str) {
+    let error = draw(&garden(bad), "flow", Some("p"), Some("page-en")).unwrap_err();
+    assert!(
+        error.contains("neither relative nor http"),
+        "{bad}: {error}"
+    );
+}
+
+#[rstest]
+#[case::colon_in_a_path("a/b:c.html")]
+#[case::colon_in_a_query("?q=a:b")]
+#[case::colon_in_a_fragment("#a:b")]
+#[case::https("https://example.org/a")]
+#[case::mailto("mailto:a@example.org")]
+fn a_relative_or_web_target_is_accepted(#[case] good: &str) {
+    assert!(
+        draw(&garden(good), "flow", Some("p"), Some("page-en")).is_ok(),
+        "{good}"
+    );
 }
 
 #[test]
