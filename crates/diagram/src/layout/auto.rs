@@ -138,26 +138,26 @@ fn best_colour(colours: &[Option<String>], of: usize, pairs: &Pairs) -> &'static
             .map(|c| apart(candidate, c))
             .fold(f64::INFINITY, f64::min)
     };
-    let uses = |candidate: &str| {
+    let count_of = |candidate: &str| {
         colours
             .iter()
             .flatten()
             .filter(|c| c.eq_ignore_ascii_case(candidate))
             .count()
     };
-    let rank = |candidate: &str| (near(candidate) >= colour::ALIKE, uses(candidate));
+    let rank = |candidate: &str| (near(candidate) >= colour::ALIKE, count_of(candidate));
     let mut best = (PALETTE[0], rank(PALETTE[0]), near(PALETTE[0]));
     for candidate in PALETTE.into_iter().skip(1) {
-        let (safe, used) = rank(candidate);
+        let (safe, taken) = rank(candidate);
         let distance = near(candidate);
-        let (best_safe, best_used) = best.1;
+        let (best_safe, fewest) = best.1;
         let better = safe
             .cmp(&best_safe)
-            .then(best_used.cmp(&used))
+            .then(fewest.cmp(&taken))
             .then(distance.total_cmp(&best.2))
             .is_gt();
         if better {
-            best = (candidate, (safe, used), distance);
+            best = (candidate, (safe, taken), distance);
         }
     }
     best.0
