@@ -93,6 +93,21 @@ fn a_timeline_view_renders_each_step_with_its_time_and_limit() {
 }
 
 #[test]
+fn a_renamed_step_element_changes_the_timeline_view() {
+    let old = depot(DAY);
+    let mut new = depot(DAY);
+    for element in &mut new.elements {
+        if element.value.id == "d.pack" {
+            element.value.name = "Wrap".to_owned();
+        }
+    }
+    assert_eq!(
+        evocaslab_atlas::diff::diff(&old, &new).changed_views,
+        ["day"]
+    );
+}
+
+#[test]
 fn a_step_of_an_unknown_element_and_a_missing_list_are_findings() {
     let wrong = depot(&DAY.replace("d.pack", "d.lost"));
     assert!(messages(&wrong).iter().any(|m| m.contains("`d.lost`")));

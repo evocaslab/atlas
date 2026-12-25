@@ -475,6 +475,40 @@ mod tests {
     }
 
     #[test]
+    fn a_crate_source_at_the_root_or_in_a_top_folder_is_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let put = |name: &str, text: &str| {
+            let path = dir.path().join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        put(
+            "Cargo.toml",
+            "[package]\nname = \"shop\"\n[dependencies]\ntill = { path = \"till\" }\n",
+        );
+        put("till/Cargo.toml", "[package]\nname = \"till\"\n");
+        let element = |id: &str, source: &str| {
+            (
+                format!("elements/{id}.yaml"),
+                format!(
+                    "id: {id}\nkind: container\nname: {id}\ntags: [context]\n\
+                     sources: [{{kind: crate, ref: \"{source}\"}}]\n"
+                ),
+            )
+        };
+        let files = [
+            (
+                "atlas.yaml".to_owned(),
+                "format: atlas/0\nworkspace: w\ntitle: W\n".to_owned(),
+            ),
+            element("shop", "."),
+            element("till", "till"),
+        ];
+        let (ws, _) = crate::load::load_texts(&files).unwrap();
+        assert_eq!(scan(&ws, dir.path()).len(), 1);
+    }
+
+    #[test]
     fn inside_rejects_paths_that_leave_root() {
         let root = Path::new("/repo");
         assert_eq!(inside(root, "../other/Cargo.toml"), None);
