@@ -47,13 +47,12 @@ fn golden_html_page() {
 
 /// Ten sources, three with a colour of their own and seven `color: auto`: the colour of each is pinned here.
 #[test]
-#[expect(clippy::unwrap_used, reason = "test helper")]
 fn golden_auto_colours() {
     let m = Model::load(&fixture("auto-colour.diagram.yaml")).unwrap();
     let chosen: String = m
         .divisions
         .iter()
-        .map(|d| format!("{} {}\n", d.id, d.color))
+        .flat_map(|d| [&d.id, " ", &d.color, "\n"])
         .collect();
     let want = std::fs::read_to_string(fixture("golden-auto-colour.txt")).unwrap();
     // `assert_eq!`, so a failing run on CI shows the new list.

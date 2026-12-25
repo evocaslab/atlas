@@ -124,7 +124,7 @@ nodes:
 "#,
     );
     assert!(colour_of(&broken, "a").starts_with('#'));
-    assert!(!validate::validate(&broken).is_empty());
+    assert_ne!(validate::validate(&broken), []);
 }
 
 #[test]
