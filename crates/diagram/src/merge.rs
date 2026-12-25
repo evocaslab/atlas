@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value, json};
 
 use crate::RenderError;
-use crate::edits::{AddedAttachment, EdgeEdit, Edits, ItemEdit, base64_decode};
+use crate::edits::{AddedAttachment, EdgeEdit, Edits, ItemEdit, base64_decode, refuse_attachments};
 use crate::model::{MAX_ATTACHMENT, Model, Pos};
 use crate::patch::{self, Op};
 use crate::validate;
@@ -323,6 +323,7 @@ pub fn ops_for(
         ops.extend(attach_ops(id, e, model, written)?);
     }
     for (id, e) in &edits.divisions {
+        refuse_attachments(e, &format!("source `{id}`"))?;
         field(&mut ops, id, "label", e.label.as_ref(), false);
         field(&mut ops, id, "icon", e.icon.as_ref(), true);
         field(&mut ops, id, "detail", e.detail.as_ref(), false);
@@ -330,6 +331,7 @@ pub fn ops_for(
         pos_op(&mut ops, id, e.pos);
     }
     for (id, e) in &edits.groups {
+        refuse_attachments(e, &format!("container `{id}`"))?;
         field(&mut ops, id, "label", e.label.as_ref(), false);
         field(&mut ops, id, "icon", e.icon.as_ref(), true);
         field(&mut ops, id, "detail", e.detail.as_ref(), false);
@@ -386,6 +388,13 @@ fn named_files(model: &Path, text: &str) -> Vec<String> {
         rest = tail.get(folder.len()..).unwrap_or("");
     }
     out
+}
+
+/// Whether every stored file `text` names is still there, so the model could go back to it.
+pub(crate) fn files_present(model: &Path, text: &str) -> bool {
+    named_files(model, text)
+        .iter()
+        .all(|f| model.with_file_name(f).is_file())
 }
 
 /// Delete the stored files that the old text named and the new one does not.

@@ -210,7 +210,7 @@ function editor(k,i){const bucket=i.kind==="Container"?"groups":i.kind==="Source
  box.append(field("Description",i.detail||"",v=>set("detail",v),true));
  if(bucket==="nodes"){box.append(field("Example",i.example||"",v=>set("example",v),true));
   const l=el("label",undefined,"fld");const c=el("input");c.type="checkbox";c.checked=i.export!==false;c.onchange=()=>set("export",c.checked);l.append(c," in the export (--documents marked)");box.append(l)}
- if(bucket!=="groups"){const at=el("div",undefined,"fld");at.append(el("span","Attachments"));
+ if(bucket==="nodes"){const at=el("div",undefined,"fld");at.append(el("span","Attachments"));
   const f=el("input");f.type="file";f.multiple=true;f.setAttribute("aria-label","Add a file");
   f.onchange=()=>[...f.files].forEach(file=>attachFile(bucket,k,i,file,TA?TA.value:""));
   const n=el("input");n.type="text";n.placeholder="link name";const u=el("input");u.type="url";u.placeholder="https://…";
@@ -473,7 +473,7 @@ function tip(id,x,y){const i=I[id];if(!i)return;T.textContent="";let cut=false;
  T.style.left=Math.min(x+14,innerWidth-r.width-8)+"px";T.style.top=Math.min(y+14,innerHeight-r.height-8)+"px"}
 function bindNodes(){V.querySelectorAll("g.node,g.group").forEach(g=>{const id=g.dataset.id,node=g.classList.contains("node");
  g.addEventListener("click",()=>{if(P.dataset.k===id){closePanel();return}show(id);if(node)pin(id)});
- g.addEventListener("dblclick",()=>{if(WX&&id.startsWith("fold-"))toggle(id.slice(5))});
+ g.addEventListener("dblclick",()=>{if(WX&&id.startsWith("fold-"))toggle(id.slice(5).replace(/:src$/,""))});
  g.addEventListener("keydown",e=>{if(e.target===g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();if(P.dataset.k===id){closePanel();return}show(id);if(node)pin(id)}});
  g.addEventListener("mouseenter",e=>{if(node)focusOn(id);tip(id,e.clientX,e.clientY)});
  g.addEventListener("mousemove",e=>tip(id,e.clientX,e.clientY));
@@ -485,12 +485,12 @@ const bucketOf=i=>i.kind==="Container"?"groups":i.kind==="Source"?"divisions":"n
 const hasFiles=e=>e.dataTransfer&&[...(e.dataTransfer.types||[])].includes("Files");
 let DROP=null;const dropMark=g=>{if(DROP&&DROP!==g)DROP.classList.remove("drop");DROP=g;if(g)g.classList.add("drop")};
 const boxAt=(x,y,sel)=>{const e=document.elementsFromPoint(x,y).find(n=>n.closest&&n.closest(sel));return e?e.closest(sel):null};
-document.addEventListener("dragover",e=>{if(!hasFiles(e))return;e.preventDefault();const g=ED?boxAt(e.clientX,e.clientY,"g.node"):null;e.dataTransfer.dropEffect=g&&I[g.dataset.id]&&g.dataset.id!=="unknown"?"copy":"none";dropMark(g)});
+document.addEventListener("dragover",e=>{if(!hasFiles(e))return;e.preventDefault();const g=ED?boxAt(e.clientX,e.clientY,"g.node"):null;e.dataTransfer.dropEffect=g&&I[g.dataset.id]&&g.dataset.id!=="unknown"&&bucketOf(I[g.dataset.id])==="nodes"?"copy":"none";dropMark(g)});
 document.addEventListener("dragleave",e=>{if(!e.relatedTarget)dropMark(null)});
 document.addEventListener("drop",e=>{if(!hasFiles(e))return;e.preventDefault();const g=ED?boxAt(e.clientX,e.clientY,"g.node"):null;dropMark(null);
  if(!ED){note("To add a file, turn on «✎ Edit» and drop it on a box.");return}
- const id=g&&g.dataset.id,i=id&&I[id];if(!i||id==="unknown"){note("Drop the file on a box or a source.");return}
- [...e.dataTransfer.files].forEach(f=>attachFile(bucketOf(i),id,i,f))});
+ const id=g&&g.dataset.id,i=id&&I[id];if(!i||id==="unknown"||bucketOf(i)!=="nodes"){note("Drop the file on a box.");return}
+ [...e.dataTransfer.files].forEach(f=>attachFile("nodes",id,i,f))});
 (()=>{let st=null,ghost=null,moved=false;
  V.addEventListener("pointerdown",e=>{if(!(ED&&SERVER)||e.button!==0)return;const g=e.target.closest&&e.target.closest("g.node");if(!g||g.dataset.id==="unknown"||g.dataset.id.startsWith("fold-"))return;st={id:g.dataset.id,x:e.clientX,y:e.clientY,sh:e.shiftKey};moved=false});
  document.addEventListener("pointermove",e=>{if(!st)return;if(!moved){if(Math.hypot(e.clientX-st.x,e.clientY-st.y)<8)return;moved=true;ghost=el("div",(I[st.id]||{}).label||st.id,"ghost");document.body.append(ghost);V.classList.add("moving")}
@@ -769,7 +769,7 @@ function sum(s){let h=2166136261;for(const b of new TextEncoder().encode(s))h=Ma
 function wasmRender(req){const enc=new TextEncoder().encode(JSON.stringify(req)),p=WX.alloc(enc.length);
  new Uint8Array(WX.memory.buffer,p,enc.length).set(enc);const r=WX.render(p,enc.length);WX.dealloc(p,enc.length);
  const ptr=Number(r>>32n),len=Number(r&0xffffffffn),out=new TextDecoder().decode(new Uint8Array(WX.memory.buffer,ptr,len).slice());WX.dealloc(ptr,len);return JSON.parse(out)}
-function foldInfo(){FOLD.forEach(g=>{const f="fold-"+g;if(!I[f]&&I[g])I[f]={...I[g],label:(I[g].icon?I[g].icon+" ":"")+I[g].label+" · collapsed",_fold:g,in:[],out:[],parts:[],attachments:[]}})}
+function foldInfo(){FOLD.forEach(g=>["fold-"+g,"fold-"+g+":src"].forEach(f=>{if(!I[f]&&I[g])I[f]={...I[g],label:(I[g].icon?I[g].icon+" ":"")+I[g].label+" · collapsed",_fold:g,in:[],out:[],parts:[],attachments:[]}}))}
 let DENS="normal";
 function lineEnd(id){return !!I[id]&&I[id].kind!=="Source"&&I[id].kind!=="Container"&&!id.startsWith("fold-")}
 function relayout(){const r=wasmRender({model:MODEL,view:VIEW,hide:[],fold:FOLD,density:DENS,orientation:ORI});
@@ -859,7 +859,7 @@ render();
 "A line joins boxes only (document, data, program, operation), not sources or collapsed containers":"Лінія з’єднує лише рамки (документ, дані, програма, операція), не джерела й не згорнуті контейнери",
 "Cancelled":"Скасовано","New line":"Нова лінія","Connect":"З'єднати","Line label":"Підпис лінії","may be empty":"можна порожній",
 "To add a file, turn on «✎ Edit» and drop it on a box.":"Щоб додати файл, увімкніть «✎ Редагувати» і киньте його на рамку.",
-"Drop the file on a box or a source.":"Киньте файл на рамку або джерело.",
+"Drop the file on a box.":"Киньте файл на рамку.",
 "A line joins boxes only, not sources or collapsed containers":"Лінія з’єднує лише рамки, не джерела й не згорнуті контейнери",
 "Move":"Перенести","Take out":"Винести","Click to open the line":"Натисніть, щоб відкрити лінію",
 "From":"Звідки","To":"Куди","Edit the line":"Правка лінії","Choose a line.":"Оберіть лінію.","Expand all":"Розгорнути все",

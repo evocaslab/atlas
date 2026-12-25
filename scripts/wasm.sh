@@ -34,8 +34,9 @@ sha() {
 }
 
 # The engine's source files: every top-level module reachable from `bridge` through `crate::` paths, with its
-# submodule folder. A hand-written list went stale when new modules arrived. Reading every identifier after `crate::`
-# up to the next `;` can only add a file, never miss one.
+# submodule folder, and the scripts and styles there that `include_str!` compiles in. A hand-written list went stale
+# when new modules arrived. Reading every identifier after `crate::` up to the next `;` can only add a file, never
+# miss one.
 engine_sources() {
     local src=crates/diagram/src queue=bridge seen=' lib ' m files word
     echo "${src}/lib.rs"
@@ -47,6 +48,7 @@ engine_sources() {
         [[ -d "${src}/${m}" ]] && files="${files} $(find "${src}/${m}" -name '*.rs' -type f | tr '\n' ' ')"
         # shellcheck disable=SC2086 # the paths are this repo's module files, none with a space
         printf '%s\n' ${files}
+        [[ -d "${src}/${m}" ]] && find "${src}/${m}" \( -name '*.js' -o -name '*.css' \) -type f
         # shellcheck disable=SC2086
         for word in $(cat ${files} | grep -v '^[[:space:]]*//' | tr '\n' ' ' | grep -o 'crate::[^;]*' |
             grep -o '[a-z_][a-z0-9_]*' | sort -u || true); do

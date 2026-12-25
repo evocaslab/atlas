@@ -587,7 +587,9 @@ fn drop_source(line: &str, id: &str) -> Result<String, RenderError> {
         .map(|x| quote(x))
         .collect();
     let out = set_key(line, "sources", Some(&format!("[{}]", left.join(", "))))?;
-    if left.is_empty() && line.contains("role: collector") && !line.contains("unknown:") {
+    // Only a collector has sources, and `collector` is the role a box has when it names none.
+    let collector = get(line, "role").is_none_or(|r| r == "collector");
+    if left.is_empty() && collector && get(line, "unknown").as_deref() != Some("true") {
         return set_key(&out, "unknown", Some("true"));
     }
     Ok(out)

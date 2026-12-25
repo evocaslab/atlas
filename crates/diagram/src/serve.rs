@@ -491,9 +491,31 @@ fn put_edits(opts: &Options, body: &[u8]) -> Reply {
     let Ok(text) = std::str::from_utf8(body) else {
         return Reply::text("422 Unprocessable Entity", "not UTF-8");
     };
+    let before = std::fs::read_to_string(&opts.model).ok();
     match edits::Edits::parse(text).and_then(|e| merge::apply_edits(&opts.model, &e)) {
-        Ok(()) => Reply::text("200 OK", "ok"),
+        Ok(()) => {
+            if let Some(b) = before
+                && std::fs::read_to_string(&opts.model).is_ok_and(|now| now != b)
+            {
+                // A removed attachment deletes its file, so no saved text from before can come back.
+                if merge::files_present(&opts.model, &b) {
+                    record(b);
+                } else {
+                    forget_history();
+                }
+            }
+            Reply::text("200 OK", "ok")
+        }
         Err(e) => failure(&e),
+    }
+}
+
+/// Drop every undo and redo step.
+fn forget_history() {
+    for history in [&UNDO, &REDO] {
+        if let Ok(mut h) = history.lock() {
+            h.clear();
+        }
     }
 }
 

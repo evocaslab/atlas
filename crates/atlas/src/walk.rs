@@ -88,13 +88,25 @@ fn matches_key(id: &str, key: &str) -> bool {
     id == key || id.rsplit('.').next() == Some(key)
 }
 
-/// Strip the `[ ]` the arrow text puts around a guard.
+/// The guard between the `[ ]` of an arrow's text (`send [approved] / log` gives `approved`), else the whole text.
 fn bare(label: &str) -> &str {
-    label
-        .trim()
-        .trim_start_matches('[')
-        .trim_end_matches(']')
-        .trim()
+    let text = label.trim();
+    let Some(inner) = text
+        .find('[')
+        .and_then(|open| text.get(open.saturating_add(1)..))
+    else {
+        return text;
+    };
+    let mut depth = 0_usize;
+    for (i, c) in inner.char_indices() {
+        match c {
+            '[' => depth = depth.saturating_add(1),
+            ']' if depth == 0 => return inner.get(..i).unwrap_or(inner).trim(),
+            ']' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    text
 }
 
 /// The guard on an arrow's text; `numbered` drops the `1. ` a `pick: first` decision writes before it.
@@ -111,7 +123,8 @@ fn answers_to(label: &str, lower: &str, numbered: bool) -> bool {
     guard_of(label, numbered).to_lowercase().starts_with(lower)
 }
 
-/// The arrow an answer names: an exact guard, else the one guard that starts with it (`no` for `no: back to worker`).
+/// The arrow an answer names: an exact guard, else the one guard that starts with it (`no` for `no: back to worker`),
+/// else the one arrow whose whole text starts with it (its label).
 fn arrow_for<'a>(
     arrows: &[(&'a str, &'a str, bool)],
     want: &str,
@@ -122,8 +135,12 @@ fn arrow_for<'a>(
         .iter()
         .find(|a| guard_of(a.1, numbered).eq_ignore_ascii_case(want));
     let mut starts = arrows.iter().filter(|a| answers_to(a.1, &lower, numbered));
+    let mut labelled = arrows
+        .iter()
+        .filter(|a| a.1.trim().to_lowercase().starts_with(&lower));
     exact
         .or_else(|| starts.next().filter(|_| starts.next().is_none()))
+        .or_else(|| labelled.next().filter(|_| labelled.next().is_none()))
         .copied()
 }
 

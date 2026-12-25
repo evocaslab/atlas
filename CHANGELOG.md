@@ -13,6 +13,27 @@ All notable changes to this project are documented here. The format follows
   choice. In the library, `layout::PALETTE`, `layout::assign_auto_colours`, `colour::closest` and
   `Model::auto_colours` are new; code that builds a `Model` by hand sets the new field.
 
+### Changed
+- `check` and `check-tags` report `dangling-path` for a `paths:` glob that matches no file, not only for a missing
+  folder.
+- An edit that sends attachments for a source or a container is refused, and the page no longer offers them there; they
+  were dropped without a word.
+- The drift check counts `[target.*.dependencies]` and resolves renamed dependencies to the real package.
+- Library: `layout::Layout` has a `view_id` field.
+
+### Fixed
+- A page rendered with `--view` asks its layout engine for the view's id, not its title, so relayout works.
+- Saves made in a served page can be undone. A save that removes an attachment deletes its file and clears the history.
+- Deleting the last source of a box that names no `role` marks it `unknown`, and a box already `unknown: true` is left
+  alone.
+- Folding a container that holds both boxes and sources gives them two ids and a model that validates.
+- The wasm fingerprint covers the scripts and styles the engine compiles in.
+- Drift gives a file to the context with the narrowest matching path, and reads a dependency table whose header has a
+  comment.
+- `diff` reports a change in any field of an element, relation or view.
+- `walk` takes an answer for an arrow that has both a label and a guard.
+- Hovering or clicking around a trunk with several targets follows each of them.
+
 ## [0.2.0] - 2026-12-24
 
 ### Breaking changes

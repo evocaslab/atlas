@@ -162,6 +162,14 @@ fn apply_attachments(
     Ok(())
 }
 
+/// Only a box holds attachments: an edit that sends some for a source or a container is refused, never dropped.
+pub(crate) fn refuse_attachments(e: &ItemEdit, at: &str) -> Result<(), RenderError> {
+    if e.add_attachments.is_empty() && e.drop_attachments.is_empty() {
+        return Ok(());
+    }
+    Err(bad(format!("{at} cannot have attachments; only a box can")))
+}
+
 impl Edits {
     /// Apply the top-level `lang` and the `kinds` edits: each key is set, or cleared with `null`.
     fn apply_top_level(&self, model: &mut Model) -> Result<(), RenderError> {
@@ -250,6 +258,7 @@ impl Edits {
                         "source `{id}` is not in the model; remove its edit"
                     ))
                 })?;
+            refuse_attachments(e, &format!("source `{id}`"))?;
             set(&mut d.label, e.label.as_ref());
             set(&mut d.detail, e.detail.as_ref());
             set(&mut d.color, e.color.as_ref());
@@ -270,6 +279,7 @@ impl Edits {
                         "container `{id}` is not in the model; remove its edit"
                     ))
                 })?;
+            refuse_attachments(e, &format!("container `{id}`"))?;
             set(&mut g.label, e.label.as_ref());
             set(&mut g.detail, e.detail.as_ref());
             if let Some(v) = &e.icon {

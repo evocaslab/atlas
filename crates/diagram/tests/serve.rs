@@ -313,6 +313,22 @@ fn saved_page_edits_can_be_undone() {
     assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
 }
 
+/// The removed file is deleted from disk, so undo must not offer a text that names it.
+#[test]
+fn undo_stops_at_a_save_that_deleted_a_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = start(dir.path());
+    for edit in [
+        r#""add_attachments":[{"name":"note.txt","media":"text/plain","data":"aGk="}]"#,
+        r#""drop_attachments":["note.txt"]"#,
+    ] {
+        let body = format!(r#"{{"nodes":{{"plan":{{{edit}}}}}}}"#);
+        let (status, why) = call(&s, "PUT", "/edits", &body);
+        assert!(status.contains("200"), "{status} {why}");
+    }
+    assert!(call(&s, "POST", "/undo", "").0.contains("409"));
+}
+
 #[test]
 fn attachments_sent_for_a_source_are_refused_and_nothing_changes() {
     let dir = tempfile::tempdir().unwrap();
