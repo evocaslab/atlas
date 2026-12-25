@@ -219,7 +219,7 @@ fn pick(pairs: &[(&'static str, bool)]) -> Vec<&'static str> {
 fn element_fields(a: &Element, b: &Element) -> Vec<&'static str> {
     // Every field is named, so that a new one cannot be left out of the diff.
     let Element {
-        id: _,
+        id: _id,
         kind: a_kind,
         name: a_name,
         parent: a_parent,
@@ -243,7 +243,7 @@ fn element_fields(a: &Element, b: &Element) -> Vec<&'static str> {
         effect: a_effect,
     } = a;
     let Element {
-        id: _,
+        id: _id,
         kind: b_kind,
         name: b_name,
         parent: b_parent,
@@ -297,7 +297,7 @@ fn element_fields(a: &Element, b: &Element) -> Vec<&'static str> {
 fn relation_fields(a: &Relation, b: &Relation) -> Vec<&'static str> {
     // Every field is named, so that a new one cannot be left out of the diff.
     let Relation {
-        id: _,
+        id: _id,
         from: a_from,
         to: a_to,
         label: a_label,
@@ -318,7 +318,7 @@ fn relation_fields(a: &Relation, b: &Relation) -> Vec<&'static str> {
         smell: a_smell,
     } = a;
     let Relation {
-        id: _,
+        id: _id,
         from: b_from,
         to: b_to,
         label: b_label,
@@ -366,7 +366,7 @@ fn relation_fields(a: &Relation, b: &Relation) -> Vec<&'static str> {
 fn view_fields(a: &View, b: &View) -> Vec<&'static str> {
     // Every field is named, so that a new one cannot be left out of the diff.
     let View {
-        id: _,
+        id: _id,
         title: a_title,
         include: a_include,
         exclude: a_exclude,
@@ -387,7 +387,7 @@ fn view_fields(a: &View, b: &View) -> Vec<&'static str> {
         corner_radius: a_corner_radius,
     } = a;
     let View {
-        id: _,
+        id: _id,
         title: b_title,
         include: b_include,
         exclude: b_exclude,
