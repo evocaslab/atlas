@@ -298,6 +298,97 @@ fn drift_filters_by_context() {
 }
 
 #[test]
+fn a_file_belongs_to_the_context_with_the_narrowest_path() {
+    let dir = tempfile::tempdir().unwrap();
+    write_all(
+        dir.path(),
+        &[
+            ("lib/caller_one.py".into(), "import helper_beta\n".into()),
+            ("lib/pay/helper_beta.py".into(), "X = 1\n".into()),
+        ],
+    );
+    // The broad context sorts first.
+    let broad = "id: ctx.a\nkind: system\nname: A\ntags: [context]\nsources:\n  - {kind: folder, ref: lib}\npaths: [lib]\n";
+    let narrow = "id: ctx.b\nkind: system\nname: B\ntags: [context]\nsources:\n  - {kind: folder, ref: lib/pay}\npaths: [lib/pay]\n";
+    let (w, _) = load::load_texts(&[
+        (
+            "atlas.yaml".into(),
+            "format: atlas/0\nworkspace: t\n".into(),
+        ),
+        ("elements/ctx.a.yaml".into(), broad.into()),
+        ("elements/ctx.b.yaml".into(), narrow.into()),
+    ])
+    .unwrap();
+    let found = drift::scan(&w, dir.path());
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(
+        (found[0].from.as_str(), found[0].to.as_str()),
+        ("ctx.a", "ctx.b")
+    );
+}
+
+#[test]
+fn drift_reads_renamed_and_target_dependencies_under_a_commented_header() {
+    let dir = tempfile::tempdir().unwrap();
+    write_all(
+        dir.path(),
+        &[
+            (
+                "Cargo.toml".into(),
+                "[workspace.dependencies]\nshared = { package = \"delta\", path = \"crates/delta\" }\n".into(),
+            ),
+            (
+                "crates/alpha/Cargo.toml".into(),
+                concat!(
+                    "[package]\nname = \"alpha\"\n\n",
+                    "[dependencies] # runtime\n",
+                    "other = { package = \"beta\", path = \"../beta\" }\n",
+                    "shared.workspace = true\n\n",
+                    "[target.'cfg(unix)'.dependencies]\n",
+                    "gamma = { path = \"../gamma\" }\n\n",
+                    "[dev-dependencies]\n",
+                    "epsilon = { path = \"../epsilon\" }\n",
+                )
+                .into(),
+            ),
+            ("crates/beta/Cargo.toml".into(), "[package]\nname = \"beta\"\n".into()),
+            ("crates/gamma/Cargo.toml".into(), "[package]\nname = \"gamma\"\n".into()),
+            ("crates/delta/Cargo.toml".into(), "[package]\nname = \"delta\"\n".into()),
+            ("crates/epsilon/Cargo.toml".into(), "[package]\nname = \"epsilon\"\n".into()),
+        ],
+    );
+    let files: Vec<(String, String)> = std::iter::once((
+        "atlas.yaml".to_owned(),
+        "format: atlas/0\nworkspace: t\n".to_owned(),
+    ))
+    .chain(["alpha", "beta", "gamma", "delta", "epsilon"].map(|n| {
+        (
+            format!("elements/ctx.{n}.yaml"),
+            format!(
+                "id: ctx.{n}\nkind: system\nname: {n}\ntags: [context]\nsources:\n  - {{kind: crate, ref: {n}}}\npaths: [crates/{n}]\n"
+            ),
+        )
+    }))
+    .collect();
+    let (w, _) = load::load_texts(&files).unwrap();
+    let found = drift::scan(&w, dir.path());
+    let to: Vec<(&str, &[String])> = found
+        .iter()
+        .map(|c| (c.to.as_str(), c.evidence.as_slice()))
+        .collect();
+    let at = |line: usize| vec![format!("crates/alpha/Cargo.toml:{line}")];
+    let want = [
+        ("ctx.beta", at(5)),
+        ("ctx.delta", at(6)),
+        ("ctx.gamma", at(9)),
+    ];
+    assert_eq!(to.len(), want.len(), "{found:?}");
+    for ((id, evidence), (want_id, want_evidence)) in to.into_iter().zip(&want) {
+        assert_eq!((id, evidence), (*want_id, want_evidence.as_slice()));
+    }
+}
+
+#[test]
 fn drift_reads_cargo_dependencies_between_crates() {
     let dir = tempfile::tempdir().unwrap();
     write_all(

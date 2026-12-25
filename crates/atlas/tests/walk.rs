@@ -155,6 +155,54 @@ fn an_answer_that_matches_no_arrow_is_an_error() {
 }
 
 #[test]
+fn an_answer_names_the_guard_of_a_labelled_arrow() {
+    let labelled = |from: &str, to: &str, guard: &str| {
+        let (path, text) = relation(from, to, Some(guard));
+        (path, format!("{text}label: send\n"))
+    };
+    let w = ws(with_parent(vec![
+        element("f.start", "Request", "initial"),
+        element("f.ask", "Ready?", "decision"),
+        element("f.done", "Done", "final"),
+        element("f.stop", "Stop", "final"),
+        relation("f.start", "f.ask", None),
+        labelled("f.ask", "f.done", "approved"),
+        labelled("f.ask", "f.stop", "refused"),
+    ]));
+    let answers = |a: &str| walk::parse_answers(&[format!("ask={a}")]).unwrap();
+    let out = walk::walk(&w, "flow", &answers("approved")).unwrap();
+    assert_eq!(out.end, walk::End::Final("Done".into()), "{:?}", out.lines);
+    let err = walk::walk(&w, "flow", &answers("maybe")).unwrap_err();
+    assert!(
+        err.contains("approved") && err.contains("refused") && !err.contains(']'),
+        "{err}"
+    );
+}
+
+#[test]
+fn a_label_that_several_arrows_share_is_not_an_answer_for_else() {
+    let labelled = |to: &str, guard: &str| {
+        let (path, text) = relation("f.ask", to, Some(guard));
+        (path, format!("{text}label: send\n"))
+    };
+    let (path, text) = relation("f.ask", "f.hold", None);
+    let w = ws(with_parent(vec![
+        element("f.start", "Request", "initial"),
+        element("f.ask", "Ready?", "decision"),
+        element("f.done", "Done", "final"),
+        element("f.stop", "Stop", "final"),
+        element("f.hold", "Hold", "final"),
+        relation("f.start", "f.ask", None),
+        labelled("f.done", "approved"),
+        labelled("f.stop", "refused"),
+        (path, format!("{text}default: true\n")),
+    ]));
+    let answers = walk::parse_answers(&["ask=send".to_owned()]).unwrap();
+    let err = walk::walk(&w, "flow", &answers).unwrap_err();
+    assert!(err.contains("has no arrow `send`"), "{err}");
+}
+
+#[test]
 fn the_workflow_view_walks_gate_red_twice_then_green() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/samples/workflow");
     let (ws, _) = load::load(&dir).unwrap();

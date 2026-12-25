@@ -64,7 +64,7 @@
 "A line joins boxes only (document, data, program, operation), not sources or collapsed containers":"Лінія з’єднує лише рамки (документ, дані, програма, операція), не джерела й не згорнуті контейнери",
 "Cancelled":"Скасовано","New line":"Нова лінія","Connect":"З'єднати","Line label":"Підпис лінії","may be empty":"можна порожній",
 "To add a file, turn on «✎ Edit» and drop it on a box.":"Щоб додати файл, увімкніть «✎ Редагувати» і киньте його на рамку.",
-"Drop the file on a box or a source.":"Киньте файл на рамку або джерело.",
+"Drop the file on a box.":"Киньте файл на рамку.",
 "A line joins boxes only, not sources or collapsed containers":"Лінія з’єднує лише рамки, не джерела й не згорнуті контейнери",
 "Move":"Перенести","Take out":"Винести","Click to open the line":"Натисніть, щоб відкрити лінію",
 "From":"Звідки","To":"Куди","Edit the line":"Правка лінії","Choose a line.":"Оберіть лінію.","Expand all":"Розгорнути все",

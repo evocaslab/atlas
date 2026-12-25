@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use crate::drift::cargo_deps;
+use crate::drift::{cargo_deps, package_name};
 use crate::query::is_valid_id;
 use crate::tags::find_compose_files;
 
@@ -296,12 +296,14 @@ struct Model {
 
 fn add_crates(root: &Path, system: &str, ws: &str, used: &mut BTreeSet<String>, m: &mut Model) {
     let mut found: Vec<(String, String, Vec<String>)> = Vec::new();
+    let renames = crate::tags::workspace_renames(root);
     for dir in member_dirs(root) {
         let Ok(text) = fs::read_to_string(root.join(&dir).join("Cargo.toml")) else {
             continue;
         };
-        let (name, deps) = cargo_deps(&text);
-        let name = name.unwrap_or_else(|| dir.rsplit('/').next().unwrap_or(&dir).to_owned());
+        let deps = cargo_deps(&text, &renames);
+        let name = package_name(&text)
+            .unwrap_or_else(|| dir.rsplit('/').next().unwrap_or(&dir).to_owned());
         found.push((dir, name, deps.into_iter().map(|(d, _)| d).collect()));
     }
     let mut ids: BTreeMap<String, String> = BTreeMap::new();

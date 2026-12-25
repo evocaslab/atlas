@@ -317,6 +317,8 @@ pub struct Layout {
     pub title: String,
     /// View name shown under the title.
     pub view: String,
+    /// The id of that view (or [`crate::model::FULL_VIEW`]): what renders it again, as `view` may be a label.
+    pub view_id: String,
     /// Canvas width.
     pub width: i32,
     /// Canvas height.
@@ -1351,6 +1353,7 @@ fn finish(
             Kind::Operation,
         ]
         .map(|k| model.kind_legend(k)),
+        view_id: view.to_owned(),
         view: model
             .views
             .iter()

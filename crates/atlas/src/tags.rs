@@ -273,17 +273,24 @@ fn dependency_names(text: &str, renames: &BTreeMap<String, String>) -> Option<BT
                 .filter_map(|key| table.get(key)?.as_table())
         })
         .flatten()
-        .map(|(key, entry)| {
-            let inherited = entry.get("workspace").and_then(toml::Value::as_bool) == Some(true);
-            let from_root = renames.get(key).filter(|_| inherited).map(String::as_str);
-            package_of(entry).or(from_root).unwrap_or(key).to_owned()
-        })
+        .map(|(key, entry)| package_named(key, entry, renames))
         .collect();
     Some(names)
 }
 
+/// The package a dependency entry stands for: its own `package`, the workspace's when it is inherited, else its key.
+pub(crate) fn package_named(
+    key: &str,
+    entry: &toml::Value,
+    renames: &BTreeMap<String, String>,
+) -> String {
+    let inherited = entry.get("workspace").and_then(toml::Value::as_bool) == Some(true);
+    let from_root = renames.get(key).filter(|_| inherited).map(String::as_str);
+    package_of(entry).or(from_root).unwrap_or(key).to_owned()
+}
+
 /// The renamed entries of the root `[workspace.dependencies]`: key -> package.
-fn workspace_renames(root: &Path) -> BTreeMap<String, String> {
+pub(crate) fn workspace_renames(root: &Path) -> BTreeMap<String, String> {
     crate::init::root_manifest(root)
         .get("workspace")
         .and_then(|workspace| workspace.get("dependencies"))
@@ -347,7 +354,7 @@ fn stale_dependencies(ws: &Workspace, root: &Path, findings: &mut Vec<Finding>) 
         }
         let targets: BTreeSet<String> = to
             .iter()
-            .filter_map(|(_, text)| crate::drift::cargo_deps(text).0)
+            .filter_map(|(_, text)| crate::drift::package_name(text))
             .collect();
         if targets.is_empty()
             || from.iter().any(|(_, text)| {
@@ -370,6 +377,37 @@ fn stale_dependencies(ws: &Workspace, root: &Path, findings: &mut Vec<Finding>) 
             ),
         ));
     }
+}
+
+/// Each `paths:` entry must exist, and a glob must match a file. Returns how many entries were checked.
+fn dangling_paths(ws: &Workspace, root: &Path, findings: &mut Vec<Finding>) -> usize {
+    let mut checked = 0_usize;
+    for e in &ws.elements {
+        for p in &e.value.paths {
+            let pat = p.trim_end_matches('/');
+            let base = crate::drift::base_dir(pat);
+            checked += 1;
+            // A glob is only walked inside the repo, as the model's paths are not trusted: outside it, only its
+            // folder is looked for.
+            let walked = base.is_empty() || crate::drift::inside(root, base).is_some();
+            let missing = if pat.contains('*') && walked {
+                crate::drift::expand(root, p).is_empty()
+            } else {
+                !base.is_empty() && !root.join(base).exists()
+            };
+            if missing {
+                findings.push(Finding::error(
+                    Code::DanglingPath,
+                    &e.file,
+                    format!(
+                        "path `{p}` of `{}` points nowhere; fix it or remove it",
+                        e.value.id
+                    ),
+                ));
+            }
+        }
+    }
+    checked
 }
 
 /// Check every source tag of every element, then the `covers` patterns of the views.
@@ -450,23 +488,7 @@ pub fn check_tags(ws: &Workspace, opts: &TagOptions) -> TagReport {
         &mut findings,
     );
     stale_dependencies(ws, &opts.repo_root, &mut findings);
-    for e in &ws.elements {
-        for p in &e.value.paths {
-            let pat = p.trim_end_matches('/');
-            let base = crate::drift::base_dir(pat);
-            checked += 1;
-            if !base.is_empty() && !opts.repo_root.join(base).exists() {
-                findings.push(Finding::error(
-                    Code::DanglingPath,
-                    &e.file,
-                    format!(
-                        "path `{p}` of `{}` points nowhere; fix it or remove it",
-                        e.value.id
-                    ),
-                ));
-            }
-        }
-    }
+    checked += dangling_paths(ws, &opts.repo_root, &mut findings);
     findings
         .sort_by(|a, b| (&a.file, a.severity, &a.message).cmp(&(&b.file, b.severity, &b.message)));
     TagReport {

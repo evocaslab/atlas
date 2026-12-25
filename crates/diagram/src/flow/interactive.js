@@ -11,7 +11,8 @@
   if (svg.querySelector("g.node")) svg.classList.add("atlas-c4");
   var nid = function (n) { return n.getAttribute("data-atlas-id") || n.getAttribute("data-id"); };
   var efrom = function (e) { return e.getAttribute("data-from") || e.getAttribute("data-source"); };
-  var eto = function (e) { return e.getAttribute("data-to"); };
+  // A C4 trunk names all of its targets in one `data-to`, with spaces between.
+  var etos = function (e) { return (e.getAttribute("data-to") || "").split(/\s+/).filter(Boolean); };
   var byId = {};
   nodes.forEach(function (n) {
     n.classList.add("atlas-node");
@@ -140,7 +141,7 @@
   function same(l, e) {
     var a = l.getAttribute("data-atlas-id"), b = e.getAttribute("data-atlas-id");
     if (a && b) return a === b;
-    return l.getAttribute("data-from") === efrom(e) && l.getAttribute("data-to") === eto(e);
+    return l.getAttribute("data-from") === efrom(e) && etos(e).indexOf(l.getAttribute("data-to")) >= 0;
   }
   function onEdge(e, cls) {
     e.classList.add(cls);
@@ -153,10 +154,12 @@
     while (todo.length) {
       var i = todo.shift();
       edges.forEach(function (e) {
-        var a = dir > 0 ? efrom(e) : eto(e), b = dir > 0 ? eto(e) : efrom(e);
-        if (a !== i) return;
+        var from = efrom(e), tos = etos(e);
+        if (dir > 0 ? from !== i : tos.indexOf(i) < 0) return;
         if (lines.indexOf(e) < 0) lines.push(e);
-        if (!seen[b]) { seen[b] = 1; todo.push(b); }
+        (dir > 0 ? tos : [from]).forEach(function (b) {
+          if (!seen[b]) { seen[b] = 1; todo.push(b); }
+        });
       });
     }
     return { ids: Object.keys(seen), lines: lines };
@@ -179,22 +182,26 @@
       trace(down.ids, down.lines, "atlas-path", "atlas-down");
       tell("node", name(el), up.ids.length - 1, down.ids.length - 1);
       edges.forEach(function (e) {
-        var f = efrom(e), t = eto(e);
-        if (f === id || t === id) {
+        var f = efrom(e), tos = etos(e);
+        if (f === id || tos.indexOf(id) >= 0) {
           onEdge(e, "atlas-on");
-          var o = byId[f === id ? t : f];
-          if (o) o.classList.add("atlas-seen");
+          (f === id ? tos : [f]).forEach(function (i) { if (byId[i]) byId[i].classList.add("atlas-seen"); });
         }
       });
       el.classList.add("atlas-on");
       if (pinned) el.classList.add("atlas-sel");
     } else {
-      var f2 = efrom(el), t2 = eto(el), after = reach(t2, 1), before = reach(f2, -1);
+      var f2 = efrom(el), tos2 = etos(el), before = reach(f2, -1), after = {};
+      tos2.forEach(function (t) {
+        var r = reach(t, 1);
+        r.ids.forEach(function (i) { after[i] = 1; });
+        trace(r.ids, r.lines, "atlas-path", "atlas-down");
+      });
       trace(before.ids, before.lines, "atlas-path", "atlas-up");
-      trace(after.ids, after.lines, "atlas-path", "atlas-down");
-      tell("line", (byId[f2] ? name(byId[f2]) : f2) + " → " + (byId[t2] ? name(byId[t2]) : t2), before.ids.length - 1, after.ids.length - 1);
+      var label = function (i) { return byId[i] ? name(byId[i]) : i; };
+      tell("line", label(f2) + " → " + tos2.map(label).join(", "), before.ids.length - 1, Object.keys(after).length - tos2.length);
       onEdge(el, "atlas-on");
-      [f2, t2].forEach(function (i) { if (byId[i]) byId[i].classList.add("atlas-on"); });
+      [f2].concat(tos2).forEach(function (i) { if (byId[i]) byId[i].classList.add("atlas-on"); });
     }
   }
   function refresh() {
@@ -235,7 +242,7 @@
     if (!starts.length) {
       starts = nodes.filter(function (n) {
         var i = nid(n);
-        return !edges.some(function (e) { return eto(e) === i; });
+        return !edges.some(function (e) { return etos(e).indexOf(i) >= 0; });
       });
     }
     if (!starts.length && nodes.length) starts = [nodes[0]];
@@ -246,10 +253,12 @@
       out[k].n.forEach(function (n) {
         var i = nid(n);
         edges.forEach(function (e) {
-          var t = eto(e);
-          if (efrom(e) !== i || !byId[t]) return;
-          if (!seen[t]) { seen[t] = 1; next.push(byId[t]); }
-          if (next.indexOf(byId[t]) >= 0) arrows.push(e);
+          if (efrom(e) !== i) return;
+          etos(e).forEach(function (t) {
+            if (!byId[t]) return;
+            if (!seen[t]) { seen[t] = 1; next.push(byId[t]); }
+            if (next.indexOf(byId[t]) >= 0 && arrows.indexOf(e) < 0) arrows.push(e);
+          });
         });
       });
       if (next.length) out.push({ n: next, e: arrows });
@@ -541,8 +550,12 @@
     if (key === "ArrowUp" || key === "ArrowDown") return nodes[i + (key === "ArrowDown" ? 1 : -1)] || null;
     var out = key === "ArrowRight";
     if (!out && key !== "ArrowLeft") return null;
-    var hit = edges.filter(function (e) { return (out ? efrom(e) : eto(e)) === id && byId[out ? eto(e) : efrom(e)]; })[0];
-    return hit ? byId[out ? eto(hit) : efrom(hit)] : null;
+    var other = function (e) {
+      if (!out) return etos(e).indexOf(id) >= 0 ? efrom(e) : null;
+      return efrom(e) === id ? etos(e).filter(function (t) { return byId[t]; })[0] : null;
+    };
+    var hit = edges.filter(function (e) { return byId[other(e)]; })[0];
+    return hit ? byId[other(hit)] : null;
   }
   svg.addEventListener("keydown", function (ev) {
     var el = ev.target && ev.target.classList && ev.target.classList.contains("atlas-node") ? ev.target : null;

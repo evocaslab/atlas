@@ -587,7 +587,9 @@ fn drop_source(line: &str, id: &str) -> Result<String, RenderError> {
         .map(|x| quote(x))
         .collect();
     let out = set_key(line, "sources", Some(&format!("[{}]", left.join(", "))))?;
-    if left.is_empty() && line.contains("role: collector") && !line.contains("unknown:") {
+    // Only a collector has sources, and `collector` is the role a box has when it names none.
+    let collector = get(line, "role").is_none_or(|r| r == "collector");
+    if left.is_empty() && collector && get(line, "unknown").as_deref() != Some("true") {
         return set_key(&out, "unknown", Some("true"));
     }
     Ok(out)
@@ -1663,6 +1665,23 @@ mod tests {
             a.contains("sources: []") && a.contains("unknown: true"),
             "{a}"
         );
+    }
+
+    #[test]
+    fn deleting_the_only_source_marks_every_collector_unknown() {
+        // The default role, a quoted role as `add` writes it, and an explicit `unknown: false`.
+        let y = concat!(
+            "title: T\n",
+            "nodes:\n",
+            "  - {id: a, kind: source, label: \"A\", color: \"#112233\"}\n",
+            "  - {id: d, kind: document, label: \"D\", sources: [a]}\n",
+            "  - {id: e, kind: datum, role: \"collector\", label: \"E\", sources: [a]}\n",
+            "  - {id: f, kind: datum, role: collector, label: \"F\", sources: [a], unknown: false}\n",
+        );
+        let out = apply(y, &op(r#"{"op":"delete","id":"a"}"#)).unwrap();
+        assert_eq!(out.matches("unknown: true").count(), 3, "{out}");
+        let model = crate::model::Model::parse(&out).unwrap();
+        assert_eq!(crate::validate::validate(&model), vec![], "{out}");
     }
 
     #[test]

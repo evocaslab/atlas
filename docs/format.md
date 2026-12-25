@@ -225,7 +225,9 @@ fix. Just recipe: `just atlas-validate [dir]`; the default is the library sample
 
 Tag checks: `repo` (a manifest source, else the `repo-registry` lookup below), `crate` (`crates/<name>`), `folder`, `file`
 (`~/` expands to `$HOME`), `systemd-unit` (`units[].name` in `infra/services.yaml`), `compose-service` (compose files up
-to three levels deep). `table` and `symbol` are counted as not checkable yet.
+to three levels deep). `table` and `symbol` are counted as not checkable yet. Each `paths:` entry of an element must
+exist, and one with `*` must match a file, else `dangling-path`. `**/` needs at least one subfolder, and files in
+skipped folders do not count.
 
 `repo-registry` in `atlas.yaml` says where a `repo` tag that no manifest `sources` entry names is looked up: a list of
 paths relative to the repo root. A folder matches when it holds a subfolder `<ref>` (a checkout such as

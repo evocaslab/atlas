@@ -4,7 +4,8 @@
 //! A context owns the files and folders in its `paths:` (and the `crate` sources it carries). Two kinds of reference
 //! are read:
 //!
-//! - a Cargo dependency from a crate of one context on a crate of another (`[dependencies]` of its `Cargo.toml`);
+//! - a Cargo dependency from a crate of one context on a crate of another (`[dependencies]` and
+//!   `[target.*.dependencies]` of its `Cargo.toml`, under the real package name; dev and build ones do not count);
 //! - a file of one context that names a code file (`.py`, `.rs`, `.sh`) of another by its unique base name behind a
 //!   `/` or a quote (a path join, `include_str!`, `spec_from_file_location`), or that `import`s/`from`-imports a Python
 //!   module of another by its stem.
@@ -67,15 +68,25 @@ pub struct Coupling {
 pub fn scan(ws: &Workspace, root: &Path) -> Vec<Coupling> {
     let ctxs = context::contexts(ws);
     let ids: Vec<&str> = ctxs.iter().map(|c| c.value.id.as_str()).collect();
-    // Owned files: relative path -> context index (first claim wins).
-    let mut owner: BTreeMap<String, usize> = BTreeMap::new();
+    // Owned files: relative path -> (literal length of the claiming pattern, context index). The longest claim wins,
+    // as in `agent::locate`; a tie goes to the first context.
+    let mut claims: BTreeMap<String, (usize, usize)> = BTreeMap::new();
     for (i, c) in ctxs.iter().enumerate() {
         for p in &c.value.paths {
+            let len = p
+                .trim_end_matches('/')
+                .chars()
+                .filter(|c| *c != '*')
+                .count();
             for f in expand(root, p) {
-                owner.entry(f).or_insert(i);
+                let claim = claims.entry(f).or_insert((len, i));
+                if len > claim.0 {
+                    *claim = (len, i);
+                }
             }
         }
     }
+    let owner: BTreeMap<String, usize> = claims.into_iter().map(|(f, (_, i))| (f, i)).collect();
     let mut found: BTreeMap<(usize, usize), Vec<String>> = BTreeMap::new();
     crate_edges(ws, root, &mut found);
     file_refs(root, &owner, &mut found);
@@ -125,7 +136,7 @@ pub fn base_dir(pat: &str) -> &str {
 }
 
 /// Files under a `paths:` entry, relative to the root with `/` separators.
-fn expand(root: &Path, pattern: &str) -> Vec<String> {
+pub(crate) fn expand(root: &Path, pattern: &str) -> Vec<String> {
     let pat = pattern.trim_end_matches('/');
     let base = if pat.contains('*') || root.join(pat).is_dir() {
         base_dir(pat)
@@ -167,7 +178,7 @@ fn push_rel(root: &Path, file: &Path, out: &mut Vec<String>) {
 }
 
 /// The `[package] name` of a `Cargo.toml`, however TOML spells it.
-fn package_name(text: &str) -> Option<String> {
+pub(crate) fn package_name(text: &str) -> Option<String> {
     let manifest: toml::Table = text.parse().ok()?;
     manifest
         .get("package")?
@@ -176,32 +187,57 @@ fn package_name(text: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// `(package name, [(dependency name, line)])` of a `Cargo.toml`.
-pub(crate) fn cargo_deps(text: &str) -> (Option<String>, Vec<(String, usize)>) {
-    let mut section = "";
+/// Whether a table header's inner text is a normal dependency table (`dependencies`, or a target's).
+fn is_dependency_table(name: &str) -> bool {
+    name == "dependencies" || name.starts_with("target.") && name.ends_with(".dependencies")
+}
+
+/// The package each normal or target dependency key of a manifest stands for: its `package` (here, or in `renames`,
+/// the workspace's own, when inherited), else the key itself.
+fn packages_by_key(text: &str, renames: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let Ok(manifest) = text.parse::<toml::Table>() else {
+        return BTreeMap::new();
+    };
+    let targets = manifest
+        .get("target")
+        .and_then(toml::Value::as_table)
+        .into_iter()
+        .flat_map(|all| all.values().filter_map(toml::Value::as_table));
+    std::iter::once(&manifest)
+        .chain(targets)
+        .filter_map(|table| table.get("dependencies")?.as_table())
+        .flatten()
+        .map(|(key, entry)| (key.clone(), crate::tags::package_named(key, entry, renames)))
+        .collect()
+}
+
+/// `[(package depended on, line)]` of a `Cargo.toml`: its `[dependencies]` and `[target.*.dependencies]`.
+pub(crate) fn cargo_deps(text: &str, renames: &BTreeMap<String, String>) -> Vec<(String, usize)> {
+    let packages = packages_by_key(text, renames);
+    let mut in_table = false;
     let mut deps = Vec::new();
+    let mut push = |key: &str, line: usize| {
+        if let Some(package) = packages.get(key.trim().trim_matches(['"', '\''])) {
+            deps.push((package.clone(), line));
+        }
+    };
     for (i, line) in text.lines().enumerate() {
         let t = line.trim();
         if t.starts_with('[') {
-            section = t;
-            if let Some(dep) = t
-                .strip_prefix("[dependencies.")
-                .and_then(|d| d.strip_suffix(']'))
+            // A comment may follow the header.
+            let header = t.split('#').next().unwrap_or(t).trim_end();
+            let name = header.trim_start_matches('[').trim_end_matches(']');
+            in_table = is_dependency_table(name);
+            if let Some((table, key)) = name.rsplit_once('.')
+                && is_dependency_table(table)
             {
-                deps.push((dep.to_owned(), i + 1));
+                push(key, i + 1);
             }
-            continue;
-        }
-        let Some((key, _)) = t.split_once('=') else {
-            continue;
-        };
-        let key = key.trim();
-        if section == "[dependencies]" {
-            let dep = key.split('.').next().unwrap_or(key);
-            deps.push((dep.to_owned(), i + 1));
+        } else if in_table && let Some((key, _)) = t.split_once('=') {
+            push(key.split('.').next().unwrap_or(key), i + 1);
         }
     }
-    (package_name(text), deps)
+    deps
 }
 
 /// `root` joined with the model-given relative path `rel`, or `None` when `rel` could leave `root`: an absolute path,
@@ -239,15 +275,16 @@ fn crate_edges(ws: &Workspace, root: &Path, found: &mut BTreeMap<(usize, usize),
                 continue;
             };
             if let Ok(text) = fs::read_to_string(path) {
-                if let (Some(name), _) = cargo_deps(&text) {
+                if let Some(name) = package_name(&text) {
                     by_package.insert(name, i);
                 }
                 manifests.push((i, rel, text));
             }
         }
     }
+    let renames = crate::tags::workspace_renames(root);
     for (i, rel, text) in manifests {
-        for (dep, line) in cargo_deps(&text).1 {
+        for (dep, line) in cargo_deps(&text, &renames) {
             if let Some(&j) = by_package.get(&dep) {
                 found
                     .entry((i, j))

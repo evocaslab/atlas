@@ -99,14 +99,22 @@ fn former() -> (Pairs, Pairs) {
 /// Two Ukrainian spellings that shared one English text: `UK` keeps one of them.
 const MERGED: [(&str, &str); 2] = [("Іконка", "Icon"), ("З’єднати", "Connect")];
 
-/// Fragments of strings the flip rewrote (the English text is no longer glued from these pieces).
-const RETIRED: [&str; 2] = ["Тут збігається ", " ліній: натисніть, щоб обрати"];
+/// Former texts the page no longer says: fragments of strings the flip rewrote (the English text is no longer glued
+/// from these pieces), and the drop message from when a source could take a file.
+const RETIRED: [&str; 3] = [
+    "Тут збігається ",
+    " ліній: натисніть, щоб обрати",
+    "Киньте файл на рамку або джерело.",
+];
 
 #[test]
 fn every_former_en_pair_has_its_uk_entry() {
     let d = dictionary();
     let (whole, fragments) = former();
     for (uk, en) in &whole {
+        if RETIRED.contains(&uk.as_str()) {
+            continue;
+        }
         let got = d.whole.get(en);
         assert!(got.is_some(), "no UK entry for {en:?} (was {uk:?})");
         if MERGED.contains(&(uk.as_str(), en.as_str())) {

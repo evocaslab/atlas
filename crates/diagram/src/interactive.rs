@@ -120,6 +120,12 @@ mod tests {
     }
 
     #[test]
+    fn the_script_reads_a_trunk_with_several_targets_as_several_boxes() {
+        // `svg::trunk` writes `data-to="a b"`; used as one id it names no box.
+        assert!(SCRIPT.contains(r#"(e.getAttribute("data-to") || "").split(/\s+/)"#));
+    }
+
+    #[test]
     fn the_style_dims_paints_the_path_and_respects_print_and_motion() {
         for want in [
             "atlas-dim",

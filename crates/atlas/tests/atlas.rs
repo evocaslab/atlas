@@ -406,6 +406,18 @@ fn tags_that_point_nowhere_are_errors_with_the_element() {
 }
 
 #[test]
+fn a_path_glob_that_matches_no_file_is_an_error() {
+    let repo = repo_with_code();
+    let element = "id: s.extra\nkind: container\nname: X\nparent: s\npaths: [\"crates/deleted_*.rs\", \"missing_*.toml\", \"crates/re*\", \"compose*.yaml\", \"../no-such-atlas-folder/*.rs\"]\n";
+    let errs = errors(&run_tags(&tag_workspace(element), repo.path()).findings);
+    assert_eq!(errs.len(), 3, "{errs:?}");
+    assert!(errs.iter().any(|e| e.contains("crates/deleted_*.rs")));
+    assert!(errs.iter().any(|e| e.contains("missing_*.toml")));
+    // Outside the repo nothing is walked, but a missing folder is still reported.
+    assert!(errs.iter().any(|e| e.contains("no-such-atlas-folder")));
+}
+
+#[test]
 fn repo_tags_resolve_through_the_configured_registry() {
     let repo = tempfile::tempdir().unwrap();
     write(

@@ -59,6 +59,27 @@ fn csp_meta_is_the_first_element_of_the_head() {
     assert!(head.contains(evocaslab_atlas_diagram::html::CSP));
 }
 
+/// The page hands `VIEW` back to the wasm engine, which looks a view up by id, not by its label.
+#[test]
+fn a_named_view_page_asks_the_wasm_engine_for_the_view_id() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("page.html");
+    let status = Command::new(env!("CARGO_BIN_EXE_evocaslab-atlas-diagram"))
+        .args(["render"])
+        .arg(fixture())
+        .args(["--view", "management", "--format", "html", "-o"])
+        .arg(&out)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let page = std::fs::read_to_string(&out).unwrap();
+    assert!(page.contains("const VIEW=\"management\";"));
+    assert!(
+        page.contains("View: Management."),
+        "readers still see the label"
+    );
+}
+
 #[test]
 fn page_and_wasm_stay_within_the_size_budget() {
     let dir = tempfile::tempdir().unwrap();
