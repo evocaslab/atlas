@@ -4,7 +4,8 @@
 //! page and the wasm build draw what the command line draws. Two sources conflict when their lines meet in any view,
 //! orientation or density of the whole model ([`super::colour_clashes`] judges the same meetings). Colours written in
 //! the model are kept. The rest go by `DSatur` (the source whose neighbours use the most colours first, ties by file
-//! order), then by moves that raise the smallest distance between conflicting sources.
+//! order), backtracking for an assignment with no look-alike conflict (greedy when none is found), then by moves that
+//! raise the smallest distance between conflicting sources.
 
 use std::collections::BTreeSet;
 
@@ -19,6 +20,9 @@ use crate::validate::validate;
 pub const PALETTE: [&str; 8] = [
     "#3763AD", "#F75E13", "#C10B70", "#1896FC", "#8B1DF5", "#BE817C", "#8F592A", "#8A87C4",
 ];
+
+/// How many colourings of one source the search for a clear assignment tries before it gives up.
+const SEARCH_STEPS: u32 = 10_000;
 
 /// Indices of two sources whose lines meet, the lower one first.
 type Pairs = BTreeSet<(usize, usize)>;
@@ -42,7 +46,10 @@ pub fn assign(model: &mut Model) {
         .enumerate()
         .map(|(i, d)| (!free.contains(&i)).then(|| d.color.clone()))
         .collect();
-    dsatur(&mut colours, &free, &pairs);
+    let mut steps = SEARCH_STEPS;
+    if !clear(&mut colours, &free, &pairs, &mut steps) {
+        greedy(&mut colours, &free, &pairs);
+    }
     improve(&mut colours, &free, &pairs);
     for (division, colour) in model.divisions.iter_mut().zip(colours) {
         if let Some(colour) = colour {
@@ -105,33 +112,64 @@ fn apart(a: &str, b: &str) -> f64 {
     colour::closest(a, b).map_or(f64::INFINITY, |(d, _)| d)
 }
 
-fn dsatur(colours: &mut [Option<String>], free: &[usize], pairs: &Pairs) {
-    let mut left = free.to_vec();
-    while !left.is_empty() {
-        let saturation = |i: usize| {
-            neighbours(pairs, i)
-                .filter_map(|n| colours.get(n).and_then(Option::as_deref))
-                .collect::<BTreeSet<_>>()
-                .len()
-        };
-        let Some(next) = left
-            .iter()
-            .copied()
-            .max_by(|&a, &b| saturation(a).cmp(&saturation(b)).then(b.cmp(&a)))
-        else {
-            return;
-        };
-        left.retain(|&i| i != next);
-        let chosen = best_colour(colours, next, pairs);
-        if let Some(slot) = colours.get_mut(next) {
-            *slot = Some(chosen.to_owned());
-        }
+/// The source to colour next: the one whose neighbours use the most colours, ties by file order; then the rest.
+fn split_next(
+    colours: &[Option<String>],
+    left: &[usize],
+    pairs: &Pairs,
+) -> Option<(usize, Vec<usize>)> {
+    let saturation = |i: usize| {
+        neighbours(pairs, i)
+            .filter_map(|n| colours.get(n).and_then(Option::as_deref))
+            .collect::<BTreeSet<_>>()
+            .len()
+    };
+    let next = left
+        .iter()
+        .copied()
+        .max_by(|&a, &b| saturation(a).cmp(&saturation(b)).then(b.cmp(&a)))?;
+    Some((next, left.iter().copied().filter(|&i| i != next).collect()))
+}
+
+fn paint(colours: &mut [Option<String>], at: usize, colour: Option<&str>) {
+    if let Some(slot) = colours.get_mut(at) {
+        *slot = colour.map(str::to_owned);
     }
 }
 
-/// A colour that does not look like a neighbour's; among those an unused one, then the one furthest from the
-/// neighbours, then palette order.
-fn best_colour(colours: &[Option<String>], of: usize, pairs: &Pairs) -> &'static str {
+/// `DSatur` with backtracking: true once every source in `left` has a colour that looks like none of its neighbours'.
+/// Otherwise, or after `steps` sources tried, the colours are as they were. Without a dead end this is plain `DSatur`.
+fn clear(colours: &mut [Option<String>], left: &[usize], pairs: &Pairs, steps: &mut u32) -> bool {
+    let Some((next, rest)) = split_next(colours, left, pairs) else {
+        return true;
+    };
+    for (safe, candidate) in candidates(colours, next, pairs) {
+        if !safe || *steps == 0 {
+            break;
+        }
+        *steps -= 1;
+        paint(colours, next, Some(candidate));
+        if clear(colours, &rest, pairs, steps) {
+            return true;
+        }
+        paint(colours, next, None);
+    }
+    false
+}
+
+/// Plain `DSatur`: a look-alike colour where there is no other.
+fn greedy(colours: &mut [Option<String>], free: &[usize], pairs: &Pairs) {
+    let mut left = free.to_vec();
+    while let Some((next, rest)) = split_next(colours, &left, pairs) {
+        let chosen = candidates(colours, next, pairs).first().map(|&(_, c)| c);
+        paint(colours, next, chosen);
+        left = rest;
+    }
+}
+
+/// The palette for one source, best first, each with whether it looks like no neighbour's colour: those first, among
+/// them unused ones, then the furthest from the neighbours, then palette order.
+fn candidates(colours: &[Option<String>], of: usize, pairs: &Pairs) -> Vec<(bool, &'static str)> {
     let near = |candidate: &str| {
         neighbours(pairs, of)
             .filter_map(|n| colours.get(n).and_then(Option::as_deref))
@@ -145,22 +183,16 @@ fn best_colour(colours: &[Option<String>], of: usize, pairs: &Pairs) -> &'static
             .filter(|c| c.eq_ignore_ascii_case(candidate))
             .count()
     };
-    let rank = |candidate: &str| (near(candidate) >= colour::ALIKE, count_of(candidate));
-    let mut best = (PALETTE[0], rank(PALETTE[0]), near(PALETTE[0]));
-    for candidate in PALETTE.into_iter().skip(1) {
-        let (safe, taken) = rank(candidate);
-        let distance = near(candidate);
-        let (best_safe, fewest) = best.1;
-        let better = safe
-            .cmp(&best_safe)
-            .then(fewest.cmp(&taken))
-            .then(distance.total_cmp(&best.2))
-            .is_gt();
-        if better {
-            best = (candidate, (safe, taken), distance);
-        }
-    }
-    best.0
+    let mut ranked: Vec<(bool, usize, f64, &'static str)> = PALETTE
+        .into_iter()
+        .map(|c| {
+            let distance = near(c);
+            (distance >= colour::ALIKE, count_of(c), distance, c)
+        })
+        .collect();
+    // A stable sort: equal ones keep the palette order.
+    ranked.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(b.2.total_cmp(&a.2)));
+    ranked.into_iter().map(|r| (r.0, r.3)).collect()
 }
 
 /// The distances of all conflicting pairs, smallest first: the larger list in this order is the better picture.
