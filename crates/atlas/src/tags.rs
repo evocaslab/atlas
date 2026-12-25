@@ -387,10 +387,11 @@ fn dangling_paths(ws: &Workspace, root: &Path, findings: &mut Vec<Finding>) -> u
             let pat = p.trim_end_matches('/');
             let base = crate::drift::base_dir(pat);
             checked += 1;
-            // A glob is only walked inside the repo, as the model's paths are not trusted.
-            let missing = if pat.contains('*') {
-                (base.is_empty() || crate::drift::inside(root, base).is_some())
-                    && crate::drift::expand(root, p).is_empty()
+            // A glob is only walked inside the repo, as the model's paths are not trusted: outside it, only its
+            // folder is looked for.
+            let walked = base.is_empty() || crate::drift::inside(root, base).is_some();
+            let missing = if pat.contains('*') && walked {
+                crate::drift::expand(root, p).is_empty()
             } else {
                 !base.is_empty() && !root.join(base).exists()
             };

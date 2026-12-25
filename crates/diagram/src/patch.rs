@@ -1671,6 +1671,7 @@ mod tests {
     fn deleting_the_only_source_marks_every_collector_unknown() {
         // The default role, a quoted role as `add` writes it, and an explicit `unknown: false`.
         let y = concat!(
+            "title: T\n",
             "nodes:\n",
             "  - {id: a, kind: source, label: \"A\", color: \"#112233\"}\n",
             "  - {id: d, kind: document, label: \"D\", sources: [a]}\n",

@@ -390,11 +390,13 @@ fn named_files(model: &Path, text: &str) -> Vec<String> {
     out
 }
 
-/// Whether every stored file `text` names is still there, so the model could go back to it.
-pub(crate) fn files_present(model: &Path, text: &str) -> bool {
+/// The stored files `text` names that are there now.
+pub(crate) fn existing_files(model: &Path, text: &str) -> Vec<PathBuf> {
     named_files(model, text)
         .iter()
-        .all(|f| model.with_file_name(f).is_file())
+        .map(|f| model.with_file_name(f))
+        .filter(|f| f.is_file())
+        .collect()
 }
 
 /// Delete the stored files that the old text named and the new one does not.

@@ -188,7 +188,9 @@ fn decide<'a>(
     if let Some(&want) = unmatched.first() {
         // An answer that fits several guards is not an answer for `else`.
         let lower = want.to_lowercase();
-        let ambiguous = arrows.iter().any(|a| answers_to(a.1, &lower, numbered));
+        let ambiguous = arrows.iter().any(|a| {
+            answers_to(a.1, &lower, numbered) || a.1.trim().to_lowercase().starts_with(&lower)
+        });
         match fallback {
             Some(a) if taken.is_empty() && !ambiguous => taken.push(a),
             _ => return Err(no_arrow(decision, want, arrows)),

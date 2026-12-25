@@ -17,8 +17,9 @@ All notable changes to this project are documented here. The format follows
 - `check` and `check-tags` report `dangling-path` for a `paths:` glob that matches no file, not only for a missing
   folder.
 - An edit that sends attachments for a source or a container is refused, and the page no longer offers them there; they
-  were dropped without a word.
-- The drift check counts `[target.*.dependencies]` and resolves renamed dependencies to the real package.
+  were dropped without a word. An edits file saved before with such attachments is now refused: remove its
+  `add_attachments` and `drop_attachments` keys there.
+- The drift check and `atlas init` count `[target.*.dependencies]` and resolve renamed dependencies to the real package.
 - Library: `layout::Layout` has a `view_id` field.
 
 ### Fixed

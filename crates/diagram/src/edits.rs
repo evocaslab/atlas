@@ -167,7 +167,9 @@ pub(crate) fn refuse_attachments(e: &ItemEdit, at: &str) -> Result<(), RenderErr
     if e.add_attachments.is_empty() && e.drop_attachments.is_empty() {
         return Ok(());
     }
-    Err(bad(format!("{at} cannot have attachments; only a box can")))
+    Err(bad(format!(
+        "{at} cannot have attachments, only a box can; remove `add_attachments` and `drop_attachments` from its edit"
+    )))
 }
 
 impl Edits {

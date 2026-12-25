@@ -313,6 +313,23 @@ fn saved_page_edits_can_be_undone() {
     assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
 }
 
+/// Only a save that deletes a file ends the history: a name that had no file before the save does not.
+#[test]
+fn undo_survives_a_text_that_names_a_file_that_was_never_there() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = start(dir.path());
+    for edit in [
+        r#""detail":"kept in model-files/gone.txt""#,
+        r#""label":"Other name""#,
+    ] {
+        let body = format!(r#"{{"nodes":{{"plan":{{{edit}}}}}}}"#);
+        let (status, why) = call(&s, "PUT", "/edits", &body);
+        assert!(status.contains("200"), "{status} {why}");
+    }
+    let (status, why) = call(&s, "POST", "/undo", "");
+    assert!(status.contains("200"), "{status} {why}");
+}
+
 /// The removed file is deleted from disk, so undo must not offer a text that names it.
 #[test]
 fn undo_stops_at_a_save_that_deleted_a_file() {
