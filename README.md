@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="branding/generated/banner-dark.svg">
+  <img alt="atlas" src="branding/generated/banner.svg" width="96">
+</picture>
+
 # atlas
 
 atlas keeps a repo's architecture as YAML files next to the code, checks them against the code and draws diagrams,
