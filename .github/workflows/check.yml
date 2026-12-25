@@ -63,3 +63,31 @@ jobs:
           uvx prek@0.6.1 run --all-files --hook-stage pre-push
       - name: No fixer changed a file
         run: git diff --exit-code
+
+  # Runs this repo's own action.yml, as another repo would, on the three runner systems it ships a binary for.
+  action:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      # A release commit raises the version before its binaries exist, so CI names the last published release.
+      - name: Find the last release
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" >> "$GITHUB_OUTPUT"
+      # `$/` is this repository at the running commit (GitHub's self-repository syntax).
+      - uses: $/
+        with:
+          workspace: docs/architecture/dev-flow
+          version: ${{ steps.release.outputs.tag }}

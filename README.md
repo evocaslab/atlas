@@ -63,6 +63,22 @@ See [actor lanes and durations](docs/format.md#timeline).
 The tier boxes of the dev-flow view come from the elements' `limit`, `took` and `effect`
 ([format](docs/format.md#layout-of-a-workspace)).
 
+## Check a model in GitHub Actions
+
+The repo is also a composite action: it downloads the release binary, verifies its build attestation and runs
+`evocaslab-atlas check`, with no Rust build. Pin it by commit SHA; the job needs only `contents: read`.
+
+```yaml
+- uses: actions/checkout@<commit SHA of a checkout release>
+- uses: evocaslab/atlas@<commit SHA of a release tag>
+  with:
+    workspace: docs/atlas # the default
+```
+
+Inputs: `workspace`; `strict` (`"true"` fails on warnings too); `version` (a release tag such as `v0.2.0`; empty means
+the version of the pinned commit, never `latest`). Releases up to v0.2.0 were tagged before `action.yml` existed, so
+pin a later commit and set `version` until the next release.
+
 ## Use with AI agents
 
 The repo ships one agent skill, [skills/atlas/SKILL.md](skills/atlas/SKILL.md): how an agent reads the model before a

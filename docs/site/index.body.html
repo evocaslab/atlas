@@ -35,6 +35,9 @@ before it changes code. <code>query impact</code> lists everything a change to o
 <p>Validates, resolves the source tags against the repo and checks for undeclared couplings between contexts; one exit
 code, so it is one line in a hook or CI job:</p>
 <pre><code>evocaslab-atlas check docs/atlas --strict</code></pre>
+<p>On GitHub Actions the repo itself is the step: it runs the attested release binary, with no Rust build. Inputs are in
+the <a href="https://github.com/evocaslab/atlas#check-a-model-in-github-actions">README</a>.</p>
+<pre><code>- uses: evocaslab/atlas@&lt;commit SHA&gt;</code></pre>
 <h3 id="agent-reads">Let an agent read the model first <a class="anchor" href="#agent-reads" aria-label="Link to this section">#</a></h3>
 <pre><code>evocaslab-atlas summary lib-containers crates/atlas/tests/samples/library
 evocaslab-atlas agent-help</code></pre>
