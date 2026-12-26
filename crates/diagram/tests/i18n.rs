@@ -162,7 +162,7 @@ fn page(lang: &str) -> String {
 /// The static markup of the page controls: the toolbar to the canvas, and the panels after it.
 fn controls(page: &str) -> String {
     let body = page.split_once("<body>").unwrap().1;
-    let (bar, rest) = body.split_once("<div id=\"d\"").unwrap();
+    let (bar, rest) = body.split_once("<main>").unwrap();
     let after = rest.split_once("<div id=\"tbl\"").unwrap().1;
     let after = after.split_once("<script>").unwrap().0;
     format!("{bar}<div id=\"tbl\"{after}")
@@ -273,6 +273,35 @@ fn golden_page_uk_shows_ukrainian_after_the_pass() {
         );
     }
     assert!(done.contains(&"Масштаб, фільтри й контейнери".to_owned()));
+}
+
+/// The language button is skipped by the pass (its text is a language code), so the script asks `tr` for its name.
+#[test]
+fn the_names_of_symbol_buttons_follow_the_page_language() {
+    let script = read(&manifest().join("src/i18n.js"));
+    assert_eq!(script.matches("wlN()").count(), 2, "on both switches");
+    let names = [
+        "Canvas language: as the app",
+        "Canvas language: UK",
+        "Canvas language: EN",
+        "Layout warnings: 3",
+        "Undo the last YAML change",
+        "Redo the last YAML change",
+    ];
+    let Some(done) = node_translate(&names.map(str::to_owned)) else {
+        return;
+    };
+    assert_eq!(
+        done,
+        [
+            "Мова полотна: як у застосунку",
+            "Мова полотна: UK",
+            "Мова полотна: EN",
+            "Попередження розкладки: 3",
+            "Скасувати останню зміну YAML",
+            "Повернути останню зміну YAML",
+        ]
+    );
 }
 
 #[test]

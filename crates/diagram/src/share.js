@@ -98,6 +98,7 @@ function setWarn(list) {
   b.hidden = !WARNS.length;
   b.textContent = "⚠ " + WARNS.length;
   b.title = "Layout warnings: " + WARNS.length;
+  b.setAttribute("aria-label", b.title);
   if (P.dataset.k === "_warn") { if (WARNS.length) showWarn(); else closePanel(); }
 }
 function showWarn() {
