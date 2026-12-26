@@ -241,7 +241,7 @@ pub(crate) fn tidy(path: &str) -> &str {
 }
 
 /// The folder a `crate` source means: the ref itself, or its folder under `crates/`.
-fn crate_dir(root: &Path, reference: &str) -> String {
+pub(crate) fn crate_dir(root: &Path, reference: &str) -> String {
     let reference = tidy(reference);
     let under = format!("crates/{reference}");
     if root.join(&under).join("Cargo.toml").is_file() {

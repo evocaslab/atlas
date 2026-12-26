@@ -161,7 +161,8 @@ fn view_content(ws: &Workspace, id: &str) -> Content {
         .elements
         .iter()
         .map(|e| &e.value)
-        .filter(|e| members.contains(e.id.as_str()))
+        // a timeline also shows the elements its steps name
+        .filter(|e| members.contains(e.id.as_str()) || v.value.steps.iter().any(|s| s.element == e.id))
         .cloned()
         .collect();
     elements.sort_by(|a, b| a.id.cmp(&b.id));

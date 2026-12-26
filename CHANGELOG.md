@@ -23,6 +23,8 @@ All notable changes to this project are documented here. The format follows
 - Library: `layout::Layout` has a `view_id` field.
 
 ### Fixed
+- `diff` lists a timeline view as changed when an element named only by its steps changes.
+- `drift` reads a `crate` source that is a folder at the root or a top folder, not only one under `crates/`.
 - A page rendered with `--view` asks its layout engine for the view's id, not its title, so relayout works.
 - Saves made in a served page can be undone. A save that removes an attachment deletes its file and clears the history.
 - Deleting the last source of a box that names no `role` marks it `unknown`, and a box already `unknown: true` is left
