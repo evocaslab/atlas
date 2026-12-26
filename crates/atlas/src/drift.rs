@@ -265,11 +265,7 @@ fn crate_edges(ws: &Workspace, root: &Path, found: &mut BTreeMap<(usize, usize),
             .iter()
             .filter(|s| s.kind == SourceKind::Crate)
         {
-            let dir = if s.reference.contains('/') {
-                s.reference.clone()
-            } else {
-                format!("crates/{}", s.reference)
-            };
+            let dir = crate::tags::crate_dir(root, &s.reference);
             let rel = format!("{dir}/Cargo.toml");
             let Some(path) = inside(root, &rel) else {
                 continue;
