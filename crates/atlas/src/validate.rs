@@ -75,7 +75,7 @@ fn manifest(ws: &Workspace, out: &mut Vec<Finding>) {
     if m.draft {
         out.push(Finding::note(Code::DraftModel,
             "atlas.yaml",
-            "draft: true; this model was drafted by `atlas init` from the code, so check it and remove `draft: true` once a human confirms it",
+            "draft: true; this model was drafted by `evocaslab-atlas init` from the code, so check it and remove `draft: true` once a human confirms it",
         ));
     }
     let mut seen = BTreeSet::new();

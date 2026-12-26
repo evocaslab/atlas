@@ -23,6 +23,7 @@ All notable changes to this project are documented here. The format follows
 - Library: `layout::Layout` has a `view_id` field.
 
 ### Fixed
+- The messages of `init`, `validate` and the exports name the command as it is installed, `evocaslab-atlas`.
 - `diff` lists a timeline view as changed when an element named only by its steps changes.
 - `drift` reads a `crate` source that is a folder at the root or a top folder, not only one under `crates/`.
 - A page rendered with `--view` asks its layout engine for the view's id, not its title, so relayout works.
