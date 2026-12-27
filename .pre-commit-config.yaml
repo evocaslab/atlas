@@ -39,7 +39,7 @@ repos:
       - id: zizmor
   # The repo dossier (dossier.yaml): the documents that explain this repo exist and match it.
   - repo: https://github.com/evocaslab/dossier
-    rev: 862b649525e87a2fe2a96c5c68a995b31f461c16 # frozen: v0.7.0
+    rev: 5973e4261d9111ed0c46fdd5fa2c02802920d339 # frozen: archive/superseded/dependabot-github_actions-astral-sh-setup-uv-10.4.0
     hooks:
       - id: dossier
         # The hook skips `boundaries` by default; dossier.yaml declares it, so run every check.
