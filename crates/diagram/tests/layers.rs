@@ -206,7 +206,8 @@ fn layers_follow_the_longest_path_and_break_the_cycle() {
             g.rect.x < r.x
                 && r.x + r.w < g.rect.x + g.rect.w
                 && g.rect.y < r.y
-                && r.y + r.h < g.rect.y + g.rect.h
+                && r.y + r.h < g.rect.y + g.rect.h,
+            "{id} outside the frame"
         );
     }
     // The small key: the shapes in use and the flow line only.

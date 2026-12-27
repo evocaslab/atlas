@@ -224,7 +224,7 @@ fn the_ukrainian_pass_covers_every_control_text_of_the_markup() {
             }
             let whole = d.whole.contains_key(&t);
             let glued = d.fragments.iter().any(|(e, _)| t.contains(e.as_str()));
-            assert!(whole || glued, "no Ukrainian for {t:?}");
+            assert!(whole || glued, "{lang:?}: no Ukrainian for {t:?}");
         }
     }
 }
