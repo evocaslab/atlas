@@ -24,6 +24,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 - The messages of `init`, `validate` and the exports name the command as it is installed, `evocaslab-atlas`.
+- `context-map --write` and `failures --write` replace the page in one step, so a crash or a full disk no longer
+  leaves a hand-written page half written. A read-only page is refused.
+- A missing `atlas.yaml` says to run `evocaslab-atlas init`; `--help` ends with an example.
 - `diff` lists a timeline view as changed when an element named only by its steps changes.
 - `drift` reads a `crate` source that is a folder at the root or a top folder, not only one under `crates/`.
 - A page rendered with `--view` asks its layout engine for the view's id, not its title, so relayout works.

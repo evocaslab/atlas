@@ -74,7 +74,12 @@ JSON contract (every `--json`):
 
 /// Architecture model as files: validate it, check it against the code, export it.
 #[derive(Debug, Parser)]
-#[command(name = "evocaslab-atlas", version = env!("ATLAS_VERSION"), about)]
+#[command(
+    name = "evocaslab-atlas",
+    version = env!("ATLAS_VERSION"),
+    about,
+    after_help = "Example, in the root of a repo:\n  evocaslab-atlas init\n  evocaslab-atlas check\n  evocaslab-atlas render overview -o overview.svg"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -731,7 +736,7 @@ fn run_context_map(
     let text = std::fs::read_to_string(page).map_err(|e| format!("{}: {e}", page.display()))?;
     if args.write {
         let fresh = context::write_doc(&ws, &text)?;
-        std::fs::write(page, fresh).map_err(|e| format!("{}: {e}", page.display()))?;
+        crate::save::replace(page, &fresh).map_err(|e| format!("{}: {e}", page.display()))?;
         writeln!(out, "{}", page.display()).map_err(|e| e.to_string())?;
         return Ok(ExitCode::SUCCESS);
     }
@@ -760,7 +765,7 @@ fn run_failures(
     let text = std::fs::read_to_string(page).map_err(|e| format!("{}: {e}", page.display()))?;
     if args.write {
         let fresh = failures::write_doc(&ws, &text)?;
-        std::fs::write(page, fresh).map_err(|e| format!("{}: {e}", page.display()))?;
+        crate::save::replace(page, &fresh).map_err(|e| format!("{}: {e}", page.display()))?;
         writeln!(out, "{}", page.display()).map_err(|e| e.to_string())?;
         return Ok(ExitCode::SUCCESS);
     }
