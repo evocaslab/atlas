@@ -570,8 +570,14 @@ fn export_of_an_unknown_view_lists_the_known_ones() {
 fn every_sample_exports_in_both_formats() {
     for name in ["library", "shop", "notes"] {
         let ws = load_sample(name);
-        assert!(export::mermaid(&ws, None).unwrap().contains("flowchart"));
-        assert!(export::likec4(&ws, None).unwrap().contains("views {"));
+        assert!(
+            export::mermaid(&ws, None).unwrap().contains("flowchart"),
+            "{name}: mermaid"
+        );
+        assert!(
+            export::likec4(&ws, None).unwrap().contains("views {"),
+            "{name}: likec4"
+        );
     }
 }
 
@@ -669,13 +675,13 @@ fn assert_diagram_renders(text: &str) -> evocaslab_atlas_diagram::model::Model {
 fn every_sample_view_exports_to_a_diagram_model_that_validates_and_renders() {
     for name in ["library", "notes", "shop"] {
         let ws = load_sample(name);
-        assert_eq!(ws.views.len(), 1);
+        assert_eq!(ws.views.len(), 1, "{name}");
         for view in &ws.views {
             let (text, _) = export::diagram_model(&ws, &view.value.id).unwrap();
             let again = export::diagram_model(&ws, &view.value.id).unwrap().0;
-            assert_eq!(text, again, "deterministic");
+            assert_eq!(text, again, "{name}: deterministic");
             let model = assert_diagram_renders(&text);
-            assert!(!model.nodes.is_empty());
+            assert!(!model.nodes.is_empty(), "{name}");
         }
     }
 }

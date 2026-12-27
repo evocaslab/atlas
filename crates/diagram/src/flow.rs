@@ -1462,7 +1462,7 @@ mod tests {
                 edges: [chart.edges.clone(), vec![edge("n", "dead", "")]].concat(),
                 ..chart.clone()
             });
-            assert_eq!(repeated_attributes(&svg), Vec::<String>::new());
+            assert_eq!(repeated_attributes(&svg), Vec::<String>::new(), "{theme:?}");
         }
     }
 
