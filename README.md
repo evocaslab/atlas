@@ -129,6 +129,12 @@ Generated from `needs.yaml` (`needs render`).
 | `claude` (tool) | develop | optional | Claude Code is the agent that works in this repo |
 <!-- needs:end -->
 
+## How this is built
+
+Most of this code and documentation is written by AI coding agents (Claude Code and others) under the maintainer's
+direction. Changes pass the repository's automated checks before they land: tests, lints and secret scans. Dependency
+checks run nightly. Not every line is reviewed by a person. The working rules are in [AGENTS.md](AGENTS.md).
+
 ## License
 
 Code, schemas and examples: either of the Apache License 2.0 (`LICENSE-APACHE`) or the MIT license (`LICENSE-MIT`), at
