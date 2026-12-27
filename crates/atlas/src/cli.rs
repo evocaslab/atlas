@@ -563,7 +563,7 @@ fn run_init(args: &InitArgs, out: &mut dyn Write) -> Result<ExitCode, String> {
     init::write(&target, &files, args.force)?;
     writeln!(
         out,
-        "atlas init: wrote {} files to {} (draft: true); run `atlas check {}` and review the model",
+        "atlas init: wrote {} files to {} (draft: true); run `evocaslab-atlas check {}` and review the model",
         files.len(),
         target.display(),
         target.display()
@@ -663,7 +663,7 @@ fn load_checked(dir: &Path, err: &mut dyn Write) -> Result<Workspace, String> {
             writeln!(err, "{f}").unwrap_or_default();
         }
         return Err(
-            "the workspace has errors; run `atlas validate` and fix them before exporting"
+            "the workspace has errors; run `evocaslab-atlas validate` and fix them before exporting"
                 .to_owned(),
         );
     }

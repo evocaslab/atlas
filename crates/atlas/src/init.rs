@@ -493,7 +493,7 @@ pub fn draft(root: &Path, workspace: &str) -> Result<Vec<(String, String)>, Stri
         tech: None,
         sources: vec![("folder", ".".to_owned())],
         description: Some(
-            "Drafted by `atlas init`: check the names, kinds and relations, then remove `draft: true` from atlas.yaml."
+            "Drafted by `evocaslab-atlas init`: check the names, kinds and relations, then remove `draft: true` from atlas.yaml."
                 .to_owned(),
         ),
     });
