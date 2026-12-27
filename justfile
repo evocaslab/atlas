@@ -49,7 +49,7 @@ q-deny:
 q-browser browser='chromium':
     ./scripts/q-browser.sh "$@"
 
-# Ommascan static scan (Semgrep, osv, gitleaks); needs `ommascan` on PATH and OMMASCAN_RULES set to its rules directory
+# Ommascan static scan (Semgrep, osv, gitleaks); needs `ommascan` on PATH and OMMASCAN_RULES (its rules)
 [group('quality')]
 q-ommascan:
     OMMASCAN_SEMGREP="${OMMASCAN_SEMGREP:-uvx --from semgrep semgrep}" ommascan scan static . --rules "${OMMASCAN_RULES:?set OMMASCAN_RULES to the ommascan rules directory}" --fail-on medium

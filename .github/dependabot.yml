@@ -2,6 +2,20 @@
 # release (the cooldown); security updates bypass it.
 version: 2
 updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -24,6 +38,8 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+      exclude:
+        - "https://github.com/evocaslab/dossier"
     groups:
       minor-and-patch:
         applies-to: version-updates
