@@ -5,68 +5,69 @@
 
 # atlas
 
-atlas keeps a repo's architecture as YAML files next to the code, checks them against the code and draws diagrams,
-for teams that develop with AI agents.
+For teams whose architecture diagrams drift from the code. atlas keeps a repo's architecture as YAML files next to the
+code, fails a check when the files name something the code no longer has, and draws the diagrams from them. A coding
+agent can read the same files before it changes the code.
 
-Status: experimental. First release [v0.1.0](https://github.com/evocaslab/atlas/releases/tag/v0.1.0); the format is
-`atlas/0` and may still change, and the crates are not published to a registry.
+Status: experimental. The latest release is [v0.2.0](https://github.com/evocaslab/atlas/releases/tag/v0.2.0); the
+format is `atlas/0` and may still change. Nothing is on crates.io, PyPI or npm yet.
 
-- **What.** A text model of elements and relations (format `atlas/0`), validated against the real repo and exported to
-  diagrams (SVG, one-file HTML, Mermaid, LikeC4).
-- **Why.** An agent reads the model before it changes the code, and a check is meant to fail when the model and the
-  code drift apart (not wired into a gate yet; see [docs/format.md](docs/format.md#not-done)).
-- **Docs.** <https://docs.evocaslab.com/atlas/>: install, a first run with real output, tasks and the CLI reference
-  (built from `docs/` by `just docs-site`).
-- **How.** `cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas`, then
-  `evocaslab-atlas validate docs/atlas`.
+Docs: <https://docs.evocaslab.com/atlas/>, with a first run, tasks and the CLI reference.
 
-The code is in `crates/`: `crates/atlas` (the CLI and library),
-`crates/diagram` (the diagram model, layout and renderer) and `crates/diagram-wasm` (the layout engine for the
-interactive page) ([extraction plan](docs/extraction.md)). Name: `atlas`, for now (R-2611251529-8a7d; the
-maintainer may still rename it). Public package names carry the umbrella prefix:
-`evocaslab-atlas` on crates.io and PyPI, `@evocaslab/atlas` on npm. The binary (command) is `evocaslab-atlas`
-(R-2611251919-6aa1; it avoids Ariga's `atlas` CLI); it is one value in [branding/brand.config.json](branding/brand.config.json).
-The mark is
-chosen (`branding/`). The history before 2026-11-25 is kept in a private archive repo.
+## Install
+
+Take the archive for your system from the [release page](https://github.com/evocaslab/atlas/releases/tag/v0.2.0):
+Linux (gnu or musl) and macOS on x86-64 and arm64, Windows on x86-64. On Linux x86-64:
+
+```bash
+base=https://github.com/evocaslab/atlas/releases/download/v0.2.0
+name=evocaslab-atlas-x86_64-unknown-linux-gnu-v0.2.0
+curl -fLO "$base/$name.tar.gz"
+curl -fLO "$base/SHA256SUMS"
+sha256sum --ignore-missing -c SHA256SUMS
+tar -xzf "$name.tar.gz"
+install -Dm755 "$name/evocaslab-atlas" ~/.local/bin/evocaslab-atlas
+evocaslab-atlas --version
+```
+
+Or build the newest code with Rust:
+`cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas`. The command is `evocaslab-atlas`,
+not `atlas`, which is Ariga's database tool.
 
 ## Quick start
 
-Install the CLI (needs Rust), then draft a model of your repo and check it. Run the last two commands in your repo's
-root; they use `docs/atlas`. `init` drafts from Cargo workspace members, compose services and `CREATE TABLE`
-statements; a repo with none of these needs a model written by hand ([format](docs/format.md)).
+Run this in the root of your repo. `init` drafts a model in `docs/atlas` from Cargo workspace members, Compose services
+and `CREATE TABLE` statements; a repo with none of these needs a model written by hand ([format](docs/format.md)).
 
 ```bash
-cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas
-evocaslab-atlas init
-evocaslab-atlas validate
+evocaslab-atlas init                             # writes docs/atlas
+evocaslab-atlas check                            # exit 1 when the model and the code disagree
+evocaslab-atlas render overview -o overview.svg  # draws the view docs/atlas/views/overview.yaml
 ```
 
-| Goal | Command | Needs |
-| --- | --- | --- |
-| Read the format and the CLI | [docs/format.md](docs/format.md) | nothing |
-| Install the CLI | `cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas` | Rust (`cargo`) |
-| Validate the sample model | `just atlas-validate` (or `cargo run -p evocaslab-atlas -- validate crates/atlas/tests/samples/library`) | `cargo` |
-| Validate your repo's model | `evocaslab-atlas validate docs/atlas` | the CLI |
-| Draw the [dev-flow timeline](docs/architecture/dev-flow/timeline.svg) | `evocaslab-atlas render timeline docs/architecture/dev-flow --format svg -o docs/architecture/dev-flow/timeline.svg` | the CLI |
-| Draw a view as SVG or one-file HTML | `evocaslab-atlas render <view> docs/atlas -o view.html` (a long chain: `--wrap 16:9` for a slide, `--wrap 9:16` for a phone; several on one page: `--format svg --id-prefix`, boxes as links: `--links <kind>`) | the CLI |
-| Build the [docs site](https://docs.evocaslab.com/atlas/) into `_site/` (`just docs-site-check` fails on a script, inline style or broken link) | `just docs-site` | `uv` |
-| Check this repo (the gate: prek hooks on all files) | `just q-check` | `just`, `prek`, `uv`, `cargo` |
-| Tag a release (`push` publishes it) | `just release <version> [push]` | `just`, `git`, the gate's tools |
-| Rebuild the page's layout engine after a change in `crates/diagram-wasm` | `just wasm-build` | `wasm-opt` (binaryen) |
+For a Compose file with the services `api` and `db`, `check` prints:
 
-+ [Words: model vs renderer](docs/boundaries.md): what each shared word means in each context.
+```text
+atlas check ok: workspace shop: 3 elements, 1 relations, 1 views; 3 tags resolved, 0 not checkable; ...
+```
+
+Take the Compose file away and it fails, one line per element:
+
+```text
+error: elements/shop.api.yaml: compose-service `api`: no compose file found under ...
+```
+
+`render <view> docs/atlas -o view.html` writes one HTML file instead of an SVG. A long chain folds with `--wrap 16:9` for
+a slide or `--wrap 9:16` for a phone.
+
+## Read more
+
 + [Format](docs/format.md): the `atlas/0` model and the CLI (`validate`, `check-tags`, `check`, `init`, `query`, `summary`, `diff`, `render`, `export mermaid|plantuml|likec4|diagram`, `agent-help`).
++ [Words: model vs renderer](docs/boundaries.md): what each shared word means in each context.
 + [Architecture](docs/architecture.md) and [user stories](docs/user-stories.md): the parts and who uses them.
 + [Branding](branding/README.md): node-map mark, animated mark, colours, type; [brand book](docs/brand.md) and [brand.yaml](branding/brand.yaml).
 + [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md). CI runs the gate on every pull request:
   [![check](https://github.com/evocaslab/atlas/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/evocaslab/atlas/actions/workflows/check.yml).
-
-The `diagrams` hook regenerates the [timeline](docs/architecture/dev-flow/views/timeline.yaml) SVG when the
-model changes; after a renderer change, `cargo test` fails until you run the command above. Stage the
-refreshed SVG with the change. Its example times are illustrative.
-See [actor lanes and durations](docs/format.md#timeline).
-The tier boxes of the dev-flow view come from the elements' `limit`, `took` and `effect`
-([format](docs/format.md#layout-of-a-workspace)).
 
 ## Check a model in GitHub Actions
 
@@ -95,6 +96,20 @@ agent's skills directory (for Claude Code, `.claude/skills/`) to use it. This re
 output (`query`, `diff`, `validate`, `check-tags`, `check`) is one object with a `schema_version` key (now `1`; a removed
 or renamed key raises it). The three checks list their findings in it as `diagnostics`
 ([format](docs/format.md#findings-as-json)).
+
+## Work on this repo
+
+| Goal | Command | Needs |
+| --- | --- | --- |
+| Validate the sample model | `just atlas-validate` (or `cargo run -p evocaslab-atlas -- validate crates/atlas/tests/samples/library`) | `cargo` |
+| Draw the [dev-flow timeline](docs/architecture/dev-flow/timeline.svg) | `evocaslab-atlas render timeline docs/architecture/dev-flow --format svg -o docs/architecture/dev-flow/timeline.svg` | the CLI |
+| Build the [docs site](https://docs.evocaslab.com/atlas/) into `_site/` (`just docs-site-check` fails on a script, inline style or broken link) | `just docs-site` | `uv` |
+| Check this repo (the gate: prek hooks on all files) | `just q-check` | `just`, `prek`, `uv`, `cargo` |
+| Tag a release (`push` publishes it) | `just release <version> [push]` | `just`, `git`, the gate's tools |
+| Rebuild the page's layout engine after a change in `crates/diagram-wasm` | `just wasm-build` | `wasm-opt` (binaryen) |
+
+The `diagrams` hook redraws the timeline SVG when its model changes; after a renderer change, `cargo test` fails until
+you run the timeline command above. Stage the new SVG with the change. Its example times are illustrative.
 
 ## Needs
 
