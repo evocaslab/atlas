@@ -204,7 +204,9 @@ pub struct Workspace {
 #[derive(Debug, thiserror::Error)]
 pub enum LoadError {
     /// `atlas.yaml` is missing or unreadable.
-    #[error("cannot read {path}: {source}; run atlas in a folder that holds atlas.yaml")]
+    #[error(
+        "cannot read {path}: {source}; name the folder that holds atlas.yaml, or draft one with `evocaslab-atlas init`"
+    )]
     Manifest {
         /// The manifest path.
         path: PathBuf,
