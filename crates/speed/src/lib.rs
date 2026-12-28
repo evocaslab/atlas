@@ -34,11 +34,11 @@ pub fn model_yaml(boxes: usize) -> String {
     for i in 0..fifth {
         _ = writeln!(
             nodes,
-            "  - {{id: o{i}, kind: program, role: output, label: \"Service {i}\", unknown: true}}"
+            "  - {{id: o{i}, kind: program, role: output, label: \"Service {i}\"}}"
         );
         _ = writeln!(
             nodes,
-            "  - {{id: u{i}, kind: operation, role: consumer, label: \"Desk {i}\", unknown: true}}"
+            "  - {{id: u{i}, kind: operation, role: consumer, label: \"Desk {i}\"}}"
         );
         // Steps of 3 through the collectors and the outputs, so neighbours in one column feed boxes far apart.
         for k in [2 * i, 2 * i + 1] {

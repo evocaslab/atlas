@@ -16,7 +16,8 @@ ten runs of one build:
 | `boxes_50` | 6 620 104 819 | 6 620 104 819 | 0 |
 | `boxes_200` | 13 534 967 524 | 13 534 967 524 | 0 |
 
-This says nothing about another CPU model, a rebuild on another path or another compiler. One run of both took 86 s to
+At `88e0255` the output and consumer boxes were still marked `unknown`, which the validator rejects; the input was fixed
+after these runs, so do not use the absolute numbers. This says nothing about another CPU model, a rebuild on another path or another compiler. One run of both took 86 s to
 111 s.
 
 The two sizes take different paths: above 120 boxes the ordering skips its block moves (`BLOCK_MOVE_LIMIT` in
