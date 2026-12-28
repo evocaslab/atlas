@@ -70,7 +70,7 @@
 "From":"Звідки","To":"Куди","Edit the line":"Правка лінії","Choose a line.":"Оберіть лінію.","Expand all":"Розгорнути все",
 "Animation is off in the system (reduced motion).":"Анімацію вимкнено в системі (зменшення руху).",
 "The embedded wasm is outdated: redrawing is off (build: just wasm-build)":"Вбудований wasm застарів: перемальовування вимкнено (збірка: just wasm-build)",
-"Language / Мова":"Мова / Language","Canvas theme: as the app, light, dark":"Тема полотна: як у застосунку, світла, темна","Canvas language: as the app, UK, EN":"Мова полотна: як у застосунку, UK, EN","Columns":"Колонки","Bands":"Смуги","Layout: columns or bands":"Орієнтація: колонки чи смуги","Layout: columns":"Розкладка: колонки","Layout: bands":"Розкладка: смуги","Layers":"Шари","Layout: layers":"Розкладка: шари",
+"Language / Мова":"Мова / Language","Canvas theme: as the app, light, dark":"Тема полотна: як у застосунку, світла, темна","Canvas language: as the app, UK, EN":"Мова полотна: як у застосунку, UK, EN","Canvas language: as the app":"Мова полотна: як у застосунку","Canvas language: UK":"Мова полотна: UK","Canvas language: EN":"Мова полотна: EN","Layout warnings":"Попередження розкладки","Undo the last YAML change":"Скасувати останню зміну YAML","Redo the last YAML change":"Повернути останню зміну YAML","Columns":"Колонки","Bands":"Смуги","Layout: columns or bands":"Орієнтація: колонки чи смуги","Layout: columns":"Розкладка: колонки","Layout: bands":"Розкладка: смуги","Layers":"Шари","Layout: layers":"Розкладка: шари",
 "Table":"Таблиця","Show the diagram as two tables":"Показати діаграму як дві таблиці","Shown as tables":"Показано таблицями","Shown as a diagram":"Показано діаграму",
 "Diagram boxes":"Рамки діаграми","Diagram lines":"Лінії діаграми","Diagram":"Діаграма",
 "Path":"Шлях","Only the found boxes and their path from sources to consumers":"Лише знайдені рамки та їхній шлях від джерел до споживачів","Nothing found":"Нічого не знайдено",
@@ -133,10 +133,12 @@ const mk=(roots,active)=>{const SAVED=new Map();let on=false,BUSY=false,dict=D.u
  return l=>{MO.disconnect();restore();on=active(l);if(!on)return;dict=D[l];BUSY=true;roots().forEach(doNode);BUSY=false;
   roots().forEach(r=>MO.observe(r,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:TB}))}};
 /* the controls are English in the source: only Ukrainian needs a pass; the canvas follows the model's language */
-const appT=mk(()=>[$("z"),$("p"),$("t"),...[...document.body.children].filter(c=>c.id!=="d"&&c.tagName!=="SCRIPT")],l=>l==="uk"),wsT=mk(()=>[$("d")],()=>true);
+const appT=mk(()=>[$("z"),$("p"),$("t"),$("tbl"),...[...document.body.children].filter(c=>!["MAIN","SCRIPT"].includes(c.tagName))],l=>l==="uk"),wsT=mk(()=>[$("d")],()=>true);
 const eff=()=>W==="auto"?L:W;
-const setLang=l=>{L=l;try{localStorage.setItem(LK,l)}catch(e){}document.documentElement.lang=l;lbl($("lg"),"globe",l.toUpperCase());appT(l);wsT(eff())};
-const setW=w=>{W=w;try{localStorage.setItem(LW,w)}catch(e){}lbl($("wlg"),["canvas","globe"],w==="auto"?"=":w.toUpperCase());wsT(eff())};
+/* the pass skips the language buttons, so the canvas one gets its name here */
+const wlN=()=>{const n="Canvas language: "+(W==="auto"?"as the app":W.toUpperCase());$("wlg").setAttribute("aria-label",L==="uk"?tr(n,D.uk):n)};
+const setLang=l=>{L=l;try{localStorage.setItem(LK,l)}catch(e){}document.documentElement.lang=l;lbl($("lg"),"globe",l.toUpperCase());wlN();appT(l);wsT(eff())};
+const setW=w=>{W=w;try{localStorage.setItem(LW,w)}catch(e){}lbl($("wlg"),["canvas","globe"],w==="auto"?"=":w.toUpperCase());wlN();wsT(eff())};
 $("lg").onclick=()=>setLang(L==="en"?"uk":"en");
 $("wlg").onclick=()=>setW(W==="auto"?"uk":W==="uk"?"en":"auto");
 window.atlasLang={get:()=>[L,W],set:(l,w)=>{if(w&&["auto","uk","en"].includes(w))setW(w);if(l&&["uk","en"].includes(l))setLang(l)}};

@@ -105,6 +105,7 @@ or renamed key raises it). The three checks list their findings in it as `diagno
 | Draw the [dev-flow timeline](docs/architecture/dev-flow/timeline.svg) | `evocaslab-atlas render timeline docs/architecture/dev-flow --format svg -o docs/architecture/dev-flow/timeline.svg` | the CLI |
 | Build the [docs site](https://docs.evocaslab.com/atlas/) into `_site/` (`just docs-site-check` fails on a script, inline style or broken link) | `just docs-site` | `uv` |
 | Check this repo (the gate: prek hooks on all files) | `just q-check` | `just`, `prek`, `uv`, `cargo` |
+| Check a rendered page's accessibility without a browser (language, headings, ids, names of controls) | `scripts/page_a11y.py view.html` | `uv` |
 | Tag a release (`push` publishes it) | `just release <version> [push]` | `just`, `git`, the gate's tools |
 | Rebuild the page's layout engine after a change in `crates/diagram-wasm` | `just wasm-build` | `wasm-opt` (binaryen) |
 

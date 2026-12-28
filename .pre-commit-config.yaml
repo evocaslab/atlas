@@ -86,6 +86,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^(docs/|scripts/docs_site\.py$|branding/)
+      - id: page-a11y
+        name: golden pages keep the accessibility rules (names, ids, language; no browser)
+        entry: scripts/test_page_a11y.py
+        language: system
+        pass_filenames: false
+        files: ^scripts/(test_)?page_a11y\.py$|^crates/diagram/tests/fixtures/golden-page.*\.html$
       - id: wasm-check
         name: committed diagram.wasm matches its sources
         entry: scripts/wasm.sh check

@@ -17,12 +17,15 @@ const WASM: &[u8] = include_bytes!("../assets/diagram.wasm");
 /// bytes. That commit had committed a wasm-opt build from another machine (957,336 bytes, compact imports again).
 /// 1,235,000: a third time (6b62244b9, e1485e10c); rebuilt without wasm-opt: 1,198,570 bytes. `wasm.sh` no longer
 /// passes `--all-features`, which is what let wasm-opt emit compact imports.
-const WASM_CEILING: usize = 1_235_000;
+/// 910,000: lowered on 2026-12-26. The module is built with wasm-opt again (883,324 bytes), so the old number left room
+/// for 40 % more. A build without wasm-opt no longer fits: install binaryen, then run `just wasm-build`.
+const WASM_CEILING: usize = 910_000;
 /// The page without model data: CSS, JS, the wasm in base64 (a third larger) and the toolbar. Measured on the pilot
 /// fixture, which adds only its own small model.
 /// 1,750,000: the wasm of 1,155,115 bytes in base64 (see `WASM_CEILING`); the page measures 1,724,087.
 /// 1,835,000: the wasm of 1,198,570 bytes; the page measures 1,782,027.
-const PAGE_CEILING: usize = 1_835_000;
+/// 1,415,000: lowered with the wasm of 883,324 bytes; the page is about 1,370,700 (the golden page plus the base64).
+const PAGE_CEILING: usize = 1_415_000;
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/model.diagram.yaml")

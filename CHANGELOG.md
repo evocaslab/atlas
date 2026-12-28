@@ -40,6 +40,9 @@ All notable changes to this project are documented here. The format follows
 - `diff` reports a change in any field of an element, relation or view.
 - `walk` takes an answer for an arrow that has both a label and a guard.
 - Hovering or clicking around a trunk with several targets follows each of them.
+- The HTML page has a main landmark and a heading, and screen readers get a name in English or Ukrainian for the undo,
+  redo, layout-warnings and canvas-language buttons. Keyboard focus on buttons and fields is an outline, which stays
+  visible in forced-colours mode.
 
 ## [0.2.0] - 2026-12-24
 
