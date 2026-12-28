@@ -9,7 +9,14 @@ on:
 permissions: {}
 
 jobs:
+  # Pull requests and main skip macOS: nothing is published before it passed on the tag.
+  macos:
+    permissions:
+      contents: read
+    uses: $/.github/workflows/nightly-macos.yml
+
   release:
+    needs: macos
     runs-on: ubuntu-latest
     permissions:
       contents: write
