@@ -5,6 +5,12 @@
 
 # atlas
 
+<!-- dossier:readme-badges:start -->
+
+[![CI](https://github.com/evocaslab/atlas/actions/workflows/check.yml/badge.svg)](https://github.com/evocaslab/atlas/actions/workflows/check.yml) [![Release](https://img.shields.io/github/v/release/evocaslab/atlas)](https://github.com/evocaslab/atlas/releases/latest) [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](https://github.com/evocaslab/atlas/blob/HEAD/LICENSE) ![MSRV 1.100](https://img.shields.io/badge/MSRV-1.100-blue) [![Docs](https://img.shields.io/badge/docs-site-blue)](https://docs.evocaslab.com/atlas/)
+
+<!-- dossier:readme-badges:end -->
+
 For teams whose architecture diagrams drift from the code. atlas keeps a repo's architecture as YAML files next to the
 code, fails a check when the files name something the code no longer has, and draws the diagrams from them. A coding
 agent can read the same files before it changes the code.
