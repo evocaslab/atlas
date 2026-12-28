@@ -101,6 +101,21 @@ Inputs: `workspace`; `strict` (`"true"` fails on warnings too); `version` (a rel
 the version of the pinned commit, never `latest`). Releases up to v0.2.0 were tagged before `action.yml` existed, so
 pin a later commit and set `version` until the next release.
 
+## Check a model in a commit hook
+
+The repo offers the `atlas-check` hook to [prek](https://github.com/j178/prek) and pre-commit. It runs the
+`evocaslab-atlas` already on your `PATH` (install it with
+`cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas`) and builds nothing.
+
+```yaml
+repos:
+  - repo: https://github.com/evocaslab/atlas
+    rev: <commit SHA that has .pre-commit-hooks.yaml>
+    hooks:
+      - id: atlas-check
+        args: [docs/atlas] # the default; add --strict to fail on warnings
+```
+
 ## Use with AI agents
 
 The repo ships one agent skill, [skills/atlas/SKILL.md](skills/atlas/SKILL.md): how an agent reads the model before a
