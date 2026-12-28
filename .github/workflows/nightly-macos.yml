@@ -1,0 +1,46 @@
+# T4 and before a release: the macOS run of this repo's action.yml. No pull request or main run waits for it. The job
+# is the one of check.yml (input `macos`), so the steps live in one place. release.yml calls this workflow and
+# publishes only when it passes. A failed run is a red job; a job that got no runner shows as cancelled and `verdict`
+# names it "not run".
+name: nightly-macos
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # 03:17 UTC
+  workflow_dispatch:
+  workflow_call:
+
+permissions: {}
+
+concurrency:
+  group: nightly-macos-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    permissions:
+      contents: read
+    uses: $/.github/workflows/check.yml
+    with:
+      macos: true
+
+  # Anything but success fails here, so a run without macOS results never passes, also for a release.
+  verdict:
+    needs: macos
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Say whether macOS was tested
+        env:
+          RESULT: ${{ needs.macos.result }}
+        run: |
+          case "$RESULT" in
+            success) exit 0 ;;
+            failure) message="macOS failed: see the red job. A job shown as cancelled did not run." ;;
+            *) message="macOS NOT RUN ($RESULT): a job got no runner or was stopped. Rerun the failed jobs." ;;
+          esac
+          echo "::error title=macOS::$message"
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
