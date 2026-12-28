@@ -5,6 +5,12 @@
 
 # atlas
 
+<!-- dossier:readme-badges:start -->
+
+[![CI](https://github.com/evocaslab/atlas/actions/workflows/check.yml/badge.svg)](https://github.com/evocaslab/atlas/actions/workflows/check.yml) [![Release](https://img.shields.io/github/v/tag/evocaslab/atlas?sort=semver&label=release)](https://github.com/evocaslab/atlas/tags) [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](https://github.com/evocaslab/atlas/blob/HEAD/LICENSE) ![MSRV 1.100](https://img.shields.io/badge/MSRV-1.100-blue) [![Docs](https://img.shields.io/badge/docs-site-blue)](https://docs.evocaslab.com/atlas/)
+
+<!-- dossier:readme-badges:end -->
+
 For teams whose architecture diagrams drift from the code. atlas keeps a repo's architecture as YAML files next to the
 code, fails a check when the files name something the code no longer has, and draws the diagrams from them. A coding
 agent can read the same files before it changes the code.
@@ -30,7 +36,17 @@ install -Dm755 "$name/evocaslab-atlas" ~/.local/bin/evocaslab-atlas
 evocaslab-atlas --version
 ```
 
-Or build the newest code with Rust:
+Or build the latest release with Rust:
+
+<!-- dossier:readme-install:start -->
+
+```bash
+cargo install --locked --git https://github.com/evocaslab/atlas --tag v0.2.0 evocaslab-atlas
+```
+
+<!-- dossier:readme-install:end -->
+
+Or build the newest code:
 `cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas`. The command is `evocaslab-atlas`,
 not `atlas`, which is Ariga's database tool.
 
@@ -105,8 +121,10 @@ or renamed key raises it). The three checks list their findings in it as `diagno
 | Draw the [dev-flow timeline](docs/architecture/dev-flow/timeline.svg) | `evocaslab-atlas render timeline docs/architecture/dev-flow --format svg -o docs/architecture/dev-flow/timeline.svg` | the CLI |
 | Build the [docs site](https://docs.evocaslab.com/atlas/) into `_site/` (`just docs-site-check` fails on a script, inline style or broken link) | `just docs-site` | `uv` |
 | Check this repo (the gate: prek hooks on all files) | `just q-check` | `just`, `prek`, `uv`, `cargo` |
+| Check a rendered page's accessibility without a browser (language, headings, ids, names of controls) | `scripts/page_a11y.py view.html` | `uv` |
 | Tag a release (`push` publishes it) | `just release <version> [push]` | `just`, `git`, the gate's tools |
 | Rebuild the page's layout engine after a change in `crates/diagram-wasm` | `just wasm-build` | `wasm-opt` (binaryen) |
+| Count the layout's instructions ([crates/speed](crates/speed/README.md)) | `cargo bench -p evocaslab-atlas-speed --bench layout` | `valgrind`, `gungraun-runner` |
 
 The `diagrams` hook redraws the timeline SVG when its model changes; after a renderer change, `cargo test` fails until
 you run the timeline command above. Stage the new SVG with the change. Its example times are illustrative.
@@ -125,6 +143,8 @@ Generated from `needs.yaml` (`needs render`).
 | `prek` (tool) | develop | optional | runs the gate hooks |
 | `wasm-opt` (tool) | develop | optional | shrinks the layout engine in just wasm-build (binaryen) |
 | `cargo-deny` (tool) | develop, ci | optional | licence, advisory and source checks of the dependencies |
+| `valgrind` (tool) | develop | optional | counts instructions for the benchmarks in crates/speed |
+| `gungraun-runner` (tool) | develop | optional | runs the benchmarks in crates/speed; same version as gungraun |
 | `gh` (tool) | develop | optional | issues and pull requests |
 | `claude` (tool) | develop | optional | Claude Code is the agent that works in this repo |
 <!-- needs:end -->

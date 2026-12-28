@@ -39,7 +39,7 @@ repos:
       - id: zizmor
   # The repo dossier (dossier.yaml): the documents that explain this repo exist and match it.
   - repo: https://github.com/evocaslab/dossier
-    rev: 862b649525e87a2fe2a96c5c68a995b31f461c16 # frozen: v0.7.0
+    rev: 019d5f4f6b23641d29b4f9daafc6d702f7a486a6 # frozen: v0.8.2
     hooks:
       - id: dossier
         # The hook skips `boundaries` by default; dossier.yaml declares it, so run every check.
@@ -86,6 +86,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^(docs/|scripts/docs_site\.py$|branding/)
+      - id: page-a11y
+        name: golden pages keep the accessibility rules (names, ids, language; no browser)
+        entry: scripts/test_page_a11y.py
+        language: system
+        pass_filenames: false
+        files: ^scripts/(test_)?page_a11y\.py$|^crates/diagram/tests/fixtures/golden-page.*\.html$
       - id: wasm-check
         name: committed diagram.wasm matches its sources
         entry: scripts/wasm.sh check
