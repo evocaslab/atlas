@@ -124,6 +124,7 @@ or renamed key raises it). The three checks list their findings in it as `diagno
 | Check a rendered page's accessibility without a browser (language, headings, ids, names of controls) | `scripts/page_a11y.py view.html` | `uv` |
 | Tag a release (`push` publishes it) | `just release <version> [push]` | `just`, `git`, the gate's tools |
 | Rebuild the page's layout engine after a change in `crates/diagram-wasm` | `just wasm-build` | `wasm-opt` (binaryen) |
+| Count the layout's instructions ([crates/speed](crates/speed/README.md)) | `cargo bench -p evocaslab-atlas-speed --bench layout` | `valgrind`, `gungraun-runner` |
 
 The `diagrams` hook redraws the timeline SVG when its model changes; after a renderer change, `cargo test` fails until
 you run the timeline command above. Stage the new SVG with the change. Its example times are illustrative.
@@ -142,6 +143,8 @@ Generated from `needs.yaml` (`needs render`).
 | `prek` (tool) | develop | optional | runs the gate hooks |
 | `wasm-opt` (tool) | develop | optional | shrinks the layout engine in just wasm-build (binaryen) |
 | `cargo-deny` (tool) | develop, ci | optional | licence, advisory and source checks of the dependencies |
+| `valgrind` (tool) | develop | optional | counts instructions for the benchmarks in crates/speed |
+| `gungraun-runner` (tool) | develop | optional | runs the benchmarks in crates/speed; same version as gungraun |
 | `gh` (tool) | develop | optional | issues and pull requests |
 | `claude` (tool) | develop | optional | Claude Code is the agent that works in this repo |
 <!-- needs:end -->
