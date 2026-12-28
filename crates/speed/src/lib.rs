@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 const MAX_SOURCES: usize = 10;
 
 /// A made-up model with `boxes` boxes in all four columns, as YAML: a fifth outputs, a fifth consumers, sources (a
-/// fifth, at most [`MAX_SOURCES`]) and collectors for the rest. Each output and each consumer has two incoming lines,
+/// fifth, at most `MAX_SOURCES`) and collectors for the rest. Each output and each consumer has two incoming lines,
 /// spread so that lines cross.
 ///
 /// The same `boxes` gives the same text. `boxes` must be a multiple of five that 3 does not divide, at least ten.
