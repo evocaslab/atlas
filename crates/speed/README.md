@@ -6,6 +6,22 @@ The crate is never published and nothing here sets a limit yet.
 
 Benchmarks: `layout::layout::themed boxes_50` and `boxes_200`. The names key the baselines: do not rename them.
 
+## Measured spread
+
+2026-12-28, commit `88e0255`, one `ubuntu:26.04` container (Valgrind 3.26.0, Rust 1.100.0), 6 GB and 4 CPUs, x86-64,
+ten runs of one build:
+
+| Benchmark | Min instructions | Max instructions | Spread |
+| --- | --- | --- | --- |
+| `boxes_50` | 6 620 104 819 | 6 620 104 819 | 0 |
+| `boxes_200` | 13 534 967 524 | 13 534 967 524 | 0 |
+
+This says nothing about another CPU model, a rebuild on another path or another compiler. One run of both took 86 s to
+111 s.
+
+The two sizes take different paths: above 120 boxes the ordering skips its block moves (`BLOCK_MOVE_LIMIT` in
+`crates/diagram/src/layout/order.rs`). So the ratio between them does not show how one path grows with the model.
+
 ## Run
 
 Linux with Valgrind, and `gungraun-runner` of the same version as `gungraun` in `Cargo.lock`
