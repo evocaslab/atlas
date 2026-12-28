@@ -10,7 +10,7 @@ Seed repo for the architecture-model tool (name `atlas` for now, R-2611251529-8a
   crate's sources needs `just wasm-build` and the new `crates/diagram/assets/diagram.wasm` in the same commit.
 - Test fixtures are synthetic (a made-up library, bookshop and shop); never copy a real project's model, schema or
   names into `tests/`.
-- Recipes: `<prefix>-<action>` with a group and one comment line ([HQ just-task-runner](https://github.com/evocaslab/hq/blob/main/practices/just-task-runner.md)).
+- Recipes: `<prefix>-<action>` with a group and one comment line ([HQ just-task-runner](https://hq.evocaslab.com/id/P-wndaf/just-task-runner)).
 
   | Prefix | Group | Area |
   | --- | --- | --- |
@@ -23,18 +23,18 @@ Seed repo for the architecture-model tool (name `atlas` for now, R-2611251529-8a
   (HQ practice `docs-site`). The `docs-site` hook fails on a
   script, inline style, event handler or broken link.
 - Backlog: the tasks live in HQ's backlog hub, not in `docs/backlog/` files; see [Tasks live in HQ](#tasks-live-in-hq) below.
-- Needs: `needs.yaml` states what the repo needs per context; add a new need in the commit that introduces it, then run `needs lint` and `render` (the README table is generated; never copy a pinned version into it; [HQ needs-by-context](https://github.com/evocaslab/hq/blob/main/practices/needs-by-context.md)).
+- Needs: `needs.yaml` states what the repo needs per context; add a new need in the commit that introduces it, then run `needs lint` and `render` (the README table is generated; never copy a pinned version into it; [HQ needs-by-context](https://hq.evocaslab.com/id/P-thgyd/needs-by-context)).
 - Push every commit right away; keep `main` equal to `origin/main`.
-- The README is the front door: it starts with how to run the repo and is updated in the same commit as any change to a command, recipe, config key, check or layout; run its Quick start once before landing ([HQ docs-match-code](https://github.com/evocaslab/hq/blob/main/practices/docs-match-code.md#the-readme-is-the-front-door)).
-- Change repo files with the Edit and Write tools, never `cat >`, `sed -i` or a heredoc through Bash: the command guard denies them and every denial costs a turn. For a change in many files, Write a script and run it. Reasons: [practices/agent-instructions.md](https://github.com/evocaslab/hq/blob/main/practices/agent-instructions.md).
+- The README is the front door: it starts with how to run the repo and is updated in the same commit as any change to a command, recipe, config key, check or layout; run its Quick start once before landing ([HQ docs-match-code](https://hq.evocaslab.com/id/P-82k2h/docs-match-code#the-readme-is-the-front-door)).
+- Change repo files with the Edit and Write tools, never `cat >`, `sed -i` or a heredoc through Bash: the command guard denies them and every denial costs a turn. For a change in many files, Write a script and run it. Reasons: [practices/agent-instructions.md](https://hq.evocaslab.com/id/P-rsbb0/agent-instructions).
 - Conformance: edit-rule-present, dev-flow
-- Refactoring ([HQ page](https://github.com/evocaslab/hq/blob/main/practices/refactoring-and-smells.md)): a refactor is its own commit ("refactor: <technique>"), tests and golden files stay byte-identical, and code without a test gets a characterization test first. A real smell the lints do not count is a backlog item here, not a drive-by edit.
-- TDD ([HQ page](https://github.com/evocaslab/hq/blob/main/practices/tdd.md)): an item's Done-when lines are the test list; a behaviour change names one test per line in the hand-back. Output of the model, exporters and renderer is pinned by golden files; a changed golden needs a behaviour commit with its own reason.
-- Boundaries ([HQ page](https://github.com/evocaslab/hq/blob/main/practices/service-boundaries.md)): [docs/boundaries.md](docs/boundaries.md) says what a word means in the model vs the renderer; a word with two meanings gets a row there in the commit that adds it. The two stay one workspace until a reason from the HQ page holds.
+- Refactoring ([HQ page](https://hq.evocaslab.com/id/P-5yxmr/refactoring-and-smells)): a refactor is its own commit ("refactor: <technique>"), tests and golden files stay byte-identical, and code without a test gets a characterization test first. A real smell the lints do not count is a backlog item here, not a drive-by edit.
+- TDD ([HQ page](https://hq.evocaslab.com/id/P-zg25a/tdd)): an item's Done-when lines are the test list; a behaviour change names one test per line in the hand-back. Output of the model, exporters and renderer is pinned by golden files; a changed golden needs a behaviour commit with its own reason.
+- Boundaries ([HQ page](https://hq.evocaslab.com/id/P-gjv9z/service-boundaries)): [docs/boundaries.md](docs/boundaries.md) says what a word means in the model vs the renderer; a word with two meanings gets a row there in the commit that adds it. The two stay one workspace until a reason from the HQ page holds.
 
 ## Dev flow
 
-Repo kind: **tooling** (a CLI and libraries; no deployed service). Flow: [HQ dev-flow](https://github.com/evocaslab/hq/blob/main/practices/dev-flow.md);
+Repo kind: **tooling** (a CLI and libraries; no deployed service). Flow: [HQ practices/dev-flow.md](https://hq.evocaslab.com/id/P-d3vf1/dev-flow);
 the model is `docs/architecture/dev-flow` (Atlas; `evocaslab-atlas validate docs/architecture/dev-flow`).
 
 | Tier | Where | What runs |
@@ -62,4 +62,4 @@ This repo keeps no `docs/backlog/B-*.md` files: its tasks live in HQ's backlog (
 exported at `b39e45cc49fc6fc4a389b400862be0b13c9bdff2`). Pick, claim, note, file and close them with the `hq` MCP (`backlog_next`,
 `backlog_file`, `backlog_done`) or `hq backlog`; the `no-backlog-files` hook refuses an item file. The old
 text of an item: `git show b39e45cc49fc6fc4a389b400862be0b13c9bdff2:docs/backlog/<id>.md`. Practice:
-[tasks-in-hq](https://github.com/evocaslab/hq/blob/main/practices/tasks-in-hq.md).
+[tasks-in-hq](https://hq.evocaslab.com/id/P-s0srp/tasks-in-hq).

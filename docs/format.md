@@ -1,8 +1,8 @@
 # Atlas format `atlas/0` and the `evocaslab-atlas` CLI
 
 Status: implemented in `crates/atlas`. Design and
-reasoning: [architecture-workbench.md](https://github.com/evocaslab/hq/blob/main/docs/design/architecture-workbench.md); prior art and the first format draft:
-[architecture-workbench-prior-art.md](https://github.com/evocaslab/hq/blob/main/docs/research/architecture-workbench-prior-art.md). The format is `0`: it may
+reasoning: HQ's internal note architecture-workbench; prior art and the first format draft:
+HQ's internal note architecture-workbench-prior-art. The format is `0`: it may
 still change.
 
 ## Layout of a workspace
