@@ -1,0 +1,11 @@
+# Hooks this repo offers to others (prek and pre-commit). See README "Check a model in a commit hook".
+# The hook runs the installed `evocaslab-atlas`; it builds nothing.
+- id: atlas-check
+  name: atlas check
+  description: Check an architecture model against the code.
+  entry: evocaslab-atlas check
+  args: [docs/atlas]
+  language: system
+  # The check reads the model and the code it names, not the staged files.
+  pass_filenames: false
+  always_run: true
