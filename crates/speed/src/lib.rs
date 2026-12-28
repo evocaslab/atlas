@@ -2,25 +2,30 @@
 
 use std::fmt::Write as _;
 
-/// A made-up model with `boxes` boxes in all four columns, as YAML: a fifth sources, two fifths collectors, a fifth
-/// outputs and a fifth consumers. Each output and each consumer has two incoming lines, spread so that lines cross.
+/// A model holds fewer sources than the diagram has marker shapes (12), one of them kept for the unknown source.
+const MAX_SOURCES: usize = 10;
+
+/// A made-up model with `boxes` boxes in all four columns, as YAML: a fifth outputs, a fifth consumers, sources (a
+/// fifth, at most [`MAX_SOURCES`]) and collectors for the rest. Each output and each consumer has two incoming lines,
+/// spread so that lines cross.
 ///
 /// The same `boxes` gives the same text. `boxes` must be a multiple of five that 3 does not divide, at least ten.
 #[must_use]
 pub fn model_yaml(boxes: usize) -> String {
     let fifth = boxes / 5;
-    let collectors = 2 * fifth;
+    let sources = fifth.min(MAX_SOURCES);
+    let collectors = boxes - sources - 2 * fifth;
     let mut nodes = String::new();
     let mut edges = String::new();
     // Writing to a `String` cannot fail, so the results are dropped.
-    for i in 0..fifth {
+    for i in 0..sources {
         _ = writeln!(
             nodes,
             "  - {{id: s{i}, kind: source, label: \"Source {i}\", color: auto}}"
         );
     }
     for i in 0..collectors {
-        let (a, b) = (i % fifth, (i * 7 + 3) % fifth);
+        let (a, b) = (i % sources, (i * 7 + 3) % sources);
         let second = if a == b {
             String::new()
         } else {
