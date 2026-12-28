@@ -74,7 +74,12 @@ JSON contract (every `--json`):
 
 /// Architecture model as files: validate it, check it against the code, export it.
 #[derive(Debug, Parser)]
-#[command(name = "evocaslab-atlas", version = env!("ATLAS_VERSION"), about)]
+#[command(
+    name = "evocaslab-atlas",
+    version = env!("ATLAS_VERSION"),
+    about,
+    after_help = "Example, in the root of a repo:\n  evocaslab-atlas init\n  evocaslab-atlas check\n  evocaslab-atlas render overview -o overview.svg"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -563,7 +568,7 @@ fn run_init(args: &InitArgs, out: &mut dyn Write) -> Result<ExitCode, String> {
     init::write(&target, &files, args.force)?;
     writeln!(
         out,
-        "atlas init: wrote {} files to {} (draft: true); run `atlas check {}` and review the model",
+        "atlas init: wrote {} files to {} (draft: true); run `evocaslab-atlas check {}` and review the model",
         files.len(),
         target.display(),
         target.display()
@@ -663,7 +668,7 @@ fn load_checked(dir: &Path, err: &mut dyn Write) -> Result<Workspace, String> {
             writeln!(err, "{f}").unwrap_or_default();
         }
         return Err(
-            "the workspace has errors; run `atlas validate` and fix them before exporting"
+            "the workspace has errors; run `evocaslab-atlas validate` and fix them before exporting"
                 .to_owned(),
         );
     }
@@ -731,7 +736,7 @@ fn run_context_map(
     let text = std::fs::read_to_string(page).map_err(|e| format!("{}: {e}", page.display()))?;
     if args.write {
         let fresh = context::write_doc(&ws, &text)?;
-        std::fs::write(page, fresh).map_err(|e| format!("{}: {e}", page.display()))?;
+        crate::save::replace(page, &fresh).map_err(|e| format!("{}: {e}", page.display()))?;
         writeln!(out, "{}", page.display()).map_err(|e| e.to_string())?;
         return Ok(ExitCode::SUCCESS);
     }
@@ -760,7 +765,7 @@ fn run_failures(
     let text = std::fs::read_to_string(page).map_err(|e| format!("{}: {e}", page.display()))?;
     if args.write {
         let fresh = failures::write_doc(&ws, &text)?;
-        std::fs::write(page, fresh).map_err(|e| format!("{}: {e}", page.display()))?;
+        crate::save::replace(page, &fresh).map_err(|e| format!("{}: {e}", page.display()))?;
         writeln!(out, "{}", page.display()).map_err(|e| e.to_string())?;
         return Ok(ExitCode::SUCCESS);
     }
@@ -1002,6 +1007,7 @@ mod tests {
             .env_remove("GIT_DIR")
             .env_remove("GIT_INDEX_FILE")
             .env_remove("GIT_WORK_TREE")
+            .args(["-c", "core.fsmonitor=false"])
             .arg("-C")
             .arg(dir)
             .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])

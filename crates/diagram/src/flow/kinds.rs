@@ -235,7 +235,7 @@ mod tests {
         for kind in kinds {
             let paint = drawn(&kinds, &[], kind);
             for meant in [GREEN, RED, ORANGE] {
-                assert!(!paint.contains(meant), "{kind}: {paint}");
+                assert!(!paint.contains(meant), "{kind} {meant}: {paint}");
             }
         }
     }
