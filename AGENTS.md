@@ -34,7 +34,7 @@ Seed repo for the architecture-model tool (name `atlas` for now, R-2611251529-8a
 
 ## Dev flow
 
-Repo kind: **tooling** (a CLI and libraries; no deployed service). Flow: [HQ dev-flow](https://hq.evocaslab.com/id/P-d3vf1/dev-flow);
+Repo kind: **tooling** (a CLI and libraries; no deployed service). Flow: [HQ practices/dev-flow.md](https://hq.evocaslab.com/id/P-d3vf1/dev-flow);
 the model is `docs/architecture/dev-flow` (Atlas; `evocaslab-atlas validate docs/architecture/dev-flow`).
 
 | Tier | Where | What runs |
