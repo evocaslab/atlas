@@ -24,7 +24,7 @@ needs:
   - {kind: tool, name: gungraun-runner, contexts: [develop], level: optional, fallback: "run crates/speed/run-in-container.sh in a container",
      why: "runs the benchmarks in crates/speed; same version as gungraun", check: command, pinned_by: Cargo.lock,
      fix: "cargo install --locked --version 0.20.1 gungraun-runner"}
-  - {kind: tool, name: gh,contexts: [develop], level: optional, fallback: "use the GitHub web UI",
+  - {kind: tool, name: gh, contexts: [develop], level: optional, fallback: "use the GitHub web UI",
      why: "issues and pull requests", check: command, fix: "install GitHub CLI, then: gh auth login"}
   - {kind: tool, name: claude, contexts: [develop], level: optional, fallback: "edit by hand without agent sessions",
      why: "Claude Code is the agent that works in this repo", check: command, fix: "https://claude.com/claude-code"}
