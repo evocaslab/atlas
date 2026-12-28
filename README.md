@@ -36,7 +36,17 @@ install -Dm755 "$name/evocaslab-atlas" ~/.local/bin/evocaslab-atlas
 evocaslab-atlas --version
 ```
 
-Or build the newest code with Rust:
+Or build the latest release with Rust:
+
+<!-- dossier:readme-install:start -->
+
+```bash
+cargo install --locked --git https://github.com/evocaslab/atlas --tag v0.2.0 evocaslab-atlas
+```
+
+<!-- dossier:readme-install:end -->
+
+Or build the newest code:
 `cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas`. The command is `evocaslab-atlas`,
 not `atlas`, which is Ariga's database tool.
 
