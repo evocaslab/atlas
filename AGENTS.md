@@ -46,6 +46,8 @@ the model is `docs/architecture/dev-flow` (Atlas; `evocaslab-atlas validate docs
 | T4 nightly | `nightly.yml`, daily at 02:13 UTC and by hand | the same hooks, then `gitleaks-history` over the whole git history; a second job runs `just q-deny` (cargo-deny). `nightly-macos.yml`, daily at 03:17 UTC, by hand and before a release, runs the `action` job on macOS; its `verdict` job says NOT RUN when no runner came |
 
 - A red T4 blocks the next release tag, never a landing. `just q-ommascan` stays manual.
+- `speed.yml` (pull requests, daily at 03:43 UTC and by hand) reports the layout's instruction counts against the base
+  ([crates/speed](crates/speed/README.md)). It is no tier: it sets no limit and blocks neither a landing nor a release.
 - Environments: none. A tag `vX.Y.Z` runs `release.yml`, which first waits for `nightly-macos.yml` to pass on the tag (no runner: rerun the failed jobs), then creates a GitHub release with that version's `CHANGELOG.md` section as its notes (it fails if there is none) and adds the
   `evocaslab-atlas` binary archives (the org's rust-cli-release workflow); nothing goes to a registry. `just release <version> [push]` runs the release checks and `just q-check`, then tags; it
   pushes the tag only with `push` (HQ's `just repos-release … --apply` passes it). The tag is pushed only on the maintainer's word. No smoke recipe.
