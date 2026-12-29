@@ -20,20 +20,17 @@ part of the required `gate` check.
 
 ## Measured spread
 
-2026-12-28, commit `88e0255`, one `ubuntu:26.04` container (Valgrind 3.26.0, Rust 1.100.0), 6 GB and 4 CPUs, x86-64,
-ten runs of one build:
+2026-12-29, commit `e8f8b66`, one `ubuntu:26.04` container (Valgrind 3.26.0, Rust 1.100.0, gungraun 0.20.1), 6 GB and
+4 CPUs, x86-64, ten runs of one build:
 
 | Benchmark | Min instructions | Max instructions | Spread |
 | --- | --- | --- | --- |
-| `boxes_50` | 6 620 104 819 | 6 620 104 819 | 0 |
-| `boxes_200` | 13 534 967 524 | 13 534 967 524 | 0 |
+| `boxes_25` | 437 773 128 | 437 773 128 | 0 |
+| `boxes_50` | 6 633 223 164 | 6 633 223 164 | 0 |
+| `boxes_200` | 2 342 409 889 | 2 342 409 889 | 0 |
 
-At `88e0255` the output and consumer boxes were still marked `unknown`, which the validator rejects; the input was fixed
-after these runs, so do not use the absolute numbers. This says nothing about another CPU model, a rebuild on another path or another compiler. One run of both took 86 s to
-111 s.
-
-The two sizes take different paths: above 120 boxes the ordering skips its block moves (`BLOCK_MOVE_LIMIT` in
-`crates/diagram/src/layout/order.rs`). So the ratio between them does not show how one path grows with the model.
+Two hosted runs of one source gave counts within 101 instructions of each other. This says nothing about another
+compiler or C library: the container and the hosted runner differ by up to 0.2 %, so compare only within one job.
 
 ## Run
 
