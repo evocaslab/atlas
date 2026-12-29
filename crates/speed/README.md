@@ -1,12 +1,13 @@
 # evocaslab-atlas-speed: counted benchmarks
 
-Instructions of `layout_themed` (columns orientation) on a synthetic model of 50, 100 and 200 boxes, counted by
+Instructions of `layout_themed` (columns orientation) on a synthetic model of 25, 50 and 200 boxes, counted by
 [Gungraun](https://gungraun.github.io/gungraun/latest/html/) on Callgrind, cache simulation off. Time is not measured.
 The crate is never published and nothing here sets a limit yet.
 
-Benchmarks: `layout::layout::themed boxes_50`, `boxes_100` and `boxes_200`. The names key the baselines: do not rename
-them. 50 to 100 shows growth on one code path; above 120 boxes the ordering skips its block moves (`BLOCK_MOVE_LIMIT`
-in `crates/diagram/src/layout/order.rs`), so 200 measures the other path.
+Benchmarks: `layout::layout::themed boxes_25`, `boxes_50` and `boxes_200`. The names key the baselines: do not rename
+them. 25 to 50 shows growth on one code path; above 120 boxes the ordering skips its block moves (`BLOCK_MOVE_LIMIT`
+in `crates/diagram/src/layout/order.rs`), so 200 measures the other path. There is no `boxes_100`: with the block moves
+it counts 111 billion instructions, more than a 30-minute hosted job holds.
 
 ## In CI
 
