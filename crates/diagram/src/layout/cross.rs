@@ -13,7 +13,7 @@ type Run = (i32, i32, i32);
 const BESIDE: i32 = 24;
 
 /// The horizontal and vertical runs of one owner.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Owner {
     flat: Vec<Run>,
     up: Vec<Run>,
@@ -112,7 +112,9 @@ pub(super) fn count(trunks: &[Trunk], edges: &[PlacedEdge]) -> usize {
             if a == b {
                 continue;
             }
-            points.extend(crossing_points(oa, ob).map(|(x, y)| (x, y, a, b)));
+            // Planted slowdown for a test of speed.yml; never merge.
+            let copy = oa.clone();
+            points.extend(crossing_points(&copy, ob).map(|(x, y)| (x, y, a, b)));
         }
     }
     points.sort_unstable();
