@@ -1,0 +1,85 @@
+# Instructions of the benchmarks in crates/speed, base against head in one job on one machine. Report only: no limit is
+# set, and this job is not the required `gate` check. A pull request compares with its base commit; the nightly run and
+# a run by hand compare the last release tag with the checked-out commit. Design: HQ docs/design/shared-library-speed.md.
+# GitHub-hosted runner only; actions are pinned by full commit SHA; the token can only read; no secrets.
+name: speed
+
+on:
+  pull_request:
+  schedule:
+    - cron: "43 3 * * *" # 03:43 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+# A newer push to a pull request cancels its older run.
+concurrency:
+  group: speed-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  speed:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      GUNGRAUN_COLOR: never
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The base commit, or the last release tag.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Valgrind
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y --no-install-recommends valgrind libc6-dbg
+          valgrind --version
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Benchmark the base, then the head
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          # The runner must be exactly the version of the library, which may differ between the two commits.
+          install_runner() {
+            local version
+            version="$(sed -n '/^name = "gungraun"$/{n;s/^version = "\(.*\)"$/\1/p;}' Cargo.lock)"
+            cargo install --locked --version "${version}" gungraun-runner
+          }
+          bench=(cargo bench --locked -p evocaslab-atlas-speed --bench layout)
+
+          head="$(git rev-parse HEAD)"
+          if [ "${EVENT}" = pull_request ]; then
+            base="$(git rev-parse 'HEAD^1')"
+            base_name="base commit ${base:0:10}"
+          else
+            base="$(git tag --merged HEAD --list 'v[0-9]*' --sort=-v:refname | head -n 1)"
+            base_name="release ${base}"
+          fi
+
+          rm -rf target/gungraun
+          baseline=()
+          if [ -n "${base}" ] && git cat-file -e "${base}:crates/speed/benches/layout.rs" 2>/dev/null; then
+            git checkout --quiet --detach "${base}"
+            install_runner
+            "${bench[@]}" -- --save-baseline=main
+            git checkout --quiet --detach "${head}"
+            baseline=(--baseline=main)
+          else
+            echo "no baseline: ${base_name:-no release tag} has no benchmark crate"
+          fi
+          install_runner
+          "${bench[@]}" -- "${baseline[@]}" --save-summary
+          echo "BASE_NAME=${base_name}" >> "${GITHUB_ENV}"
+      - name: Report
+        run: |
+          python3 -I crates/speed/report.py target/gungraun "${BASE_NAME}" | tee speed-report.md
+          cat speed-report.md >> "${GITHUB_STEP_SUMMARY}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: speed
+          path: |
+            target/gungraun
+            speed-report.md
+          retention-days: 90
