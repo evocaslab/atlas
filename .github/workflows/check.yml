@@ -20,6 +20,11 @@ on:
         description: A branch to merge into `ref` before the gate, as a pull request run does (empty means none).
         type: string
         required: false
+      macos:
+        description: Run the macOS jobs instead of the gate, Linux and Windows ones (nightly-macos.yml sets it).
+        type: boolean
+        required: false
+        default: false
 
 permissions: {}
 
@@ -30,6 +35,7 @@ concurrency:
 
 jobs:
   gate:
+    if: ${{ !inputs.macos }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -65,11 +71,13 @@ jobs:
         run: git diff --exit-code
 
   # Runs this repo's own action.yml, as another repo would, on the three runner systems it ships a binary for.
+  # macOS runs nightly and before a release (nightly-macos.yml), not on a pull request or main run: GitHub often gives
+  # no macOS runner, and that turned them red.
   action:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(inputs.macos && '["macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     permissions:

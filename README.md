@@ -36,7 +36,17 @@ install -Dm755 "$name/evocaslab-atlas" ~/.local/bin/evocaslab-atlas
 evocaslab-atlas --version
 ```
 
-Or build the newest code with Rust:
+Or build the latest release with Rust:
+
+<!-- dossier:readme-install:start -->
+
+```bash
+cargo install --locked --git https://github.com/evocaslab/atlas --tag v0.2.0 evocaslab-atlas
+```
+
+<!-- dossier:readme-install:end -->
+
+Or build the newest code:
 `cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas`. The command is `evocaslab-atlas`,
 not `atlas`, which is Ariga's database tool.
 
@@ -91,6 +101,21 @@ Inputs: `workspace`; `strict` (`"true"` fails on warnings too); `version` (a rel
 the version of the pinned commit, never `latest`). Releases up to v0.2.0 were tagged before `action.yml` existed, so
 pin a later commit and set `version` until the next release.
 
+## Check a model in a commit hook
+
+The repo offers the `atlas-check` hook to [prek](https://github.com/j178/prek) and pre-commit. It runs the
+`evocaslab-atlas` already on your `PATH` (install it with
+`cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas`) and builds nothing.
+
+```yaml
+repos:
+  - repo: https://github.com/evocaslab/atlas
+    rev: <commit SHA that has .pre-commit-hooks.yaml>
+    hooks:
+      - id: atlas-check
+        args: [docs/atlas] # the default; add --strict to fail on warnings
+```
+
 ## Use with AI agents
 
 The repo ships one agent skill, [skills/atlas/SKILL.md](skills/atlas/SKILL.md): how an agent reads the model before a
@@ -114,6 +139,7 @@ or renamed key raises it). The three checks list their findings in it as `diagno
 | Check a rendered page's accessibility without a browser (language, headings, ids, names of controls) | `scripts/page_a11y.py view.html` | `uv` |
 | Tag a release (`push` publishes it) | `just release <version> [push]` | `just`, `git`, the gate's tools |
 | Rebuild the page's layout engine after a change in `crates/diagram-wasm` | `just wasm-build` | `wasm-opt` (binaryen) |
+| Count the layout's instructions ([crates/speed](crates/speed/README.md)) | `cargo bench -p evocaslab-atlas-speed --bench layout` | `valgrind`, `gungraun-runner` |
 
 The `diagrams` hook redraws the timeline SVG when its model changes; after a renderer change, `cargo test` fails until
 you run the timeline command above. Stage the new SVG with the change. Its example times are illustrative.
@@ -132,6 +158,8 @@ Generated from `needs.yaml` (`needs render`).
 | `prek` (tool) | develop | optional | runs the gate hooks |
 | `wasm-opt` (tool) | develop | optional | shrinks the layout engine in just wasm-build (binaryen) |
 | `cargo-deny` (tool) | develop, ci | optional | licence, advisory and source checks of the dependencies |
+| `valgrind` (tool) | develop | optional | counts instructions for the benchmarks in crates/speed |
+| `gungraun-runner` (tool) | develop | optional | runs the benchmarks in crates/speed; same version as gungraun |
 | `gh` (tool) | develop | optional | issues and pull requests |
 | `claude` (tool) | develop | optional | Claude Code is the agent that works in this repo |
 <!-- needs:end -->
