@@ -25,8 +25,8 @@ fn parsed(boxes: usize) -> Model {
 
 // The model is returned too, so that dropping it is not counted.
 #[library_benchmark]
+#[bench::boxes_25(args = (25), setup = parsed)]
 #[bench::boxes_50(args = (50), setup = parsed)]
-#[bench::boxes_100(args = (100), setup = parsed)]
 #[bench::boxes_200(args = (200), setup = parsed)]
 fn themed(model: Model) -> (Layout, Model) {
     let drawn = layout_themed(

@@ -67,7 +67,7 @@ mod tests {
 
     #[test]
     fn each_size_is_a_valid_model_drawn_in_columns() {
-        for boxes in [50, 100, 200] {
+        for boxes in [25, 50, 200] {
             let model = Model::parse(&model_yaml(boxes)).unwrap();
             assert!(validate(&model).is_empty(), "{:?}", validate(&model));
             let drawn = layout_themed(
