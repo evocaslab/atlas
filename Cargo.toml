@@ -28,7 +28,7 @@ serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.157"
 serde-saphyr = "2.0.0"
 # Tests only: checks the SVG we write. Not on crates.io yet, so pinned to a commit of its main branch.
-svgward = { git = "https://github.com/evocaslab/svgward", rev = "aa2c5da3eccf3f22833417e4d5498fe29bd1b609" }
+svgward = { package = "evocaslab-svgward", git = "https://github.com/evocaslab/svgward", rev = "1e4ff90b26342e7b4fa7cf333bf1a73421cd03d5" }
 tempfile = "3.27.0"
 thiserror = "2.0.21"
 toml = { version = "1.1", default-features = false, features = ["parse", "serde", "std"] }
