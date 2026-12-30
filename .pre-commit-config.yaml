@@ -39,7 +39,7 @@ repos:
       - id: zizmor
   # The repo dossier (dossier.yaml): the documents that explain this repo exist and match it.
   - repo: https://github.com/evocaslab/dossier
-    rev: a982996a5422b47c882f6fae5a9559a05dd0d51d # frozen: v0.9.0
+    rev: 1e760f1c8ee5cbb83e2d43258864e3ece9cb40d1 # frozen: v0.10.0
     hooks:
       - id: dossier
         # The hook skips `boundaries` by default; dossier.yaml declares it, so run every check.
