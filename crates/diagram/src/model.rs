@@ -75,8 +75,9 @@ pub struct Model {
     /// Language of the legend, column headings and captions the renderer writes (`en` by default, or `uk`).
     #[serde(default)]
     pub lang: Lang,
-    /// How the picture starts: `columns` (the default; roles side by side), `bands` or `layers` (long chains and
-    /// graphs). The page's orientation button and `render --orientation` override it.
+    /// How the picture starts: `columns` (the default; roles side by side), `bands`, `layers` (long chains and
+    /// graphs) or `by-group` (each top-level container as one frame with routed lines; not the same picture as
+    /// `layout: by-group`). The page's orientation button and `render --orientation` override it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub orientation: Option<crate::layout::Orientation>,
     /// How the boxes are arranged beyond the orientation: `by-group` draws every top-level group as ONE frame, in the

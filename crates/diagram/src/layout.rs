@@ -10,6 +10,7 @@ mod auto;
 mod bands;
 mod clash;
 mod cross;
+mod groups;
 mod layers;
 mod nudge;
 mod order;
@@ -17,6 +18,7 @@ mod order;
 pub use auto::{PALETTE, assign as assign_auto_colours};
 pub use clash::{ClashLevel, ColourClash, colour_clashes};
 pub use cross::crossings;
+pub use groups::FrameTheme;
 
 const MARGIN: i32 = 40;
 const TOP: i32 = 90;
@@ -287,6 +289,8 @@ pub enum LabelTurn {
     Up,
     /// Level, along a horizontal run (bands).
     Flat,
+    /// Level, on a pill centred on `label_at`, padded by [`FrameTheme::label_pad`] (`orientation: by-group`).
+    Pill,
 }
 
 /// A key entry for a source.
@@ -830,6 +834,10 @@ pub enum Orientation {
     Bands,
     /// Layers left to right by the longest path from the boxes nothing points to, for chains of many steps.
     Layers,
+    /// Each top-level container as one frame, the frames left to right in the order of the lines between them;
+    /// return lines run on lanes under the frames, labels lie level on pills ([`FrameTheme`] holds the spacing).
+    #[serde(rename = "by-group")]
+    ByGroup,
 }
 
 /// Like [`layout`], with a chosen vertical density.
@@ -901,7 +909,8 @@ pub fn layout_themed(
     let consumers = column_items(&visible, Role::Consumer, model);
     let outputs = column_items(&visible, Role::Output, model);
     let collectors = column_items(&visible, Role::Collector, model);
-    if orientation != Orientation::Layers && model.layers_only() {
+    // By-group frames boxes by their containers and needs no sources, so only columns and bands are redirected.
+    if matches!(orientation, Orientation::Columns | Orientation::Bands) && model.layers_only() {
         let mut shown = layout_themed(model, view, density, Orientation::Layers, theme)?;
         shown.warnings.push(
             "columns and bands need a model with sources: this one is drawn in layers".to_owned(),
@@ -910,6 +919,19 @@ pub fn layout_themed(
     }
     if orientation == Orientation::Bands {
         let placed = bands::layout(
+            bands::Input {
+                model,
+                sources: &sources,
+                unknown_targets: &unknown_targets,
+                targets_of: &targets_of,
+                roles: [collectors, outputs, consumers],
+            },
+            d,
+        );
+        return Ok(finish(model, view, &sources, placed, (d, orientation)));
+    }
+    if orientation == Orientation::ByGroup {
+        let placed = groups::layout(
             bands::Input {
                 model,
                 sources: &sources,

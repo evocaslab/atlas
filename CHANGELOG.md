@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Diagram: an opt-in `orientation: by-group` (also `render --orientation by-group`) draws each top-level container
+  as one frame, the frames left to right in the order of their lines. Every line is routed around the boxes, return
+  lines run on nested lanes under the frames, labels lie level on pills with 6 px padding that touch no box, and the
+  spacing is set in one place, `layout::FrameTheme`. `Orientation::ByGroup` and `LabelTurn::Pill` are new. It is a
+  separate picture from the model key `layout: by-group`, and other layouts are unchanged.
 - A composite GitHub action (`uses: evocaslab/atlas@<sha>`): downloads the release binary, verifies its attestation and
   runs `check`.
 - An `atlas-check` hook for prek and pre-commit (`.pre-commit-hooks.yaml`): runs the installed `evocaslab-atlas check`.
