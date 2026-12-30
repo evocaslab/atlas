@@ -84,6 +84,8 @@ a slide or `--wrap 9:16` for a phone.
 + [Branding](branding/README.md): node-map mark, animated mark, colours, type; [brand book](docs/brand.md) and [brand.yaml](branding/brand.yaml).
 + [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md). CI runs the gate on every pull request:
   [![check](https://github.com/evocaslab/atlas/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/evocaslab/atlas/actions/workflows/check.yml).
+  A second, report-only workflow ([speed.yml](.github/workflows/speed.yml)) compares the layout's instruction counts
+  with the base; it blocks nothing.
 
 ## Check a model in GitHub Actions
 
@@ -158,8 +160,8 @@ Generated from `needs.yaml` (`needs render`).
 | `prek` (tool) | develop | optional | runs the gate hooks |
 | `wasm-opt` (tool) | develop | optional | shrinks the layout engine in just wasm-build (binaryen) |
 | `cargo-deny` (tool) | develop, ci | optional | licence, advisory and source checks of the dependencies |
-| `valgrind` (tool) | develop | optional | counts instructions for the benchmarks in crates/speed |
-| `gungraun-runner` (tool) | develop | optional | runs the benchmarks in crates/speed; same version as gungraun |
+| `valgrind` (tool) | develop, ci | optional | counts instructions for the benchmarks in crates/speed |
+| `gungraun-runner` (tool) | develop, ci | optional | runs the benchmarks in crates/speed; same version as gungraun |
 | `gh` (tool) | develop | optional | issues and pull requests |
 | `claude` (tool) | develop | optional | Claude Code is the agent that works in this repo |
 <!-- needs:end -->
