@@ -5,4 +5,6 @@ parent: atlas
 tech: "just"
 sources:
   - {kind: file, ref: justfile}
+  - {kind: file, ref: .github/workflows/wasm.yml}
 effect: refuses the push
+description: "wasm.yml gates nothing: `just wasm-hosted` dispatches it to build diagram.wasm for a pushed branch on a machine that may not compile this repo."

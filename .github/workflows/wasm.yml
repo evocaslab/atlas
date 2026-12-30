@@ -1,0 +1,46 @@
+# Builds the committed layout engine for a branch on a GitHub-hosted runner, for a machine that may not compile it
+# (`just wasm-hosted`). Dispatched by hand only. It commits and pushes nothing: the token can only read, and the module
+# and its fingerprint leave as an artifact.
+name: wasm
+
+on:
+  workflow_dispatch:
+    inputs:
+      nonce:
+        description: Tells the caller's run apart from other runs (scripts/wasm.sh sets it).
+        type: string
+        required: false
+
+run-name: wasm ${{ github.ref_name }} ${{ inputs.nonce }}
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install binaryen 132
+        env:
+          SHA256: 195ddc94f9bc89f45abdabb0b9eea86023d727ba90eac8b35b80f2544fc30572
+        run: |
+          file=binaryen-version_132-x86_64-linux.tar.gz
+          curl -sSfL -o "$RUNNER_TEMP/$file" "https://github.com/WebAssembly/binaryen/releases/download/version_132/$file"
+          echo "$SHA256  $RUNNER_TEMP/$file" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/binaryen-version_132/bin" >> "$GITHUB_PATH"
+      - name: Build
+        run: scripts/wasm.sh build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diagram-wasm
+          path: |
+            crates/diagram/assets/diagram.wasm
+            crates/diagram/assets/diagram.fingerprint
+          if-no-files-found: error
+          retention-days: 3

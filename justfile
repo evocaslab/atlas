@@ -59,6 +59,11 @@ q-ommascan:
 wasm-build:
     scripts/wasm.sh build
 
+# Build the pushed branch's layout engine on a GitHub runner and copy it back (needs gh)
+[group('wasm')]
+wasm-hosted:
+    scripts/wasm.sh hosted
+
 # Fail when the committed wasm module is older than its Rust sources (no build, no toolchain)
 [group('wasm')]
 wasm-check:
