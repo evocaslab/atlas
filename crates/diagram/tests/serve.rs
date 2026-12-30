@@ -295,6 +295,74 @@ fn an_old_edits_file_is_merged_into_the_yaml_when_serve_starts() {
 }
 
 #[test]
+fn saved_page_edits_can_be_undone() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = start(dir.path());
+    let path = dir.path().join("model.yaml");
+    let before = std::fs::read_to_string(&path).unwrap();
+    let (status, why) = call(
+        &s,
+        "PUT",
+        "/edits",
+        r#"{"nodes":{"plan":{"label":"Other name"}}}"#,
+    );
+    assert!(status.contains("200"), "{status} {why}");
+    assert_ne!(std::fs::read_to_string(&path).unwrap(), before);
+    let (status, why) = call(&s, "POST", "/undo", "");
+    assert!(status.contains("200"), "{status} {why}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+}
+
+/// Only a save that deletes a file ends the history: a name that had no file before the save does not.
+#[test]
+fn undo_survives_a_text_that_names_a_file_that_was_never_there() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = start(dir.path());
+    for edit in [
+        r#""detail":"kept in model-files/gone.txt""#,
+        r#""label":"Other name""#,
+    ] {
+        let body = format!(r#"{{"nodes":{{"plan":{{{edit}}}}}}}"#);
+        let (status, why) = call(&s, "PUT", "/edits", &body);
+        assert!(status.contains("200"), "{status} {why}");
+    }
+    let (status, why) = call(&s, "POST", "/undo", "");
+    assert!(status.contains("200"), "{status} {why}");
+}
+
+/// The removed file is deleted from disk, so undo must not offer a text that names it.
+#[test]
+fn undo_stops_at_a_save_that_deleted_a_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = start(dir.path());
+    for edit in [
+        r#""add_attachments":[{"name":"note.txt","media":"text/plain","data":"aGk="}]"#,
+        r#""drop_attachments":["note.txt"]"#,
+    ] {
+        let body = format!(r#"{{"nodes":{{"plan":{{{edit}}}}}}}"#);
+        let (status, why) = call(&s, "PUT", "/edits", &body);
+        assert!(status.contains("200"), "{status} {why}");
+    }
+    assert!(call(&s, "POST", "/undo", "").0.contains("409"));
+}
+
+#[test]
+fn attachments_sent_for_a_source_are_refused_and_nothing_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = start(dir.path());
+    let path = dir.path().join("model.yaml");
+    let before = std::fs::read_to_string(&path).unwrap();
+    let (status, why) = call(
+        &s,
+        "PUT",
+        "/edits",
+        r#"{"divisions":{"wh":{"add_attachments":[{"name":"site","url":"https://example.com"}]}}}"#,
+    );
+    assert!(status.contains("422"), "{status} {why}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+}
+
+#[test]
 fn undo_and_redo_step_through_the_saved_texts() {
     let dir = tempfile::tempdir().unwrap();
     let s = start(dir.path());

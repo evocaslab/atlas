@@ -3,7 +3,7 @@
 # one frame, and lines that run back from the stockroom and the shop floor to the buying office.
 title: "Corner bookshop by group"
 lang: en
-layout: by-group
+orientation: by-group
 groups:
   - {id: buying, label: "Buying office", icon: "🛒"}
   - {id: store, label: "Stockroom", icon: "📦"}

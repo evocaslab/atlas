@@ -1,4 +1,4 @@
-//! The by-group arrangement (`orientation: by-group`, alias key `layout:`): every top-level container is drawn as one
+//! The by-group arrangement (`orientation: by-group`): every top-level container is drawn as one
 //! frame, whatever the roles of its boxes, and the frames stand left to right in the order the lines between them say.
 //!
 //! - **Frames.** A box belongs to the frame of its outermost container; a box outside every container is a frame of
@@ -12,7 +12,7 @@
 //!   line leaves the right side of its box and enters the left side of the target. A return line leaves the bottom of
 //!   its box, runs down to its own lane in one band under all the frames, along it and up into the bottom of the
 //!   target; the lanes nest (the shortest return nearest the frames), so return lines do not cross each other there.
-//! - **Labels.** Level, on a pill with [`GroupTheme::label_pad`] around the text, on the longest run of the line that
+//! - **Labels.** Level, on a pill with [`FrameTheme::label_pad`] around the text, on the longest run of the line that
 //!   has room, off every box, frame header and other label, and crossed by the fewest other lines.
 //!
 //! Nested containers are not framed inside the top-level frame (their boxes still list them, so `--fold` and the
@@ -33,7 +33,7 @@ use crate::model::Edge;
 /// The air of the by-group arrangement: one place to tune the room around frames, boxes and line labels. Every length
 /// but `label_pad` is a multiple of the 8 px routing grid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct GroupTheme {
+pub struct FrameTheme {
     /// Room between a frame's border and the boxes inside it (left, right and bottom).
     pub group_pad: i32,
     /// Room from a frame's top border to its first box; the header band takes the top 26 px.
@@ -54,7 +54,7 @@ pub struct GroupTheme {
     pub lane_step: i32,
 }
 
-impl GroupTheme {
+impl FrameTheme {
     /// The tuned default.
     pub const DEFAULT: Self = Self {
         group_pad: 24,
@@ -296,7 +296,7 @@ struct Inner {
     h: i32,
 }
 
-fn inner(block: &Block, step: &[usize], links: &[Link], heights: &[i32], t: GroupTheme) -> Inner {
+fn inner(block: &Block, step: &[usize], links: &[Link], heights: &[i32], t: FrameTheme) -> Inner {
     let count = block.members.iter().map(|&v| step[v]).max().unwrap_or(0) + 1;
     let mut cols: Vec<Vec<usize>> = vec![Vec::new(); count];
     for &v in &block.members {
@@ -369,7 +369,7 @@ fn sheet(
     inners: &[Inner],
     between: &FrameLines<'_>,
     heights: &[i32],
-    theme: GroupTheme,
+    theme: FrameTheme,
 ) -> Sheet {
     let FrameLines { pairs, back } = *between;
     let rank = ranks(blocks.len(), pairs, back);
@@ -757,7 +757,7 @@ fn route(
     home: &[usize],
     grid: &mut Grid,
     band_top: i32,
-    theme: GroupTheme,
+    theme: FrameTheme,
 ) -> (Vec<Vec<(i32, i32)>>, i32) {
     let port = ports(links, rects);
     let mut paths: Vec<Vec<(i32, i32)>> = vec![Vec::new(); links.len()];
@@ -889,7 +889,7 @@ fn place_labels(
     lines: &[Vec<(i32, i32)>],
     boxes: &[Rect],
     frames: &[Rect],
-    theme: GroupTheme,
+    theme: FrameTheme,
 ) -> Vec<(i32, i32)> {
     let heads: Vec<Rect> = frames
         .iter()
@@ -1014,6 +1014,7 @@ fn placed_edges(
             from: e.from.clone(),
             to: e.to.clone(),
             label: routed.labels[i].clone(),
+            description: e.description.clone(),
             covered: e.covered,
             style: e.style,
             width: e.width,
@@ -1028,6 +1029,9 @@ fn placed_edges(
             same: false,
             label_turn: LabelTurn::Pill,
             mark: None,
+            // `finish` fills the count of merged lines and the kind from the model's edge.
+            merged: 0,
+            kind: String::new(),
         });
     }
     edges
@@ -1103,7 +1107,7 @@ fn frame_lines(
 
 /// Lay the model out by group, left to right.
 pub(super) fn layout(input: Input<'_, '_>, spacing: Spacing) -> Placed {
-    let theme = GroupTheme::DEFAULT;
+    let theme = FrameTheme::DEFAULT;
     let model = input.model;
     let mut input = input;
     let [collectors, outputs, consumers] = std::mem::take(&mut input.roles);
@@ -1218,7 +1222,7 @@ mod tests {
 
     #[test]
     fn the_theme_keeps_lengths_on_the_grid() {
-        let t = GroupTheme::DEFAULT;
+        let t = FrameTheme::DEFAULT;
         for v in [
             t.group_pad,
             t.group_head,

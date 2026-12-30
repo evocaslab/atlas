@@ -139,3 +139,44 @@ fn a_lane_icon_for_no_lane_or_without_a_drawing_is_found() {
         );
     }
 }
+
+/// A timer nothing leads to feeds the delivery: its lane stands beside that step, not at the top with the start.
+#[test]
+fn a_side_input_has_its_lane_beside_the_step_it_feeds() {
+    let mut files = vec![
+        (
+            "atlas.yaml".to_owned(),
+            "format: atlas/0\nworkspace: d\n".to_owned(),
+        ),
+        (
+            "elements/d.yaml".into(),
+            "id: d\nkind: component\nname: D\n".into(),
+        ),
+        (
+            "views/flow.yaml".into(),
+            "id: flow\ntitle: Round\ninclude: [\"parent = d\"]\nstyle: flow\ndirection: LR\n"
+                .into(),
+        ),
+        element("start", "Order", "initial", "Counter"),
+        element("pack", "Pack", "step", "Bench"),
+        element("load", "Load", "step", "Dock"),
+        element("van", "Deliver", "step", "Road"),
+        element("alarm", "Timer", "step", "Night"),
+    ];
+    for (from, to) in [
+        ("start", "pack"),
+        ("pack", "load"),
+        ("load", "van"),
+        ("alarm", "van"),
+    ] {
+        files.push(relation(from, to));
+    }
+    let out = svg(&load::load_texts(&files).unwrap().0);
+    let mut found: Vec<(usize, &str)> = ["Counter", "Bench", "Dock", "Night", "Road"]
+        .into_iter()
+        .map(|n| (out.find(&format!(">{n}<")).unwrap(), n))
+        .collect();
+    found.sort_unstable();
+    let names: Vec<&str> = found.into_iter().map(|(_, n)| n).collect();
+    assert_eq!(names, ["Counter", "Bench", "Dock", "Night", "Road"]);
+}

@@ -21,8 +21,10 @@ struct Request {
     #[serde(default)]
     view: Option<String>,
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     hide: Vec<String>,
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     fold: Vec<String>,
     #[serde(default)]
     density: layout::Density,
@@ -53,8 +55,7 @@ fn run(input: &str) -> Result<(String, Vec<String>), RenderError> {
         &model,
         req.view.as_deref().unwrap_or(FULL_VIEW),
         req.density,
-        req.orientation
-            .unwrap_or_else(|| model.orientation.unwrap_or_default()),
+        req.orientation.unwrap_or_else(|| model.start_orientation()),
     )?;
     Ok((svg::render(&placed), placed.warnings))
 }

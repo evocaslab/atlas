@@ -1,7 +1,8 @@
 id: t1
 kind: container
-name: "T1 local gate: just q-check (all files plus cargo test)"
+name: "T1 push: just q-check"
 parent: atlas
 tech: "just"
 sources:
   - {kind: file, ref: justfile}
+effect: refuses the push

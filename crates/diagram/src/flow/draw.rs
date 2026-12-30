@@ -11,10 +11,10 @@ use super::{
     MARGIN, Role, Shape, TEXT, Theme, Tree, bounds, count, dark_style, escape, kinds, line_paint,
     lines, own_start, paint, plain,
     size::{ICON, TITLE_AIR, TITLE_INSET},
-    widest,
+    tier, widest, wrap,
 };
 use crate::metrics;
-use crate::svg::{BORDER, BORDER_STRONG};
+use crate::svg::{BORDER, BORDER_STRONG, badge_spot, count_badge};
 
 fn diamond(cx: i32, cy: i32, w: i32, h: i32, attrs: &str) -> String {
     let (hw, hh) = (w / 2, h / 2);
@@ -196,6 +196,20 @@ fn shape_svg(out: &mut String, s: Shape, (x, y, w, h): (i32, i32, i32, i32), the
             w / 2,
             paint(Role::Solid, theme)
         ),
+        // Named (wider than high): a double-bordered pill around the name.
+        Shape::Final if w != h => {
+            out.push_str(&rect(h / 2, Role::Ring));
+            put!(
+                out,
+                r#"<rect x="{}" y="{}" width="{}" height="{}" rx="{}"{} stroke-width="{BORDER}"/>"#,
+                x - w / 2 + 3,
+                y - h / 2 + 3,
+                w - 6,
+                h - 6,
+                (h - 6) / 2,
+                paint(Role::Ring, theme)
+            );
+        }
         Shape::Final => put!(
             out,
             r#"<circle cx="{x}" cy="{y}" r="{}"{} stroke-width="{BORDER}"/><circle cx="{x}" cy="{y}" r="{}"{}/>"#,
@@ -405,6 +419,17 @@ fn draw_routes(
                 .map_or_else(|| midway(pts[0], pts[1]), |(x, y)| (x + dx, y + dy));
             out.push_str(&default_slash(at, &ink));
         }
+        // An arrow with words carries its count on the label; a piece inside a frame leaves it to the outer piece.
+        if let Some(ei) = d.route_edge.get(ri).copied().flatten()
+            && head
+            && !d.label_edge.contains(&ei)
+            && !d.ports.iter().any(|p| p.2 == ri)
+            && let Some(e) = chart.edges.get(ei)
+            && e.merged > 1
+        {
+            let (x, y) = badge_spot(&pts);
+            out.push_str(&count_badge(x, y, e.merged));
+        }
         if marked.is_some() {
             out.push_str("</g>");
         }
@@ -507,7 +532,16 @@ fn draw_boxes(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, 
             continue;
         }
         shape_svg(out, node.shape, (x, y, b.w, b.h), theme);
-        if !node.shape.wordless() {
+        let rows = node
+            .tier
+            .as_ref()
+            .filter(|_| matches!(node.shape, Shape::Step | Shape::State | Shape::Terminal));
+        if let Some(t) = rows {
+            let uk = chart.lang.as_deref() == Some("uk");
+            let title = y - tier::room(t, uk).1 / 2;
+            box_text(out, node, &b.lines, (x, title), theme);
+            tier::draw(out, t, uk, (x - b.w / 2, y + b.h / 2, b.w), theme);
+        } else if !b.lines.is_empty() {
             box_text(out, node, &b.lines, (x, y), theme);
         }
         if node.calls {
@@ -597,33 +631,26 @@ fn draw_labels(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32,
             r[2] - r[0] + 2 * air,
             r[3] - r[1],
         );
-        // The frame of a typed arrow's label, in that arrow's colour: the words and their line read as one thing.
-        if let Some(k) = styled {
-            put!(
-                out,
-                r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3" fill="none"{} stroke-width="1.2"/>"#,
-                r[0] + dx - air,
-                r[1] + dy,
-                r[2] - r[0] + 2 * air,
-                r[3] - r[1],
-                kinds::stroke(k, theme).replace("class=\"", "class=\"k-frame ")
-            );
-        }
+        // Every label has the same frame, in its arrow's colour: the words and their line read as one thing.
+        let paint = styled.map_or_else(
+            || line_paint(Role::Arrow, theme),
+            |k| kinds::stroke(k, theme),
+        );
+        // A kind's paint names no fill, the plain one already says none.
+        let framed = if styled.is_some() {
+            paint.replacen("class=\"", "fill=\"none\" class=\"k-frame ", 1)
+        } else {
+            paint.clone()
+        };
+        put!(
+            out,
+            r#"<rect data-frame="label" x="{}" y="{}" width="{}" height="{}" rx="3"{framed} stroke-width="1"/>"#,
+            r[0] + dx - air,
+            r[1] + dy,
+            r[2] - r[0] + 2 * air,
+            r[3] - r[1],
+        );
         if let Some(h) = heading {
-            let paint = styled.map_or_else(
-                || line_paint(Role::Arrow, theme),
-                |k| kinds::stroke(k, theme),
-            );
-            if styled.is_none() {
-                put!(
-                    out,
-                    r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3"{paint} stroke-width="1"/>"#,
-                    r[0] + dx,
-                    r[1] + dy,
-                    r[2] - r[0],
-                    r[3] - r[1],
-                );
-            }
             let [a, b, c] = seat::chevron(r, h).map(|(x, y)| (x + dx, y + dy));
             put!(
                 out,
@@ -638,6 +665,11 @@ fn draw_labels(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32,
             );
         }
         text_block(out, (tx + dx, ty + dy), anchor, lines, true, theme);
+        if let Some(e) = d.label_edge.get(i).and_then(|&ei| chart.edges.get(ei))
+            && e.merged > 1
+        {
+            out.push_str(&count_badge(r[2] + dx + air, r[1] + dy, e.merged));
+        }
         if edge.is_some() {
             out.push_str("</g>");
         }
@@ -884,6 +916,15 @@ fn legend_svg(chart: &FlowChart, t: &Tree, (mut w, mut h): (i32, i32)) -> (Strin
                             kind_sample(&mut legend, style, (x0 + 12, cy), theme);
                         }
                     }
+                    // A named end is a pill on the page, so its sample is one too (wider than high).
+                    Sample::Shape(Shape::Final)
+                        if chart
+                            .nodes
+                            .iter()
+                            .any(|n| n.shape == Shape::Final && !n.text.is_empty()) =>
+                    {
+                        shape_svg(&mut legend, Shape::Final, (x0 + 12, cy, 24, 14), theme);
+                    }
                     _ => sample_svg(&mut legend, s, (x0 + 12, cy), theme),
                 }
                 put!(
@@ -901,6 +942,39 @@ fn legend_svg(chart: &FlowChart, t: &Tree, (mut w, mut h): (i32, i32)) -> (Strin
         h = top + legend_h + MARGIN;
     }
     (legend, w, h)
+}
+
+/// The key of the numbered labels below the picture and the legend: one row per number, its words wrapped to the
+/// page. Returns the SVG and the page size grown to hold it; empty and unchanged when no label is numbered.
+fn key_svg(chart: &FlowChart, d: &Drawing, (w, mut h): (i32, i32)) -> (String, i32, i32) {
+    const NUMBER: i32 = 28;
+    let entries = d.key_entries();
+    let mut key = String::new();
+    if entries.is_empty() {
+        return (key, w, h);
+    }
+    let w = w.max(280 + 2 * MARGIN);
+    let ink = paint(Role::Ink, chart.theme);
+    let mut y = h - MARGIN + 12 + LINE;
+    put!(key, r#"<g class="f-key">"#);
+    for (number, words) in entries {
+        put!(
+            key,
+            r#"<text x="{MARGIN}" y="{y}" font-size="{TEXT}"{ink}>{number}.</text>"#
+        );
+        for line in wrap(&words, w - 2 * MARGIN - NUMBER) {
+            put!(
+                key,
+                r#"<text x="{}" y="{y}" font-size="{TEXT}"{ink}>{}</text>"#,
+                MARGIN + NUMBER,
+                escape(&line)
+            );
+            y += LINE;
+        }
+    }
+    key.push_str("</g>");
+    h = y - LINE + 4 + MARGIN;
+    (key, w, h)
 }
 
 /// The play button for a page of size (w, h): its own row below the picture (hidden until the script runs). Returns
@@ -958,6 +1032,7 @@ pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
     let w = (hi_x - lo_x + 2 * MARGIN).max(title_w);
     let h = hi_y - lo_y + 2 * MARGIN + title_h + heading_h;
     let (legend, w, h) = legend_svg(chart, t, (w, h));
+    let (key, w, h) = key_svg(chart, d, (w, h));
     let (play, w, h) = play_svg(chart, (w, h));
 
     let alt = chart
@@ -967,10 +1042,12 @@ pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
         .unwrap_or_else(|| "Flowchart".to_owned());
     let alt = escape(&plain(&alt));
     let mut out = String::new();
-    let (role, class) = if chart.interactive {
-        ("group", r#" class="atlas-i""#)
-    } else {
-        ("img", "")
+    // A fixed theme keeps its background whatever the page's is, so the script's text has to follow it.
+    let (role, class) = match (chart.interactive, theme) {
+        (false, _) => ("img", ""),
+        (true, Theme::Auto) => ("group", r#" class="atlas-i""#),
+        (true, Theme::Light) => ("group", r#" class="atlas-i" data-scheme="light""#),
+        (true, Theme::Dark) => ("group", r#" class="atlas-i" data-scheme="dark""#),
     };
     put!(
         out,
@@ -1010,6 +1087,7 @@ pub(super) fn write_svg(chart: &FlowChart, t: &Tree, d: &Drawing) -> String {
     }
     draw(&mut out, chart, d, (dx, dy), None);
     out.push_str(&legend);
+    out.push_str(&key);
     out.push_str(&play);
     if chart.interactive {
         out.push_str(&crate::interactive::elements());

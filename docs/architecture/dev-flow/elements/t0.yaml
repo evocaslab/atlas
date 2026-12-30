@@ -1,7 +1,10 @@
 id: t0
 kind: container
-name: "T0 commit: prek hooks (fmt, clippy, doc, wasm, needs)"
+name: "T0 commit: prek hooks, dossier, dev-flow"
 parent: atlas
 tech: "prek"
 sources:
   - {kind: file, ref: .pre-commit-config.yaml}
+limit: 15s
+effect: refuses the commit
+description: "The dev-flow hook checks this model with the atlas built from the checkout, not the one installed on PATH. The dossier hook runs every check, the declared boundaries script included. The page-a11y hook checks the golden pages without a browser."

@@ -38,6 +38,8 @@ svg.atlas-i{--atlas-hl:#C2410C;--atlas-up:#1D4ED8;--atlas-hint:#57606A}
 @media (prefers-color-scheme:dark){svg.atlas-i{--atlas-hl:#FBBF24;--atlas-up:#60A5FA;--atlas-hint:#9AA4AF}}
 :root[data-theme="light"] svg.atlas-i{--atlas-hl:#C2410C;--atlas-up:#1D4ED8;--atlas-hint:#57606A}
 :root[data-theme="dark"] svg.atlas-i{--atlas-hl:#FBBF24;--atlas-up:#60A5FA;--atlas-hint:#9AA4AF}
+svg.atlas-i.atlas-i[data-scheme="light"]{--atlas-hint:#57606A}
+svg.atlas-i.atlas-i[data-scheme="dark"]{--atlas-hint:#9AA4AF}
 svg.atlas-i .atlas-hint{fill:var(--atlas-hint);pointer-events:none}
 svg.atlas-i:not(.atlas-js) .atlas-hint{display:none}
 svg.atlas-i.atlas-dim .atlas-node,svg.atlas-i.atlas-dim .atlas-edge,svg.atlas-i.atlas-dim .atlas-label{opacity:.55}

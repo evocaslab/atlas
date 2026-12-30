@@ -31,8 +31,9 @@ mod fold;
 mod lines;
 
 pub use fold::fold;
-pub use kinds::tone_colour;
+pub use kinds::{tone_colour, tone_pattern};
 pub use lines::Audit;
+pub use tier::{Tier, tier_lines};
 
 // Writing to a `String` cannot fail.
 macro_rules! put {
@@ -50,9 +51,11 @@ mod labels;
 mod lanes;
 mod order;
 mod route;
+mod rows;
 mod seat;
 mod size;
 mod style;
+mod tier;
 
 use align::{pav, straighten_chains, straighten_jogs};
 use draw::write_svg;
@@ -80,7 +83,7 @@ pub enum Shape {
     Terminal,
     /// A filled circle: the UML initial node.
     Initial,
-    /// A ring with a dot: the UML final node.
+    /// The UML final node: a double-bordered pill holding its outcome name, or a ring with a dot when it has no text.
     Final,
     /// A small empty diamond: branches join again (UML merge, or a choice point in a state machine).
     Merge,
@@ -97,7 +100,7 @@ impl Shape {
         matches!(self, Self::Decision | Self::Merge)
     }
 
-    /// Drawn without words inside: the text becomes the tooltip.
+    /// A symbol, not a box of words (a final node holds its name all the same).
     const fn wordless(self) -> bool {
         matches!(self, Self::Initial | Self::Final | Self::Merge | Self::Bar)
     }
@@ -153,7 +156,11 @@ pub struct FlowNode {
     pub icon: Option<String>,
     /// Short lines drawn small under the text of a decision (what it tests, how it picks); other shapes draw none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub detail: Vec<String>,
+    /// Time limit, measured time and effect, drawn as rows under the title of a step, state or terminal.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tier: Option<Tier>,
 }
 
 /// One arrow.
@@ -177,6 +184,9 @@ pub struct FlowEdge {
     /// empty for the plain arrow.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub kind: String,
+    /// How many arrows this one stands for in a picture (a count badge from 2 up); set by the renderer.
+    #[serde(skip)]
+    pub merged: u32,
 }
 
 /// One partition (swimlane).
@@ -202,15 +212,22 @@ pub struct FlowChart {
     pub alt: Option<String>,
     /// The direction of the layers.
     pub direction: Direction,
+    /// Cut a long chart into rows of about this many layers (see the `rows` module); `None` is one row.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wrap: Option<u32>,
     /// The boxes, in the order they are first met.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub nodes: Vec<FlowNode>,
     /// The arrows, in the order of the branches.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub edges: Vec<FlowEdge>,
     /// What a relation kind means: `good`, `bad`, `warning` or `neutral`, over what its own word says.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub tones: BTreeMap<String, String>,
     /// The partitions, left to right (top to bottom when the layers run sideways). Nodes without a lane go to an
     /// untitled one after them. Empty: no partitions.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub lanes: Vec<FlowLane>,
     /// What the lanes are (`Stage`): drawn as a heading over them and named so in the legend.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -396,6 +413,8 @@ struct Drawing {
     label_edge: Vec<usize>,
     /// The heading of the line through each label that sits on it, same order as `labels`.
     seats: Vec<Option<seat::Heading>>,
+    /// The words of the numbered labels, as (label index, words); the number is the position in this list plus one.
+    key: Vec<(usize, String)>,
     bands: Vec<Band>,
     /// The inner drawing of each composite box, in its own coordinates.
     nested: BTreeMap<usize, Self>,
@@ -404,6 +423,20 @@ struct Drawing {
     ports: Vec<(usize, bool, usize)>,
     /// Routes drawn without an arrow head: the head belongs to the piece that reaches the state inside a frame.
     headless: Vec<usize>,
+}
+
+impl Drawing {
+    /// The numbered labels of this level and of the levels inside it, as (number, words).
+    fn key_entries(&self) -> Vec<(usize, String)> {
+        let mut out: Vec<(usize, String)> =
+            self.nested.values().flat_map(Self::key_entries).collect();
+        out.extend(self.key.iter().filter_map(|(i, words)| {
+            let number = self.labels.get(*i)?.3.first()?.parse().ok()?;
+            Some((number, words.clone()))
+        }));
+        out.sort();
+        out
+    }
 }
 
 /// The rectangle a drawing covers: boxes, lines, labels and bands.
@@ -439,6 +472,7 @@ fn bounds(d: &Drawing) -> (i32, i32, i32, i32) {
 }
 
 /// The chart's nodes as a tree: children per holder (`None` is the top), in chart order.
+#[derive(Clone)]
 struct Tree {
     index: BTreeMap<String, usize>,
     parent: Vec<Option<usize>>,
@@ -500,7 +534,7 @@ impl Tree {
 pub fn audit(chart: &FlowChart) -> Audit {
     let chart = &merge_parallel(chart);
     let t = tree(chart);
-    let d = layout(chart, &t, None);
+    let d = layout_chart(chart, &t);
     lines::audit_drawing(&d, &|v| {
         (chart.nodes[v].id.clone(), chart.nodes[v].shape.diamond())
     })
@@ -511,8 +545,23 @@ pub fn audit(chart: &FlowChart) -> Audit {
 pub fn render(chart: &FlowChart) -> String {
     let chart = &merge_parallel(chart);
     let t = tree(chart);
-    let drawing = layout(chart, &t, None);
+    let drawing = layout_chart(chart, &t);
     write_svg(chart, &t, &drawing)
+}
+
+/// The width and height of the boxes and lines of `chart`, without its heading, legend or key.
+#[must_use]
+pub fn size(chart: &FlowChart) -> (i32, i32) {
+    let chart = &merge_parallel(chart);
+    let (x0, y0, x1, y1) = bounds(&layout_chart(chart, &tree(chart)));
+    (x1 - x0, y1 - y0)
+}
+
+/// Whether `wrap` asks for more than one row and the chart has no place to cut it (or has partitions).
+#[must_use]
+pub fn cannot_wrap(chart: &FlowChart) -> bool {
+    let chart = &merge_parallel(chart);
+    chart.wrap.is_some() && rows::plan(chart, &tree(chart)).is_err()
 }
 
 /// Arrows with the same ends and line become one arrow, its labels one per line (two transitions between the same
@@ -554,6 +603,7 @@ fn merged(group: &[&FlowEdge]) -> Option<FlowEdge> {
         .filter(|line| !line.is_empty())
         .collect();
     one.label = lines.join("\n");
+    one.merged = u32::try_from(group.len()).unwrap_or(u32::MAX);
     one.default = group.iter().any(|e| e.default);
     if mixed {
         one.kind.clear();
@@ -561,8 +611,47 @@ fn merged(group: &[&FlowEdge]) -> Option<FlowEdge> {
     Some(one)
 }
 
+/// The whole chart, in one row or cut into several.
+fn layout_chart(chart: &FlowChart, t: &Tree) -> Drawing {
+    let Ok(Some(plan)) = rows::plan(chart, t) else {
+        return layout(chart, t, None);
+    };
+    let parts = plan
+        .rows
+        .iter()
+        .map(|row| {
+            let mut one = t.clone();
+            if let Some(top) = one.children.get_mut(&None) {
+                top.retain(|v| row.contains(v));
+            }
+            place(chart, &one, None)
+        })
+        .collect();
+    let mut drawing = rows::compose(chart, &plan, parts);
+    seat(chart, &mut drawing);
+    drawing
+}
+
 /// Lay out one level of the chart: the direct members of `holder` (`None` is the top), composites first from inside.
 fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
+    let mut drawing = place(chart, t, holder);
+    seat(chart, &mut drawing);
+    drawing
+}
+
+/// Move the labels onto their lines.
+fn seat(chart: &FlowChart, drawing: &mut Drawing) {
+    seat::seat_labels(drawing, &|ce| {
+        let from = chart.edges.get(ce).map(|e| e.from.as_str());
+        chart
+            .nodes
+            .iter()
+            .any(|n| Some(n.id.as_str()) == from && n.shape.diamond())
+    });
+}
+
+/// [`layout`] before the labels are seated.
+fn place(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
     let sideways = matches!(chart.direction, Direction::Lr | Direction::Rl);
     let g = level_graph(chart, t, holder);
     let Sizes {
@@ -620,15 +709,7 @@ fn layout(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
     route_loops(&grid, &rows, &plan, &mut out);
     route_notes(&grid, &rows, &mut out);
     slide_labels(&grid, &rows, &mut out);
-    let mut drawing = into_drawn(&grid, &rows, &boxes, nested, &lane_titles, &band_x, out);
-    seat::seat_labels(&mut drawing, &|ce| {
-        let from = chart.edges.get(ce).map(|e| e.from.as_str());
-        chart
-            .nodes
-            .iter()
-            .any(|n| Some(n.id.as_str()) == from && n.shape.diamond())
-    });
-    drawing
+    into_drawn(&grid, &rows, &boxes, nested, &lane_titles, &band_x, out)
 }
 
 /// One level's graph: its members (chart node indices), their shapes, the arrows between them, the notes attached to
@@ -673,6 +754,7 @@ mod tests {
             default: false,
             id: String::new(),
             kind: String::new(),
+            merged: 0,
         }
     }
 
@@ -744,12 +826,14 @@ mod tests {
         chart.edges[1].kind = "feedback".into();
         let svg = render(&chart);
         // Sorted names: `feedback` takes the first style (solid), `step` the second (long dashes).
-        assert!(svg.contains(r##"class="k-line-0" stroke="#0B5CAD""##));
-        assert!(svg.contains(r##"class="k-line-1" stroke="#5B3FB0" stroke-width="1.5""##));
+        // Neutral kinds are all grey; the pattern tells them apart.
+        assert!(svg.contains(r##"class="k-line-3" stroke="#4A5568""##));
+        assert!(svg.contains(r##"class="k-line-3" stroke="#4A5568" stroke-width="1.5""##));
+        assert!(!svg.contains(r#"class="k-line-0""#) && !svg.contains(r#"class="k-line-1""#));
         assert!(svg.contains(r#"stroke-dasharray="9 4""#));
         assert!(svg.contains(r#"class="k-frame k-line-"#));
         assert!(svg.contains(">feedback</text>") && svg.contains(">step</text>"));
-        assert!(svg.contains(".k-line-1{stroke:#BBA6FF}"));
+        assert!(svg.contains(".k-line-3{stroke:#AAB6C5}"));
     }
 
     /// The (x, y, width, height) of every label plate of a drawn chart.
@@ -1213,7 +1297,11 @@ mod tests {
                 node("b", Shape::Step),
                 node("join", Shape::Bar),
                 node("m", Shape::Merge),
-                node("f", Shape::Final),
+                // Nameless, so it stays the small ring and dot.
+                FlowNode {
+                    text: String::new(),
+                    ..node("f", Shape::Final)
+                },
             ],
             edges: vec![
                 edge("i", "fork", ""),
@@ -1379,7 +1467,7 @@ mod tests {
                 edges: [chart.edges.clone(), vec![edge("n", "dead", "")]].concat(),
                 ..chart.clone()
             });
-            assert_eq!(repeated_attributes(&svg), Vec::<String>::new());
+            assert_eq!(repeated_attributes(&svg), Vec::<String>::new(), "{theme:?}");
         }
     }
 
@@ -1630,6 +1718,125 @@ mod tests {
             assert_eq!(audit.label_hits, 0, "{n}-way: {:?}", audit.notes);
             assert_eq!(audit.box_hits, 0, "{n}-way: {:?}", audit.notes);
         }
+    }
+
+    /// Two decisions in a row, long labels, and two named ends.
+    fn parcel(direction: Direction) -> FlowChart {
+        let named = |id: &str, shape: Shape, text: &str| FlowNode {
+            text: text.into(),
+            ..node(id, shape)
+        };
+        FlowChart {
+            direction,
+            marks: true,
+            nodes: vec![
+                node("start", Shape::Initial),
+                named("known", Shape::Decision, "Is the sender known?"),
+                named("run", Shape::Step, "Run the depot checks"),
+                named("rules", Shape::Decision, "Do all policy rules hold?"),
+                named("ok", Shape::Final, "Accepted"),
+                named("bad", Shape::Final, "Held for review"),
+            ],
+            edges: vec![
+                edge("start", "known", ""),
+                edge("known", "run", "[yes]"),
+                edge("known", "rules", "[no]"),
+                edge("run", "rules", "checks that ran"),
+                edge("rules", "ok", "[yes]"),
+                edge("rules", "bad", "[no]"),
+            ],
+            ..FlowChart::default()
+        }
+    }
+
+    const ALL_WAYS: [Direction; 4] = [Direction::Tb, Direction::Bt, Direction::Lr, Direction::Rl];
+
+    #[test]
+    fn two_final_nodes_show_their_names_and_stay_apart() {
+        for direction in ALL_WAYS {
+            let chart = parcel(direction);
+            let svg = render(&chart);
+            assert!(svg.contains(">Accepted<"), "{direction:?}");
+            assert!(svg.contains(">Held for review<"), "{direction:?}");
+            let (ok, bad) = (rect_of(&svg, "ok"), rect_of(&svg, "bad"));
+            assert!(
+                ok.2 <= bad.0 || bad.2 <= ok.0 || ok.3 <= bad.1 || bad.3 <= ok.1,
+                "{direction:?}: {ok:?} {bad:?}"
+            );
+            for (to, end) in [("ok", ok), ("bad", bad)] {
+                let tip = arrow_parts(&svg, "rules", to)[0].1;
+                assert!(tip.is_some_and(|p| on_border(p, end)), "{direction:?} {to}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_legend_draws_a_named_end_as_the_pill_it_is() {
+        let svg = render(&FlowChart {
+            legend: true,
+            ..parcel(Direction::Tb)
+        });
+        let legend = svg
+            .split_once(r#"<g aria-hidden="true">"#)
+            .and_then(|(_, rest)| rest.split_once("</g>"))
+            .map_or("", |(legend, _)| legend);
+        assert!(legend.contains(">end<"), "{legend}");
+        // The start dot is the only circle: the end sample is a double pill, not a ring.
+        assert_eq!(legend.matches("<circle").count(), 1, "{legend}");
+    }
+
+    #[test]
+    fn branches_of_a_decision_leave_from_different_points() {
+        for direction in ALL_WAYS {
+            let svg = render(&parcel(direction));
+            for (from, a, b) in [("known", "run", "rules"), ("rules", "ok", "bad")] {
+                assert_ne!(
+                    arrow_parts(&svg, from, a)[0].0,
+                    arrow_parts(&svg, from, b)[0].0,
+                    "{direction:?} {from}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn no_label_overlaps_anything_or_covers_the_end_of_an_arrow() {
+        for direction in ALL_WAYS {
+            for chart in [parcel(direction), decision(2), decision(3)] {
+                let found = audit(&chart);
+                assert_eq!(found.label_hits, 0, "{direction:?}: {:?}", found.notes);
+                assert_eq!(found.box_hits, 0, "{direction:?}: {:?}", found.notes);
+                let merged = merge_parallel(&chart);
+                let d = layout_chart(&merged, &tree(&merged));
+                for i in 0..d.labels.len() {
+                    let r = seat::plate(&d, i).3;
+                    for (_, pts) in &d.routes {
+                        for &(x, y) in pts.first().into_iter().chain(pts.last()) {
+                            assert!(
+                                x < r[0] - 4 || x > r[2] + 4 || y < r[1] - 4 || y > r[3] + 4,
+                                "{direction:?}: {:?} covers the end ({x},{y})",
+                                d.labels[i].3
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_edge_label_is_framed_alike() {
+        // A guard out of a side corner keeps its words on its line, not a number with a key below.
+        for direction in [Direction::Tb, Direction::Bt] {
+            assert!(
+                !render(&parcel(direction)).contains("f-key"),
+                "{direction:?}"
+            );
+        }
+        let svg = render(&parcel(Direction::Tb));
+        let plates = svg.matches("f-halo f-plate").count();
+        assert!(plates >= 5, "{plates}");
+        assert_eq!(svg.matches(r#"data-frame="label""#).count(), plates);
     }
 
     /// Three arrows leave one box, run together and part: each label belongs on its own arrow's part.

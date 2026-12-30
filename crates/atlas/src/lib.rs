@@ -24,6 +24,7 @@ pub mod load;
 pub mod model;
 pub mod query;
 pub mod render;
+mod save;
 pub mod schema;
 pub mod tags;
 mod timeline;

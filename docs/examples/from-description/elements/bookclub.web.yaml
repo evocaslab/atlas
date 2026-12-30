@@ -1,0 +1,5 @@
+id: bookclub.web
+kind: container
+name: "web"
+parent: bookclub
+tech: "web app"

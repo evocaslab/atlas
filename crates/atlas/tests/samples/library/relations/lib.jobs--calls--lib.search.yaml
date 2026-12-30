@@ -3,3 +3,6 @@ from: lib.jobs
 to: lib.search
 label: "rebuilds the index at night"
 tech: "HTTP"
+# A box view colours a kind that says how it went: orange, its own line pattern and a line in the key.
+kind: retry
+description: "A failed rebuild is tried again; searches use the old index meanwhile."

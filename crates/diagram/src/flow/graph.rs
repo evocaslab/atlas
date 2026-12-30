@@ -26,7 +26,10 @@ pub(super) fn level_graph(chart: &FlowChart, t: &Tree, holder: Option<usize>) ->
         if la == lb {
             continue;
         }
-        let (la, lb) = (local[&la], local[&lb]);
+        // A row of a wrapped chart holds only some members: an arrow to another row is drawn by `rows`.
+        let (Some(&la), Some(&lb)) = (local.get(&la), local.get(&lb)) else {
+            continue;
+        };
         match (is_note[la], is_note[lb]) {
             (false, false) => edges.push((la, lb, i)),
             (true, false) if anchor[la].is_none() => anchor[la] = Some(lb),

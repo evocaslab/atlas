@@ -1,0 +1,4 @@
+id: bookclub.member--uses--bookclub.web
+from: bookclub.member
+to: bookclub.web
+label: "votes on the next book"

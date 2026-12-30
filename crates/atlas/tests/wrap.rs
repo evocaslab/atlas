@@ -5,6 +5,7 @@
 
 #![expect(clippy::unwrap_used, reason = "integration tests may panic")]
 
+use rstest::rstest;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
@@ -295,17 +296,74 @@ fn the_option_overrides_the_view_and_none_turns_it_off() {
     assert_eq!(svg(&ws, &off), svg(&route("", ""), &Options::default()));
 }
 
+#[rstest]
+#[case::zero("0")]
+#[case::zero_height("16:0")]
+#[case::a_word("wide")]
+#[case::empty("")]
+fn a_bad_wrap_is_refused_with_the_accepted_forms(#[case] bad: &str) {
+    let error = bad.parse::<Wrap>().unwrap_err();
+    assert!(error.contains("16:9"), "{bad}: {error}");
+}
+
 #[test]
-fn a_bad_wrap_is_refused_with_the_accepted_forms() {
-    for bad in ["0", "16:0", "wide", ""] {
-        let error = bad.parse::<Wrap>().unwrap_err();
-        assert!(error.contains("16:9"), "{bad}: {error}");
+fn a_flowchart_view_wraps_without_a_warning_and_one_that_cannot_says_so() {
+    let ws = route("wrap: 4", "tags: [step]\n");
+    let (_, notes) = render_view_with(&ws, "route", Format::Svg, &Options::default()).unwrap();
+    assert!(notes.warnings.is_empty(), "{:?}", notes.warnings);
+    // One row holds the whole chain: nothing to cut and nothing to say.
+    let ws = route("wrap: 40", "tags: [step]\n");
+    let (_, notes) = render_view_with(&ws, "route", Format::Svg, &Options::default()).unwrap();
+    assert!(notes.warnings.is_empty(), "{:?}", notes.warnings);
+    // A second arrow from the first step to the last crosses every place to cut.
+    let mut chart = export::flow_chart(&ws, "route", None, false).unwrap();
+    let mut skip = chart.edges[0].clone();
+    skip.to = "r.s12".to_owned();
+    chart.edges.push(skip);
+    chart.wrap = Some(4);
+    assert!(evocaslab_atlas_diagram::flow::cannot_wrap(&chart));
+}
+
+#[test]
+fn a_long_flowchart_is_cut_into_rows_with_nothing_drawn_through() {
+    for direction in ["LR", "TB"] {
+        let ws = route(
+            &format!("wrap: 4\ndirection: {direction}"),
+            "tags: [step]\n",
+        );
+        let mut chart = export::flow_chart(&ws, "route", None, false).unwrap();
+        assert_eq!(chart.wrap, Some(4));
+        let (w, h) = evocaslab_atlas_diagram::flow::size(&chart);
+        chart.wrap = None;
+        let (one_w, one_h) = evocaslab_atlas_diagram::flow::size(&chart);
+        if direction == "LR" {
+            assert!(w < one_w && h > one_h, "{w}x{h} against {one_w}x{one_h}");
+        } else {
+            assert!(h < one_h && w > one_w, "{w}x{h} against {one_w}x{one_h}");
+        }
+        chart.wrap = Some(4);
+        assert!(!evocaslab_atlas_diagram::flow::cannot_wrap(&chart));
+        let found = audit(&chart);
+        assert_eq!(found.box_hits, 0, "{direction}: {:?}", found.notes);
+        assert_eq!(found.shared_labels, 0, "{direction}: {:?}", found.notes);
+        assert_eq!(found.label_hits, 0, "{direction}: {:?}", found.notes);
     }
 }
 
 #[test]
-fn a_flowchart_view_says_that_it_does_not_wrap() {
-    let ws = route("wrap: 4", "tags: [step]\n");
-    let (_, notes) = render_view_with(&ws, "route", Format::Svg, &Options::default()).unwrap();
-    assert_eq!(notes.warnings.len(), 1, "{:?}", notes.warnings);
+fn direction_on_a_box_view_is_reported_as_ignored() {
+    let boxes = evocaslab_atlas::validate::validate(&route("direction: TB", ""));
+    assert!(
+        boxes
+            .iter()
+            .any(|f| format!("{f:?}").contains("DirectionIgnored")),
+        "{boxes:?}"
+    );
+    let flow = evocaslab_atlas::validate::validate(&route("direction: TB", "tags: [step]\n"));
+    assert!(
+        !flow
+            .iter()
+            .any(|f| format!("{f:?}").contains("DirectionIgnored")),
+        "{flow:?}"
+    );
 }

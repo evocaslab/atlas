@@ -13,13 +13,38 @@ evocaslab-atlas-diagram diff old.yaml new.yaml --format svg -o diff.svg   # adde
 evocaslab-atlas-diagram render model.yaml --format pdf  -o out.pdf    # A3 landscape through headless Chrome (`--chrome`)
 ```
 
-Model (strict YAML 1.2 subset, see `tests/fixtures/model.diagram.yaml`): `nodes` (`kind` source / document / datum / program / operation, `role` collector / output / consumer, `when`, `views`), `edges`. A source is a node with `kind: source` and a `color` (`#RRGGBB`), no column and no
+Model (strict YAML 1.2 subset, see `tests/fixtures/model.diagram.yaml`): `nodes` (`kind` source / document / datum / program / operation, `role` collector / output / consumer, `when`, `views`), `edges`. A source is a node with `kind: source` and a `color` (`#RRGGBB` or `auto`), no column and no
 `sources:`; other nodes name it in `sources: [<id>]`. A `divisions:` section is refused.
+
+**`color: auto`.** A source may leave its colour to the renderer:
+
+```yaml
+nodes:
+  - {id: loans, kind: source, label: "Loans", color: "#3763AD"}  # written: never changes
+  - {id: returns, kind: source, label: "Returns", color: auto}   # chosen
+```
+
+The colour comes from eight in a fixed order (`PALETTE` in `src/layout/auto.rs`; each keeps 3:1 contrast on the light
+and the dark page). Sources whose lines meet, in any view, orientation or density of the whole model, get colours that
+do not look alike; written colours stay as they are, and the same model always gives the same choice. The choice is
+made when the model is read, so the page and its wasm build draw the same colours. A source without `color` is still
+refused. Limits: only six of the eight stay apart under every vision, so many sources that all meet can still get the
+warning below; adding a source or a line may move other `auto` colours; a `--hide` or `--fold` picture is not analysed
+again. To pin the choice, write it into the model:
+
+```bash
+evocaslab-atlas-diagram validate --write-colours model.yaml   # prints  returns: "#RRGGBB"
+```
+
+`validate` and `render` print one line per pair of sources whose lines cross or run side by side in colours that look
+alike (`OKLab` distance under 0.10, for normal vision or simulated protanopia, deuteranopia or tritanopia; the line
+names the closest one). It is a `warning:`, or a `note:` when only a colour-vision deficiency confuses the two, since
+their marker shapes differ. Neither changes the exit code (`src/layout/clash.rs`, `src/colour.rs`).
 
 - **Diff between two models:** `evocaslab-atlas-diagram diff old.yaml new.yaml [--view V] --format text|svg|html [-o FILE]`, or `evocaslab-atlas-diagram diff --git-rev REV model.yaml` (the old side is the file as of that git revision, the new side the working file). Boxes (sources too) match by id, lines by `from>to`; a box is *changed* when any field differs (label, kind, role, sources, group, icon, detail, views, tags, parts, ...), a line when its label, `covered`, `style` or `width` differs (`src/diff.rs`). The picture is the new model with the removed boxes and lines of the old one merged back (with the containers they sat in), marked so it reads without colour: added = green outline and a «+» badge, removed = red dashed outline, strikethrough on the label (dashed line for a line) and a «−» badge, changed = amber outline and a «~» badge; lines also get a coloured halo and a badge on their longest run; a legend of the three marks sits at the top right. `text` (the default) prints one line per change (`+ node id "label"`, `- edge a>b`, `~ node id: field old -> new; ...`) and exits 0 when the models are equal, 1 when they differ; `svg` and `html` exit 0. The change list covers the whole model, the picture only the chosen `--view`. `diff` takes `--orientation columns|bands`, and `--hide` and `--fold` as `render` does, applied to both sides (a token only one side knows applies to that side). In `serve` the page has a «⇄ Compare» button with a revision field (default `HEAD`): it asks `GET /diff?rev=REV` (JSON: `svg`, `text`, `count`) and (files beside the model, such as examples, are read from the working tree on both sides) shows the marked picture in the canvas with the change list in the panel; «Back» restores the normal view without a reload. Marks are an optional `mark` on `PlacedNode`/`PlacedEdge` (none by default, so ordinary output and the golden are byte-identical).
 - **Box shapes per kind:** an optional top-level `kinds:` map (`document`, `datum`, `program`, `operation`, `source`) sets `shape: rect|rounded|component|artifact|database|note|actor` and `stereotype: true` («document» in small text above the title). Icons sit at the top right and the box size is unchanged, so the layout does not move; the legend draws the same shapes; a kind may also set `line_style` and `line_width` as defaults for lines leaving boxes of that kind (an edge's own value wins); `serve` can patch all four keys (`kind_set`). Without `kinds:` the picture is byte for byte as before.
 - **Legend caption per kind:** a kind may set `legend: {uk: "Група таблиць", en: "Table group"}` (one language alone serves both; a blank one is ignored), shown in the key and in each box's description instead of the built-in caption; YAML only (not a `kind_set` key). The built-in caption of `source` is the neutral "Source" ("Джерело") in a lineage model (`Model::uses_lineage`: a source, `sources:` or `unknown: true`), and the generic "Group" in a structure or database model; a model whose sources are divisions says so with `source: {legend: {uk: "Підрозділ або джерело", en: "Division or source"}}`. The five kinds stay fixed: they carry layout and validation rules (columns, the source rule), so a model renames a kind with `legend:` and reshapes it with `shape:` instead of adding a kind, for example a database view: `datum: {shape: database, legend: {uk: "Таблиця", en: "Table"}}`.
-- **Entity and class boxes:** a node may set `members: ["id: INTEGER PK", ...]`, one text per row: the box gets a separator under the title and the rows below it (11 px, cut with an ellipsis when wider than the box; the click panel lists them too), and grows by 14 px per row. An edge may set `from_card` and `to_card`, short texts (`1`, `0..1`, `0..*`) written at the line's start and end, above the line (all three layouts; the head is still the edge's `arrow:`, `none` for a plain association). A database schema written in this shape (one node per table, `members` for the columns, one edge per foreign key; example: `tests/fixtures/schema.diagram.yaml`) draws with `evocaslab-atlas-diagram render schema.diagram.yaml` (or `--orientation layers`). Not yet: an operations compartment, visibility marks, inheritance heads, sequence and state kinds (Mermaid stays the tool for those). A model without `members` and cardinalities renders byte for byte as before.
+- **Entity and class boxes:** a node may set `members: ["id: INTEGER PK", ...]`, one text per row: the box gets a separator under the title and the rows below it (11 px, cut with an ellipsis when wider than the box; the click panel lists them too), and grows by 14 px per row. An edge may set `from_card` and `to_card`, short texts (`1`, `0..1`, `0..*`) written at the line's start and end, above the line (all three layouts; the head is still the edge's `arrow:`, `none` for a plain association). A database schema written in this shape (one node per table, `members` for the columns, one edge per foreign key; example: `tests/fixtures/schema.diagram.yaml`) draws with `evocaslab-atlas-diagram render schema.diagram.yaml` (or `--orientation layers`). Not yet: an operations compartment, visibility marks, inheritance heads, sequence and state kinds (Mermaid stays the tool for those). A model without `members` and cardinalities renders byte for byte as before. An edge's `kind` is a word the key shows beside a sample of the edge's `color` and `style`.
 - **PlantUML export:** `--format puml` writes the model as PlantUML text (`render model.yaml --format puml -o out.puml`; respects `--view`, `--hide`, `--fold`): sources are `actor`s coloured like their line, documents `artifact`, data `database`, programs and operations `component`, containers nested `package`, lines `-->` with the label; a line's `style: dashed|dotted` becomes `-[dashed]->` / `-[dotted]->` (uncovered lines are dotted) and `width` becomes `thickness=N`; `kinds:` shapes map to `rectangle|component|artifact|database|note|actor` plus a `<<kind>>` stereotype; an edge's `arrow` ends the line with `>` (filled), nothing (`none`), `>>` (`open`) or `*` (`diamond`). Deterministic.
 - **Containers and icons:** `groups: [{id, label, icon, detail}]` and `group: <id>` on a node draw a dashed, labelled
   frame around neighbouring boxes of one column (members move together, at the first member's place). `icon:` (an emoji
@@ -142,7 +167,7 @@ Model (strict YAML 1.2 subset, see `tests/fixtures/model.diagram.yaml`): `nodes`
 
 The «Результати» column (and its heading) appears only when a box has `role: output`; consumers likewise.
 
-Page guards: a CSP `<meta>` (`html::CSP`: `default-src 'none'`, inline script and `wasm-unsafe-eval`, `connect-src 'self'` for `serve`) is the first element of `<head>`; the module is decoded with `Uint8Array.fromBase64` when present, `atob` otherwise; the canvas is `role="graphics-document document"` with one tab stop for the boxes (roving `tabindex`, arrows move inside); `@media (forced-colors: active)` maps the canvas to system colours without the contrast toggle. `tests/page.rs` checks these, the size ceilings (wasm 900 KB, page 1.29 MB) and runs the committed asset in headless Chrome from `file://` and through `serve` (skipped with a message when `google-chrome` is absent).
+Page guards: a CSP `<meta>` (`html::CSP`: `default-src 'none'`, inline script and `wasm-unsafe-eval`, `connect-src 'self'` for `serve`) is the first element of `<head>`; the module is decoded with `Uint8Array.fromBase64` when present, `atob` otherwise; the canvas is `role="graphics-document document"` with one tab stop for the boxes (roving `tabindex`, arrows move inside); `@media (forced-colors: active)` maps the canvas to system colours without the contrast toggle. `tests/page.rs` checks these, the size ceilings (wasm 995 KB, page 1.53 MB) and runs the committed asset in headless Chrome from `file://` and through `serve` (skipped with a message when `google-chrome` is absent).
 
 Known limits: stubs and branches of different sources can run close together when boxes are many; containers hold boxes of one column only; the embedded wasm adds about 1.2 MB to every HTML page; PDF needs Chrome and prints the picture, not the panel.
 
@@ -172,9 +197,18 @@ containers.
 - **Portrait (bands):** `render --orientation bands` (wasm request field `orientation: "bands"`) stacks the roles as
   horizontal bands (sources, collectors, outputs, consumers), wraps boxes into rows about 760 px wide and routes the
   lines down through the gaps between rows, for a phone screen. `columns` stays the default and is unchanged.
+- **One box per group:** a top-level `layout: by-group` in the model starts it in the layers arrangement (an explicit
+  `orientation:` or `--orientation` wins) and draws each top-level group as ONE frame, ordered left to right by the
+  edges between groups; a box sits in its group's strip, its layer follows its chain inside the group. Group padding is
+  22 px (14 px otherwise) and boxes get 6 px more room. A back line over more than one layer runs in its own lane above
+  the picture (the longer line on the higher lane) instead of on tracks through every layer. A `kind: operation` with
+  another role, or a `role: consumer` with another kind, is refused with the exact one-line fix. Example:
+  `tests/fixtures/work-scheme.diagram.yaml`, pinned by `tests/by_group.rs` and its golden SVG.
 - **Layers:** `render --orientation layers` (wasm request field `orientation: "layers"`, the page's orientation
   button cycles columns → bands → layers) is for models whose boxes chain through many steps, such as the Atlas
   views from `atlas export evocaslab-atlas-diagram`. Code: `src/layout/layers.rs`.
+  - A model that starts in layers and has no sources (as those views are) has this layout
+    only: the page shows no orientation button, and `columns` or `bands` asked for is drawn in layers with a warning.
   - Each box sits in the layer of its longest path from the boxes nothing points to, left to right; roles are
     ignored.
   - `wrap: N` in the model cuts the layers into rows of `N`. A line over a row break runs down a lane on the right,
@@ -192,11 +226,12 @@ containers.
   - The key is one small row with only the shapes in use and the flow line.
   - Folding, `--hide` and `pos:` nudges work as in Columns, warnings included.
   - Limit: a box sits level with its predecessors, so a frame spanning two layers can leave empty room inside.
-- **By group:** `layout: by-group` in the model (`layout:` is another name for `orientation:`), `render --orientation
-  by-group` or wasm request field `orientation: "by-group"`. Each top-level container is one frame; the frames stand
-  left to right in the order the lines between them say. Opt-in: the other layouts and their goldens are unchanged.
+- **By group, routed:** `orientation: by-group` in the model, `render --orientation by-group` or wasm request field
+  `orientation: "by-group"`. Each top-level container is one frame; the frames stand left to right in the order the
+  lines between them say. It is not the picture of the key `layout: by-group` (above, **One box per group**), which
+  arranges in layers with back lines above. Opt-in: the other layouts and their goldens are unchanged.
   Code: `src/layout/groups.rs`; golden `tests/fixtures/golden-by-group.svg` from `tests/fixtures/by-group.diagram.yaml`
-  (`tests/by_group.rs`).
+  (`tests/orientation_by_group.rs`).
   - Frames get columns by the longest path over the lines between them (a cycle is broken by a depth-first search in
     file order); frames of one column stack, each near the frames that feed it. Inside a frame the boxes stand in steps
     by the longest path over the frame's own lines; roles are ignored. A box outside every container is a frame of its
@@ -207,10 +242,10 @@ containers.
     corridor just under the frames.
   - Return lines (the ones a cycle drops) leave the bottom of their box, run down to one band of lanes under all frames
     and up into the bottom of the target, one lane each, nested so the shortest is nearest the frames.
-  - Labels lie level on a pill (6 px padding around the text, `GroupTheme::label_pad`) on the longest run of the line
+  - Labels lie level on a pill (6 px padding around the text, `FrameTheme::label_pad`) on the longest run of the line
     that has room; a pill never meets a box, a frame's header or border or another pill, and the spot crossed by the
     fewest other lines wins.
-  - Spacing lives in one place, `layout::GroupTheme::DEFAULT`: frame padding 24 px, header 48 px, box width 176 px, gap
+  - Spacing lives in one place, `layout::FrameTheme::DEFAULT`: frame padding 24 px, header 48 px, box width 176 px, gap
     between boxes 32 px, step gutter 112 px, frame gutter 144 px, stacked frames 64 px apart, lanes 32 px apart.
   - Limits: nested containers get no inner frame (their boxes still list them, so `--fold` and the panel work);
     `pos:` nudges are not applied; the page's orientation button shows «Columns» for a by-group page and a click goes

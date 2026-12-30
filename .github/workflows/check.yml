@@ -9,6 +9,22 @@ on:
     branches: [main]
   pull_request:
   merge_group:
+  # autofix.yml calls the gate on its own commit: a push with GITHUB_TOKEN starts no run.
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to gate (empty means the commit of the event).
+        type: string
+        required: false
+      base:
+        description: A branch to merge into `ref` before the gate, as a pull request run does (empty means none).
+        type: string
+        required: false
+      macos:
+        description: Run the macOS jobs instead of the gate, Linux and Windows ones (nightly-macos.yml sets it).
+        type: boolean
+        required: false
+        default: false
 
 permissions: {}
 
@@ -19,6 +35,7 @@ concurrency:
 
 jobs:
   gate:
+    if: ${{ !inputs.macos }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -26,14 +43,59 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
+          # The dev-flow check reads the history to tell whether the flow model is current.
+          fetch-depth: 0
           persist-credentials: false
+      # A conflict fails the gate. The merge stays on the runner.
+      - name: Merge the base branch
+        if: inputs.base != ''
+        env:
+          BASE: ${{ inputs.base }}
+        run: git -c user.name=gate -c user.email=gate@localhost merge --no-edit "origin/$BASE"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # The dev-flow check reads the justfile with `just`.
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          just-version: "1.59.0"
+      - name: dev-flow rules
+        run: uvx prek@0.6.1 run dev-flow --all-files
       # Caches ~/.cargo and target/; the key hashes Cargo.lock, rust-toolchain.toml and `rustc -vV`
       # (that call makes rustup install the pinned toolchain here, before the hooks run).
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Run the hooks
         run: |
-          uvx prek@0.5.10 run --all-files
-          uvx prek@0.5.10 run --all-files --hook-stage pre-push
+          uvx prek@0.6.1 run --all-files
+          uvx prek@0.6.1 run --all-files --hook-stage pre-push
       - name: No fixer changed a file
         run: git diff --exit-code
+
+  # Runs this repo's own action.yml, as another repo would, on the three runner systems it ships a binary for.
+  # macOS runs nightly and before a release (nightly-macos.yml), not on a pull request or main run: GitHub often gives
+  # no macOS runner, and that turned them red.
+  action:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.macos && '["macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      # A release commit raises the version before its binaries exist, so CI names the last published release.
+      - name: Find the last release
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" >> "$GITHUB_OUTPUT"
+      # `$/` is this repository at the running commit (GitHub's self-repository syntax).
+      - uses: $/
+        with:
+          workspace: docs/architecture/dev-flow
+          version: ${{ steps.release.outputs.tag }}

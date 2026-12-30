@@ -577,7 +577,7 @@ fn base64_matches_known_vectors() {
         ("foo", "Zm9v"),
         ("foobar", "Zm9vYmFy"),
     ] {
-        assert_eq!(html::base64(raw.as_bytes()), enc);
+        assert_eq!(html::base64(raw.as_bytes()), enc, "{raw:?}");
     }
 }
 

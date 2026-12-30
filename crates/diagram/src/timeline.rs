@@ -4,6 +4,7 @@
 //! and hatch over-limit bars. Both layouts describe limit breaches in words.
 
 use crate::flow::Theme;
+use crate::metrics;
 use crate::svg::esc;
 
 /// One row of the picture, in the order the example went through it.
@@ -279,7 +280,21 @@ pub fn render(chart: &Timeline) -> String {
         .max()
         .unwrap_or(60)
         .max(2);
-    let width = SCALE + 2 * MARGIN;
+    let key =
+        "Bar: time taken (hatched when over). Upright mark: the limit. The scale is logarithmic.";
+    // The canvas grows to the widest line of words, so no title, verdict or note is cut off on the right.
+    let mut widest = metrics::width(key, 12, false).max(metrics::width(&chart.title, 18, true));
+    for (number, step) in (1..).zip(&chart.steps) {
+        widest = widest
+            .max(metrics::width(
+                &format!("{number}. {}", step.name),
+                14,
+                true,
+            ))
+            .max(metrics::width(&verdict(step), 14, false))
+            .max(metrics::width(&step.note, 12, false));
+    }
+    let width = (SCALE + 2 * MARGIN).max(widest + 2 * MARGIN);
     let head = if chart.title.is_empty() { 0 } else { 36 };
     let top = MARGIN + head + 24;
     let rows = i32::try_from(chart.steps.len()).unwrap_or(i32::MAX / ROW - 4);
@@ -320,8 +335,6 @@ pub fn render(chart: &Timeline) -> String {
         }
         row(&mut out, (i + 1, y), longest, step);
     }
-    let key =
-        "Bar: time taken (hatched when over). Upright mark: the limit. The scale is logarithmic.";
     let small = r#" font-size="12""#;
     text(&mut out, (MARGIN, bottom + 20), "t-muted", small, key);
     out.push_str("</svg>\n");
@@ -363,6 +376,39 @@ mod tests {
         }
         assert!(svg.contains(r#"class="t-over""#) && svg.contains(r#"class="t-hatch""#));
         assert_eq!(svg.matches(r#"class="t-limit""#).count(), 3);
+    }
+
+    #[test]
+    fn a_long_title_is_never_cut_off_on_the_right() {
+        let name = "A very long step title that says what the step does and why it takes so long to finish";
+        let mut long = step(name, Some(30), Some(60));
+        long.note =
+            "the numbers come from the run of the last release, measured on the slow runner".into();
+        let chart = Timeline {
+            title: "One change from commit to a landed branch, with every tier and its limit"
+                .into(),
+            steps: vec![step("pack", Some(28), Some(15)), long.clone()],
+            ..Timeline::default()
+        };
+        let svg = render(&chart);
+        let width: i32 = svg
+            .split("width=\"")
+            .nth(1)
+            .and_then(|s| s.split('"').next())
+            .and_then(|s| s.parse().ok())
+            .expect("a width");
+        // Each line of words at the size and weight the picture draws it in.
+        for (words, size, bold) in [
+            (format!("2. {name}"), 14, true),
+            (verdict(&long), 14, false),
+            (long.note.clone(), 12, false),
+            (chart.title, 18, true),
+        ] {
+            assert!(
+                MARGIN + metrics::width(&words, size, bold) <= width,
+                "{words} is wider than the picture ({width})"
+            );
+        }
     }
 
     #[test]

@@ -259,6 +259,48 @@ fn diff_lists_added_changed_and_removed_and_the_changed_views() {
     assert!(diff::diff(&old, &old).is_empty());
 }
 
+#[test]
+fn diff_names_a_change_in_any_field() {
+    let model = |element: &str, relation: &str, view: &str| {
+        let files = [
+            ("atlas.yaml", "format: atlas/0\nworkspace: t\n".to_owned()),
+            (
+                "elements/a.yaml",
+                format!("id: a\nkind: component\nname: A\n{element}"),
+            ),
+            (
+                "elements/b.yaml",
+                "id: b\nkind: component\nname: B\n".to_owned(),
+            ),
+            (
+                "relations/a--then--b.yaml",
+                format!("id: a--then--b\nfrom: a\nto: b\n{relation}"),
+            ),
+            (
+                "views/v.yaml",
+                format!("id: v\ntitle: V\ninclude: [\"kind = component\"]\n{view}"),
+            ),
+        ]
+        .map(|(path, text)| (path.to_owned(), text));
+        evocaslab_atlas::load::load_texts(&files).unwrap().0
+    };
+    let old = model("", "", "");
+    let new = model(
+        "lane: one\npaths: [src]\nlabels: {uk: \"А\"}\n",
+        "guard: ready\ncolor: \"#112233\"\n",
+        "style: flow\nlegend: true\n",
+    );
+    let d = diff::diff(&old, &new);
+    let fields = |delta: &diff::Delta| delta.changed.first().map(|c| c.fields.clone());
+    assert_eq!(
+        fields(&d.elements),
+        Some(vec!["labels", "lane", "paths"]),
+        "{d:?}"
+    );
+    assert_eq!(fields(&d.relations), Some(vec!["guard", "color"]), "{d:?}");
+    assert_eq!(fields(&d.views), Some(vec!["style", "legend"]), "{d:?}");
+}
+
 /// Compare `got` with `tests/golden/<name>`; `UPDATE_GOLDEN` rewrites the file first.
 fn assert_golden(name: &str, got: &str) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))

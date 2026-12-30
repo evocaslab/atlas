@@ -207,6 +207,33 @@ fn two_outcomes_and_a_default_render_and_convert() {
 }
 
 #[test]
+fn a_default_arrow_with_a_label_does_not_repeat_else() {
+    let files = vec![
+        (
+            "atlas.yaml".to_owned(),
+            "format: atlas/0\nworkspace: t\n".to_owned(),
+        ),
+        (
+            "views/flow.yaml".to_owned(),
+            "id: flow\ntitle: F\ninclude: [\"parent = f\"]\nstyle: flow\n".to_owned(),
+        ),
+        element("f.check", "Check", "decision", "decision:\n  pick: one\n"),
+        element("f.ok", "Ok", "final", ""),
+        element("f.fix", "Fix", "final", ""),
+        relation("f.check", "f.ok", "guard: yes\n"),
+        relation(
+            "f.check",
+            "f.fix",
+            "default: true\nlabel: \"refused: fix\"\n",
+        ),
+    ];
+    let ws = load::load_texts(&files).unwrap().0;
+    let text = export::mermaid(&ws, Some("flow")).unwrap();
+    assert!(text.contains("refused: fix"), "{text}");
+    assert!(!text.contains("[else]"), "{text}");
+}
+
+#[test]
 fn the_box_export_writes_each_outcome_on_its_arrow() {
     let text = export::likec4(&depot(FIRST, "decision"), Some("flow")).unwrap();
     assert!(text.contains("'[1. letter]'"), "{text}");

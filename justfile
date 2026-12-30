@@ -14,6 +14,11 @@ q-check:
     prek run --all-files
     prek run --all-files --hook-stage pre-push
 
+# Tag vX.Y.Z from a gate-green, landed main; `push` also pushes the tag, which publishes the release
+[group('release')]
+release version push="":
+    scripts/release.sh "{{ version }}" "{{ push }}"
+
 # Format check of every crate (`cargo fmt --all` rewrites)
 [group('quality')]
 q-fmt:
@@ -44,7 +49,7 @@ q-deny:
 q-browser browser='chromium':
     ./scripts/q-browser.sh "$@"
 
-# Ommascan static scan (Semgrep, osv, gitleaks); needs `ommascan` on PATH and OMMASCAN_RULES set to its rules directory
+# Ommascan static scan (Semgrep, osv, gitleaks); needs `ommascan` on PATH and OMMASCAN_RULES (its rules)
 [group('quality')]
 q-ommascan:
     OMMASCAN_SEMGREP="${OMMASCAN_SEMGREP:-uvx --from semgrep semgrep}" ommascan scan static . --rules "${OMMASCAN_RULES:?set OMMASCAN_RULES to the ommascan rules directory}" --fail-on medium
@@ -58,6 +63,16 @@ wasm-build:
 [group('wasm')]
 wasm-check:
     scripts/wasm.sh check
+
+# Build the docs site into _site/ (docs/site and docs/*.md; open _site/index.html)
+[group('docs')]
+docs-site:
+    scripts/docs_site.py build
+
+# Build the docs site in a temp folder and fail on a script, inline style, event handler or broken link
+[group('docs')]
+docs-site-check:
+    scripts/docs_site.py check
 
 # Validate an atlas workspace (default: the library sample)
 [group('atlas')]

@@ -11,7 +11,8 @@
   if (svg.querySelector("g.node")) svg.classList.add("atlas-c4");
   var nid = function (n) { return n.getAttribute("data-atlas-id") || n.getAttribute("data-id"); };
   var efrom = function (e) { return e.getAttribute("data-from") || e.getAttribute("data-source"); };
-  var eto = function (e) { return e.getAttribute("data-to"); };
+  // A C4 trunk names all of its targets in one `data-to`, with spaces between.
+  var etos = function (e) { return (e.getAttribute("data-to") || "").split(/\s+/).filter(Boolean); };
   var byId = {};
   nodes.forEach(function (n) {
     n.classList.add("atlas-node");
@@ -74,17 +75,22 @@
     if (parent) parent.appendChild(e);
     return e;
   }
+  // The picture's own background rect, if it has one: it grows with the picture, so the hint stands on it.
+  var bg = null, open = false;
+  function paint() { if (bg) bg.setAttribute("height", String(vbs[1] + vbs[3])); }
   // Give the picture `dy` more units of height under it (a negative `dy` gives room back).
   function grow(dy) {
     var h = svg.getAttribute("height"), hn = parseFloat(h);
     if (hn > 0 && /^[\d.]+(px)?$/.test(h)) svg.setAttribute("height", String(Math.round(hn * (vbs[3] + dy) / vbs[3])));
     vbs[3] += dy;
     svg.setAttribute("viewBox", vbs.join(" "));
+    paint();
   }
   (function () {
     var vb = (svg.getAttribute("viewBox") || "").split(/[ ,]+/).map(Number);
     if (vb.length !== 4 || vb.some(isNaN)) return;
     vbs = vb;
+    bg = all("rect").filter(function (r) { return r.parentNode === svg && +r.getAttribute("width") === vb[2] && +r.getAttribute("height") === vb[3]; })[0];
     // The flow's own play button gives its row to the bar.
     if (btn) { grow(-40); btn.parentNode.removeChild(btn); btn = null; }
     base = { vb: vbs.slice(), h: svg.getAttribute("height") };
@@ -135,7 +141,7 @@
   function same(l, e) {
     var a = l.getAttribute("data-atlas-id"), b = e.getAttribute("data-atlas-id");
     if (a && b) return a === b;
-    return l.getAttribute("data-from") === efrom(e) && l.getAttribute("data-to") === eto(e);
+    return l.getAttribute("data-from") === efrom(e) && etos(e).indexOf(l.getAttribute("data-to")) >= 0;
   }
   function onEdge(e, cls) {
     e.classList.add(cls);
@@ -148,10 +154,12 @@
     while (todo.length) {
       var i = todo.shift();
       edges.forEach(function (e) {
-        var a = dir > 0 ? efrom(e) : eto(e), b = dir > 0 ? eto(e) : efrom(e);
-        if (a !== i) return;
+        var from = efrom(e), tos = etos(e);
+        if (dir > 0 ? from !== i : tos.indexOf(i) < 0) return;
         if (lines.indexOf(e) < 0) lines.push(e);
-        if (!seen[b]) { seen[b] = 1; todo.push(b); }
+        (dir > 0 ? tos : [from]).forEach(function (b) {
+          if (!seen[b]) { seen[b] = 1; todo.push(b); }
+        });
       });
     }
     return { ids: Object.keys(seen), lines: lines };
@@ -174,22 +182,26 @@
       trace(down.ids, down.lines, "atlas-path", "atlas-down");
       tell("node", name(el), up.ids.length - 1, down.ids.length - 1);
       edges.forEach(function (e) {
-        var f = efrom(e), t = eto(e);
-        if (f === id || t === id) {
+        var f = efrom(e), tos = etos(e);
+        if (f === id || tos.indexOf(id) >= 0) {
           onEdge(e, "atlas-on");
-          var o = byId[f === id ? t : f];
-          if (o) o.classList.add("atlas-seen");
+          (f === id ? tos : [f]).forEach(function (i) { if (byId[i]) byId[i].classList.add("atlas-seen"); });
         }
       });
       el.classList.add("atlas-on");
       if (pinned) el.classList.add("atlas-sel");
     } else {
-      var f2 = efrom(el), t2 = eto(el), after = reach(t2, 1), before = reach(f2, -1);
+      var f2 = efrom(el), tos2 = etos(el), before = reach(f2, -1), after = {};
+      tos2.forEach(function (t) {
+        var r = reach(t, 1);
+        r.ids.forEach(function (i) { after[i] = 1; });
+        trace(r.ids, r.lines, "atlas-path", "atlas-down");
+      });
       trace(before.ids, before.lines, "atlas-path", "atlas-up");
-      trace(after.ids, after.lines, "atlas-path", "atlas-down");
-      tell("line", (byId[f2] ? name(byId[f2]) : f2) + " → " + (byId[t2] ? name(byId[t2]) : t2), before.ids.length - 1, after.ids.length - 1);
+      var label = function (i) { return byId[i] ? name(byId[i]) : i; };
+      tell("line", label(f2) + " → " + tos2.map(label).join(", "), before.ids.length - 1, Object.keys(after).length - tos2.length);
       onEdge(el, "atlas-on");
-      [f2, t2].forEach(function (i) { if (byId[i]) byId[i].classList.add("atlas-on"); });
+      [f2].concat(tos2).forEach(function (i) { if (byId[i]) byId[i].classList.add("atlas-on"); });
     }
   }
   function refresh() {
@@ -230,7 +242,7 @@
     if (!starts.length) {
       starts = nodes.filter(function (n) {
         var i = nid(n);
-        return !edges.some(function (e) { return eto(e) === i; });
+        return !edges.some(function (e) { return etos(e).indexOf(i) >= 0; });
       });
     }
     if (!starts.length && nodes.length) starts = [nodes[0]];
@@ -241,10 +253,12 @@
       out[k].n.forEach(function (n) {
         var i = nid(n);
         edges.forEach(function (e) {
-          var t = eto(e);
-          if (efrom(e) !== i || !byId[t]) return;
-          if (!seen[t]) { seen[t] = 1; next.push(byId[t]); }
-          if (next.indexOf(byId[t]) >= 0) arrows.push(e);
+          if (efrom(e) !== i) return;
+          etos(e).forEach(function (t) {
+            if (!byId[t]) return;
+            if (!seen[t]) { seen[t] = 1; next.push(byId[t]); }
+            if (next.indexOf(byId[t]) >= 0 && arrows.indexOf(e) < 0) arrows.push(e);
+          });
         });
       });
       if (next.length) out.push({ n: next, e: arrows });
@@ -425,7 +439,7 @@
   }
   function count(k) { return say.count.replace("{k}", k).replace("{m}", steps.length); }
   function words() {
-    if (!bar) return;
+    if (!bar || !open) return;
     // The main button changes its name and icon (play, pause, replay); it has no aria-pressed, as the name says it.
     var key = reduce ? "next" : playing ? "pause" : level >= last && level >= 0 ? "replay" : "play";
     relabel("main", key, say[key], say[key]);
@@ -442,10 +456,13 @@
     ctl.count.__t.textContent = count(level + 1);
     if (tip && tip.__for) showTip(tip.__for);
   }
+  // Until the reader asks for them, the controls are one button. It opens the bar, starts, and keeps the focus.
+  function expand() { open = true; build(); main(); ctl.main.focus(); }
   function controls() {
-    add("main", "play", say.play, main, { label: 1, widest: [say.play, say.pause, say.replay, say.next] });
+    add("main", "play", say.play, open ? main : expand, { label: 1, widest: open ? [say.play, say.pause, say.replay, say.next] : [say.play] });
     // Its words are semibold: a tenth more room than the ruler measures.
     ctl.main.__main = 1; ctl.main.__tw = Math.ceil(ctl.main.__tw * 1.1);
+    if (!open) { ctl.main.setAttribute("aria-expanded", "false"); return; }
     add("back", "back", say.back, function () { stepBy(-1); });
     if (!reduce) add("next", "next", say.next, function () { stepBy(1); });
     add("reset", "reset", say.reset, reset);
@@ -470,6 +487,7 @@
     var gap = Math.round(fs * 0.45), split = Math.round(fs * 1.4), rg = Math.round(fs * 0.6), x = 0, row = 0, seps = [];
     GROUPS.forEach(function (ids) {
       ids = ids.filter(function (i) { return ctl[i]; });
+      if (!ids.length) return;
       var ws = ids.map(function (i) { return ctl[i].__fixed || fit(ctl[i], words); });
       var gw = ws.reduce(function (a, b) { return a + b; }, 0) + gap * (ws.length - 1);
       if (x > 0 && x + split + gw > room) { row++; x = 0; } else if (x > 0) { seps.push([x + split / 2, row]); x += split; }
@@ -491,13 +509,14 @@
     vbs = base.vb.slice();
     if (base.h === null) svg.removeAttribute("height"); else svg.setAttribute("height", base.h);
     svg.setAttribute("viewBox", vbs.join(" "));
+    paint();
     fs = built = sizeFor(); bh = Math.round(fs * 2.3); room = vbs[2] - 24; ctl = {}; hint = null;
     y0 = vbs[1] + vbs[3] + 4;
     ruler = mk("text", { "font-size": String(fs), visibility: "hidden", "aria-hidden": "true" }, svg);
     bar = mk("g", { "class": "atlas-bar", role: "group", "aria-label": say.bar, transform: "translate(" + (vbs[0] + 12) + "," + y0 + ")" }, svg);
     // In the bar, the arrows step, Home goes to the start and End to the last step (the slider handles its own keys).
     bar.addEventListener("keydown", function (ev) {
-      if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+      if (!open || ev.ctrlKey || ev.altKey || ev.metaKey) return;
       var f = { ArrowLeft: function () { stepBy(-1); }, ArrowRight: function () { stepBy(1); }, Home: reset, End: function () { jumpTo(last); } }[ev.key];
       if (!f) return;
       ev.preventDefault(); ev.stopPropagation(); f();
@@ -531,8 +550,12 @@
     if (key === "ArrowUp" || key === "ArrowDown") return nodes[i + (key === "ArrowDown" ? 1 : -1)] || null;
     var out = key === "ArrowRight";
     if (!out && key !== "ArrowLeft") return null;
-    var hit = edges.filter(function (e) { return (out ? efrom(e) : eto(e)) === id && byId[out ? eto(e) : efrom(e)]; })[0];
-    return hit ? byId[out ? eto(hit) : efrom(hit)] : null;
+    var other = function (e) {
+      if (!out) return etos(e).indexOf(id) >= 0 ? efrom(e) : null;
+      return efrom(e) === id ? etos(e).filter(function (t) { return byId[t]; })[0] : null;
+    };
+    var hit = edges.filter(function (e) { return byId[other(e)]; })[0];
+    return hit ? byId[other(hit)] : null;
   }
   svg.addEventListener("keydown", function (ev) {
     var el = ev.target && ev.target.classList && ev.target.classList.contains("atlas-node") ? ev.target : null;

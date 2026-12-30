@@ -111,9 +111,18 @@ mod tests {
             "Пробіл",
             "Рух ліній",
             "Moving lines",
+            // The controls start as one button, and the background grows with the picture.
+            "aria-expanded",
+            "function paint()",
         ] {
             assert!(SCRIPT.contains(want), "script lacks {want}");
         }
+    }
+
+    #[test]
+    fn the_script_reads_a_trunk_with_several_targets_as_several_boxes() {
+        // `svg::trunk` writes `data-to="a b"`; used as one id it names no box.
+        assert!(SCRIPT.contains(r#"(e.getAttribute("data-to") || "").split(/\s+/)"#));
     }
 
     #[test]

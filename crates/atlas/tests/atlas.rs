@@ -2,6 +2,7 @@
 
 #![expect(clippy::unwrap_used, reason = "integration tests may panic")]
 
+use rstest::rstest;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -185,15 +186,22 @@ fn strict_yaml_reads_yes_as_text_never_as_a_boolean() {
     );
 }
 
-#[test]
-fn bool_like_ids_are_refused_even_when_quoted() {
-    for word in ["yes", "no", "on", "off", "y", "n", "null", "true", "false"] {
-        let element: &'static str =
-            Box::leak(format!("id: \"{word}\"\nkind: store\nname: X\n").into_boxed_str());
-        let path: &'static str = Box::leak(format!("elements/{word}.yaml").into_boxed_str());
-        let (_, f) = check(&with(path, element));
-        assert!(has(&f, "bool-like"), "{word}: {f:?}");
-    }
+#[rstest]
+#[case::yes("yes")]
+#[case::no("no")]
+#[case::on("on")]
+#[case::off("off")]
+#[case::y("y")]
+#[case::n("n")]
+#[case::null_word("null")]
+#[case::true_word("true")]
+#[case::false_word("false")]
+fn bool_like_ids_are_refused_even_when_quoted(#[case] word: &str) {
+    let element: &'static str =
+        Box::leak(format!("id: \"{word}\"\nkind: store\nname: X\n").into_boxed_str());
+    let path: &'static str = Box::leak(format!("elements/{word}.yaml").into_boxed_str());
+    let (_, f) = check(&with(path, element));
+    assert!(has(&f, "bool-like"), "{word}: {f:?}");
 }
 
 #[test]
@@ -398,6 +406,18 @@ fn tags_that_point_nowhere_are_errors_with_the_element() {
 }
 
 #[test]
+fn a_path_glob_that_matches_no_file_is_an_error() {
+    let repo = repo_with_code();
+    let element = "id: s.extra\nkind: container\nname: X\nparent: s\npaths: [\"crates/deleted_*.rs\", \"missing_*.toml\", \"crates/re*\", \"compose*.yaml\", \"../no-such-atlas-folder/*.rs\"]\n";
+    let errs = errors(&run_tags(&tag_workspace(element), repo.path()).findings);
+    assert_eq!(errs.len(), 3, "{errs:?}");
+    assert!(errs.iter().any(|e| e.contains("crates/deleted_*.rs")));
+    assert!(errs.iter().any(|e| e.contains("missing_*.toml")));
+    // Outside the repo nothing is walked, but a missing folder is still reported.
+    assert!(errs.iter().any(|e| e.contains("no-such-atlas-folder")));
+}
+
+#[test]
 fn repo_tags_resolve_through_the_configured_registry() {
     let repo = tempfile::tempdir().unwrap();
     write(
@@ -550,8 +570,14 @@ fn export_of_an_unknown_view_lists_the_known_ones() {
 fn every_sample_exports_in_both_formats() {
     for name in ["library", "shop", "notes"] {
         let ws = load_sample(name);
-        assert!(export::mermaid(&ws, None).unwrap().contains("flowchart"));
-        assert!(export::likec4(&ws, None).unwrap().contains("views {"));
+        assert!(
+            export::mermaid(&ws, None).unwrap().contains("flowchart"),
+            "{name}: mermaid"
+        );
+        assert!(
+            export::likec4(&ws, None).unwrap().contains("views {"),
+            "{name}: likec4"
+        );
     }
 }
 
@@ -649,13 +675,13 @@ fn assert_diagram_renders(text: &str) -> evocaslab_atlas_diagram::model::Model {
 fn every_sample_view_exports_to_a_diagram_model_that_validates_and_renders() {
     for name in ["library", "notes", "shop"] {
         let ws = load_sample(name);
-        assert_eq!(ws.views.len(), 1);
+        assert_eq!(ws.views.len(), 1, "{name}");
         for view in &ws.views {
             let (text, _) = export::diagram_model(&ws, &view.value.id).unwrap();
             let again = export::diagram_model(&ws, &view.value.id).unwrap().0;
-            assert_eq!(text, again, "deterministic");
+            assert_eq!(text, again, "{name}: deterministic");
             let model = assert_diagram_renders(&text);
-            assert!(!model.nodes.is_empty());
+            assert!(!model.nodes.is_empty(), "{name}");
         }
     }
 }

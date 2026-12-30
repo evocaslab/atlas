@@ -6,11 +6,128 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
-- Diagram: an opt-in `layout: by-group` (also `orientation: by-group`, `render --orientation by-group`) draws each
-  top-level container as one frame, the frames left to right in the order of their lines. Return lines run on nested
-  lanes under the frames, labels lie level on pills with 6 px padding that touch no box, and the spacing is set in one
-  place, `layout::GroupTheme`. The model key `layout:` is another name for `orientation:`; `Orientation::ByGroup` and
-  `LabelTurn::Pill` are new. Other layouts are unchanged.
+- Diagram: an opt-in `orientation: by-group` (also `render --orientation by-group`) draws each top-level container
+  as one frame, the frames left to right in the order of their lines. Every line is routed around the boxes, return
+  lines run on nested lanes under the frames, labels lie level on pills with 6 px padding that touch no box, and the
+  spacing is set in one place, `layout::FrameTheme`. `Orientation::ByGroup` and `LabelTurn::Pill` are new. It is a
+  separate picture from the model key `layout: by-group`, and other layouts are unchanged.
+- A composite GitHub action (`uses: evocaslab/atlas@<sha>`): downloads the release binary, verifies its attestation and
+  runs `check`.
+- An `atlas-check` hook for prek and pre-commit (`.pre-commit-hooks.yaml`): runs the installed `evocaslab-atlas check`.
+- Diagram models: a source may say `color: auto`. The renderer then picks its colour from a fixed palette of eight, so
+  that sources whose lines meet do not look alike; written colours never change. `validate --write-colours` prints the
+  choice. In the library, `layout::PALETTE`, `layout::assign_auto_colours`, `colour::closest` and
+  `Model::auto_colours` are new; code that builds a `Model` by hand sets the new field.
+
+### Changed
+- YAML parse errors are worded by the new parser version (`serde-saphyr` 3.1): for example, the list of expected fields
+  now puts each name in backticks.
+- `check` and `check-tags` report `dangling-path` for a `paths:` glob that matches no file, not only for a missing
+  folder.
+- An edit that sends attachments for a source or a container is refused, and the page no longer offers them there; they
+  were dropped without a word. An edits file saved before with such attachments is now refused: remove its
+  `add_attachments` and `drop_attachments` keys there.
+- The drift check and `atlas init` count `[target.*.dependencies]` and resolve renamed dependencies to the real package.
+- Library: `layout::Layout` has a `view_id` field.
+
+### Fixed
+- The messages of `init`, `validate` and the exports name the command as it is installed, `evocaslab-atlas`.
+- `context-map --write` and `failures --write` replace the page in one step, so a crash or a full disk no longer
+  leaves a hand-written page half written. A read-only page is refused.
+- A missing `atlas.yaml` says to run `evocaslab-atlas init`; `--help` ends with an example.
+- `diff` lists a timeline view as changed when an element named only by its steps changes.
+- `drift` reads a `crate` source that is a folder at the root or a top folder, not only one under `crates/`.
+- A page rendered with `--view` asks its layout engine for the view's id, not its title, so relayout works.
+- Saves made in a served page can be undone. A save that removes an attachment deletes its file and clears the history.
+- Deleting the last source of a box that names no `role` marks it `unknown`, and a box already `unknown: true` is left
+  alone.
+- Folding a container that holds both boxes and sources gives them two ids and a model that validates.
+- The wasm fingerprint covers the scripts and styles the engine compiles in.
+- Drift gives a file to the context with the narrowest matching path, and reads a dependency table whose header has a
+  comment.
+- `diff` reports a change in any field of an element, relation or view.
+- `walk` takes an answer for an arrow that has both a label and a guard.
+- Hovering or clicking around a trunk with several targets follows each of them.
+- The HTML page has a main landmark and a heading, and screen readers get a name in English or Ukrainian for the undo,
+  redo, layout-warnings and canvas-language buttons. Keyboard focus on buttons and fields is an outline, which stays
+  visible in forced-colours mode.
+
+## [0.2.0] - 2026-12-24
+
+### Breaking changes
+Details are in the sections below.
+- `check` and `check-tags` are stricter: a `depends-on` relation between crates that Cargo no longer has is the error
+  `stale-dependency`.
+- A `covers` of kind `crate` now sees every workspace member, and counts a `crate` tag without the `crates/` prefix.
+- A diagram model without `lang:` is now English; write `lang: uk` to keep the Ukrainian page.
+- Box views are drawn in layers only: the `columns` and `bands` layouts are no longer offered.
+- Pictures change: flow views, flowcharts and box views with toned kinds are laid out and coloured differently.
+- Library: public types gained fields (`Relation`, `Element`, `View`, `Edge`, `FlowEdge`, `FlowNode`, `FlowChart`,
+  `render::Options` and more), and the constructors of `Finding` take a `Code` first.
+
+### Changed
+- `render --id-prefix` also writes an element's `tags` on its box as `data-atlas-tags`, so a page can style or find
+  boxes by tag. Output without the flag is unchanged.
+- **Stricter `check` and `check-tags`:** a relation `<from>--depends-on--<to>` between two `crate`-tagged elements
+  that Cargo no longer has is the error `stale-dependency`. Remove the relation, add the dependency, or name the
+  link with another verb. Elements that share a crate, or that are both compose services, are not judged.
+- `init` writes `covers: [{kind: crate, match: "*"}]` into the overview view, so `check` warns about a crate added
+  later (an error under `--strict`). A model drafted earlier gets this once you add that line yourself.
+- A `covers` of kind `crate` sees every workspace member, not only the folders of `crates/`, and a `crate` tag
+  without that prefix now counts for it. `[workspace] exclude` is left out, by `init` too.
+
+### Added
+- `render --links <kind>` (SVG with `--id-prefix`) makes a box a link to its element's first link of that kind, in
+  flowcharts and box views, for keyboard and screen reader too. Only relative, `http`, `https` and `mailto` targets
+  are drawn; another one is an error. In the library, `render::Options` gained `links`.
+- Box views: a line coloured by its `kind` also takes a pattern (bad dashed, warning dotted), and the key names each
+  such kind. This changes existing pictures that use toned kinds. In the library, the diagram model's `Edge`,
+  `layout::PlacedEdge` and `layout::KeyEntry` gained a kind, and `flow::tone_pattern` is new.
+- A GitHub release shows that version's section of this file as its notes, in place of generated ones.
+- `evocaslab-atlas-diagram validate` and `render` report two sources whose lines cross or run side by side in colours
+  that look alike, one line per pair with the `OKLab` distance and the vision (normal, protanopia, deuteranopia,
+  tritanopia). It is a note instead of a warning when only a colour-vision deficiency confuses them, because their
+  marker shapes differ. In the library, `layout::colour_clashes` and `colour` are new.
+- Lines that join the same two boxes in the same direction and look alike draw as one line with a count badge, in box
+  views and flow views; the side panel of a box view still lists each one. Box view lines with different descriptions
+  stay apart, so each keeps its hover text. In the library, `model::Edge`, `flow::FlowEdge` and `layout::PlacedEdge`
+  have a new `merged` field.
+- A relation can carry a `description` (and `description-labels`): box views show it when you hover over its line, in
+  the SVG and the HTML page. The diagram model's edges have the same field.
+- The agent skill has a "No model yet" section: draft a first model from a plain description (`init` or by hand,
+  `validate`, `render` one view, confirm names before `sources` tags), with a worked example in
+  `docs/examples/from-description/` that a test validates and renders.
+- `evocaslab-atlas --version` names the commit it was built from (`0.1.0 (1a2b3c4d5e)`), so an old installed binary
+  shows as old. A build from a source tree without git data prints the version alone.
+- A release carries `evocaslab-atlas` binary archives for Linux, macOS and Windows, with `SHA256SUMS` and build
+  attestations.
+- A docs site at https://docs.evocaslab.com/atlas/ (install, a first run, tasks, the CLI reference and the existing
+  docs as pages), built by `just docs-site` from `docs/site/` and `docs/*.md` and deployed by the `pages.yml` workflow
+  (the maintainer still has to switch GitHub Pages on).
+- Every file now states its licence and copyright holder (`REUSE.toml`, `LICENSES/`); the licence terms are unchanged.
+- `export plantuml` writes flow and state views as PlantUML state diagrams and other views as nested boxes. In the
+  library, `export::plantuml` is new.
+- Flow views: an end node shows its outcome's name (a double-bordered pill; an unnamed one stays the ring and dot),
+  the branches of a decision leave from different corners of the diamond, every arrow label has the same frame, and a
+  decision's guard moves along its line rather than become a number in a key. The legend's "end" sample is the same
+  pill when ends are named. This changes existing flow pictures.
+- Interactive flow and box views start with one "Show the flow" button that opens the controls and starts the run, and
+  the picture's background now reaches under the controls and the hint line.
+- Flow views list their swimlanes in the order the flow runs; a source nothing leads to (a timer) stands beside the step
+  it feeds. This reorders lanes in some existing pictures.
+- `wrap` cuts long flowchart and state views into rows too, where a single arrow goes from one step to the next (not
+  in views with lanes). `validate` warns (`direction-ignored`) about a box view whose `direction` is not `LR`, which `render` ignores. In the library,
+  `flow::FlowChart` gained `wrap`.
+- Elements take `limit`, `took` and `effect`. A flow or box view draws them as their own rows under the title, and
+  marks a measured time over the limit; a value a step does not have gets no row. The dev-flow model now has short tier names and these rows. In the library,
+  `model::Element` and `flow::FlowNode` changed (`flow::Tier` is new).
+- Flow views: a label with no free stretch of its line is now a number on the line, with the words in a key below the
+  picture. This moves labels in existing flow pictures.
+- The diagram library takes the `layout: by-group` frame padding and box gap as `layout::GroupTheme`
+  (`layout::layout_themed`); the defaults are unchanged.
+- Diagram model: `layout: by-group` draws each top-level group as one box in the layers arrangement, ordered left to
+  right by the edges, with roomier group padding, and long back lines in lanes above the picture. The `Model` type
+  gained `layout` and `start_orientation()`.
 - A node whose `kind: operation` and `role: consumer` do not match now gets the one line to write in the validation
   message.
 - Timeline steps accept an optional `actor` label. SVG and HTML show one lane per actor, with elapsed times
@@ -70,6 +187,11 @@ All notable changes to this project are documented here. The format follows
   heading that says what they are. New finding `lane-order`. In the library, `flow::FlowChart` gained `lane_title`.
 
 ### Changed
+- Timeline pictures widen to fit the longest step title, verdict, note or heading, so no title is cut off on the right.
+- A default arrow that already has a label no longer gets `[else]` after it in the exported text; an unlabelled default
+  arrow keeps it.
+- Flow charts draw every neutral arrow kind in grey (green, red and orange keep their meaning); the line pattern and
+  the legend tell kinds apart. This replaces the blue, purple and plum colours of earlier versions.
 
 - A flowchart label sits on a stretch where only its own arrow runs, so it can be matched to its line without colour.
   Left-to-right charts with several arrows out of one box are a little wider to make that room.
@@ -89,6 +211,8 @@ All notable changes to this project are documented here. The format follows
 - `query drift` reads only paths inside the repo root: a model path that is absolute or holds `..` is skipped.
 
 ### Fixed
+- Box views exported as a diagram model are drawn in layers only: the `columns` and `bands` layouts clipped and
+  overlapped their labels, so the page no longer offers them, and asking for one draws layers with a warning.
 - Box views (layers layout): a relation whose end is a frame is drawn, up to the frame's border; before, it was left
   out (the `render` note listed it). An `evocaslab-atlas-diagram` edge may carry `from_frame` / `to_frame` (a group
   around its end box), which is how the export says it; in the library, `model::Edge` gained both.

@@ -47,6 +47,14 @@
       },
       "default": {}
     },
+    "effect": {
+      "description": "What a run of the step does, in a few words (`blocks the commit`); the box shows it as its own row.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
     "glossary": {
       "description": "Context views (an element tagged `context` is a bounded context): the words this context owns.",
       "type": "array",
@@ -85,6 +93,17 @@
         "null"
       ],
       "default": null
+    },
+    "limit": {
+      "description": "A step with a time budget (a gate tier): its limit (`15s`, `3m`); the box shows it as its own row, so keep\n`name` short.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Duration"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "links": {
       "description": "Links to backlog items, practices, runbooks.",
@@ -143,6 +162,17 @@
         "null"
       ],
       "default": null
+    },
+    "took": {
+      "description": "The measured time of the step; a measured time over `limit` is marked on the box.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Duration"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "additionalProperties": false,
@@ -178,6 +208,10 @@
         }
       },
       "additionalProperties": false
+    },
+    "Duration": {
+      "description": "A length of time, written as `45s`, `3m`, `2h` or `1h30m`.",
+      "type": "string"
     },
     "Kind": {
       "description": "What an element is, in C4 words.",

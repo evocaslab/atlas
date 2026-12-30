@@ -1,21 +1,23 @@
-//! `atlas export mermaid|likec4|evocaslab-atlas-diagram`: deterministic text from the model (sorted ids, no timestamps).
+//! `atlas export mermaid|plantuml|likec4|evocaslab-atlas-diagram`: deterministic text from the model (sorted ids, no timestamps).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt::Write as _;
 
 use crate::load::{Doc, Workspace};
 use evocaslab_atlas_diagram::flow::{
     Corners as FlowCorners, Direction as FlowDirection, FlowChart, FlowEdge, FlowLane, FlowNode,
-    Shape as FlowShape, Theme as FlowTheme,
+    Shape as FlowShape, Theme as FlowTheme, Tier, tier_lines,
 };
 use evocaslab_atlas_diagram::icons;
 
 mod likec4;
 mod mermaid;
 mod mermaid_flow;
+mod plantuml;
 
 pub use likec4::likec4;
 pub use mermaid::mermaid;
+pub use plantuml::plantuml;
 
 use crate::model::{Direction, Element, Kind, LineStyle, Pick, Relation, View, ViewStyle, Wrap};
 use crate::query::Index;
@@ -239,11 +241,55 @@ fn diagram_node(
         if !detail.is_empty() {
             map.insert("detail".to_owned(), detail.into());
         }
+        let rows = tier_rows(e, lang);
+        if !rows.is_empty() {
+            map.insert("members".to_owned(), rows.into());
+        }
         if let Some(p) = diagram_frame(r, e, is_group) {
             map.insert("group".to_owned(), p.into());
         }
     }
     (kind, yaml_line(&node))
+}
+
+/// A step with a time budget in a box view: limit, measured time and effect are rows under the title; a time over
+/// the limit also gets a sign, so it does not rest on the words alone.
+fn tier_rows(e: &Element, lang: Option<&str>) -> Vec<String> {
+    let Some(t) = tier_of(e) else {
+        return Vec::new();
+    };
+    let over = t
+        .took
+        .zip(t.limit)
+        .is_some_and(|(took, limit)| took > limit);
+    tier_lines(&t, lang == Some("uk"))
+        .into_iter()
+        .enumerate()
+        .flat_map(|(i, row)| {
+            let row = if over && i == 1 {
+                format!("▲ {row}")
+            } else {
+                row
+            };
+            wrap_row(&row)
+        })
+        .collect()
+}
+
+/// A compartment row cut at spaces into rows a box has room for (a box cuts a longer one off with an ellipsis).
+fn wrap_row(row: &str) -> Vec<String> {
+    const CHARS: usize = 22;
+    let mut out: Vec<String> = Vec::new();
+    for word in row.split_whitespace() {
+        match out.last_mut() {
+            Some(line) if line.chars().count() + 1 + word.chars().count() <= CHARS => {
+                line.push(' ');
+                line.push_str(word);
+            }
+            _ => out.push(word.to_owned()),
+        }
+    }
+    out
 }
 
 fn diagram_group(
@@ -313,6 +359,10 @@ fn diagram_edge(
     };
     let mut edge = serde_json::json!({"from": d.from, "to": d.to, "label": label});
     if let Some(map) = edge.as_object_mut() {
+        if let Some(text) = &rel.description {
+            let text = say(&rel.description_labels, lang, text).trim();
+            map.insert("description".to_owned(), text.into());
+        }
         if let Some(f) = d.from_frame {
             map.insert("from_frame".to_owned(), f.into());
         }
@@ -326,14 +376,30 @@ fn diagram_edge(
         map.insert("style".to_owned(), "dotted".into());
     }
     // An explicit colour wins; else a kind that says how it went (green, red, orange).
-    let colour = rel
+    let own = rel
         .color
         .as_deref()
-        .filter(|c| crate::model::is_hex_colour(c))
-        .or_else(|| {
-            let kind = rel.kind.as_deref()?;
-            evocaslab_atlas_diagram::flow::tone_colour(tones, kind)
+        .filter(|c| crate::model::is_hex_colour(c));
+    let by_kind = rel
+        .kind
+        .as_deref()
+        .filter(|_| own.is_none())
+        .and_then(|kind| {
+            let colour = evocaslab_atlas_diagram::flow::tone_colour(tones, kind)?;
+            Some((kind, colour))
         });
+    if let Some((kind, _)) = by_kind
+        && let Some(map) = edge.as_object_mut()
+    {
+        map.insert("kind".to_owned(), kind.into());
+        // An async line stays dotted.
+        if let Some(pattern) = evocaslab_atlas_diagram::flow::tone_pattern(tones, kind)
+            && !rel.is_async
+        {
+            map.insert("style".to_owned(), serde_json::json!(pattern));
+        }
+    }
+    let colour = own.or_else(|| by_kind.map(|(_, colour)| colour));
     if let Some(c) = colour
         && let Some(map) = edge.as_object_mut()
     {
@@ -487,36 +553,105 @@ pub const FLOW_TAGS: &[&str] = &[
     "join", "note", "state", "call",
 ];
 
-/// Lanes in the order the flow first uses them: a breadth-first walk from the start along the arrows.
+/// Lanes in the order of the flow: by the earliest step of each, counted along the longest path from the start. An arrow
+/// that closes a loop does not count, and a side input (nothing leads to it) stands right before the step it feeds, not
+/// at the start. Steps equally far along keep the order of a breadth-first walk.
 fn order_lanes(lanes: &mut [FlowLane], nodes: &[FlowNode], edges: &[FlowEdge]) {
-    let mut seen = vec![false; nodes.len()];
-    let index = |id: &str| nodes.iter().position(|n| n.id == id);
-    // From the `initial` nodes, which a flow may loop back to; then from every node nothing leads to.
-    let starts = (0..nodes.len()).filter(|&i| nodes[i].shape == FlowShape::Initial);
-    let sources = (0..nodes.len()).filter(|&i| !edges.iter().any(|e| e.to == nodes[i].id));
-    let mut queue: std::collections::VecDeque<usize> = starts.chain(sources).collect();
+    let index: BTreeMap<&str, usize> = nodes
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (n.id.as_str(), i))
+        .collect();
+    let mut next = vec![Vec::new(); nodes.len()];
+    let mut entered = vec![false; nodes.len()];
+    for e in edges {
+        if let (Some(&from), Some(&to)) = (index.get(e.from.as_str()), index.get(e.to.as_str())) {
+            next[from].push(to);
+            entered[to] = true;
+        }
+    }
+    // From the `initial` nodes, which a flow may loop back to; then from every node nothing leads to; then the rest.
+    let initial = |i: &usize| nodes[*i].shape == FlowShape::Initial;
+    let roots: Vec<usize> = (0..nodes.len())
+        .filter(initial)
+        .chain((0..nodes.len()).filter(|&i| !entered[i]))
+        .collect();
+    let mut walk = Walk {
+        next: &next,
+        open: vec![false; nodes.len()],
+        done: vec![false; nodes.len()],
+        forward: vec![Vec::new(); nodes.len()],
+        finished: Vec::with_capacity(nodes.len()),
+    };
+    for i in roots.iter().copied().chain(0..nodes.len()) {
+        walk.from(i);
+    }
+    let mut layer = vec![0_usize; nodes.len()];
+    for &v in walk.finished.iter().rev() {
+        for &w in &walk.forward[v] {
+            layer[w] = layer[w].max(layer[v] + 1);
+        }
+    }
+    let side: Vec<bool> = (0..nodes.len())
+        .map(|i| !entered[i] && !initial(&i) && !walk.forward[i].is_empty())
+        .collect();
+    for i in (0..nodes.len()).filter(|&i| side[i]) {
+        if let Some(first) = walk.forward[i].iter().map(|&w| layer[w]).min() {
+            layer[i] = first.saturating_sub(1);
+        }
+    }
+
+    let mut queue: VecDeque<usize> = roots.into();
     if queue.is_empty() && !nodes.is_empty() {
         queue.push_back(0);
     }
-    let mut used: Vec<String> = Vec::new();
+    let mut rank: Vec<Option<usize>> = vec![None; nodes.len()];
+    let mut ranked = 0;
     while let Some(i) = queue.pop_front() {
-        if std::mem::replace(&mut seen[i], true) {
-            continue;
+        if rank[i].is_none() {
+            rank[i] = Some(ranked);
+            ranked += 1;
+            queue.extend(next[i].iter().copied());
         }
-        if let Some(l) = &nodes[i].lane
-            && !used.contains(l)
-        {
-            used.push(l.clone());
-        }
-        queue.extend(
-            edges
-                .iter()
-                .filter(|e| e.from == nodes[i].id)
-                .filter_map(|e| index(&e.to)),
-        );
     }
     // Lanes the flow never reaches keep their place after the others.
-    lanes.sort_by_key(|l| used.iter().position(|u| *u == l.id).unwrap_or(usize::MAX));
+    lanes.sort_by_key(|l| {
+        (0..nodes.len())
+            .filter(|&i| nodes[i].lane.as_deref() == Some(l.id.as_str()))
+            .filter_map(|i| rank[i].map(|r| (layer[i], side[i], r)))
+            .min()
+            .unwrap_or((usize::MAX, false, usize::MAX))
+    });
+}
+
+/// A depth-first walk that sets the loop-closing arrows apart.
+struct Walk<'a> {
+    next: &'a [Vec<usize>],
+    open: Vec<bool>,
+    done: Vec<bool>,
+    /// `next` without the arrows that lead back into the path being walked.
+    forward: Vec<Vec<usize>>,
+    /// Nodes in the order their walk ended: the reverse is a topological order of `forward`.
+    finished: Vec<usize>,
+}
+
+impl Walk<'_> {
+    fn from(&mut self, v: usize) {
+        if self.done[v] || self.open[v] {
+            return;
+        }
+        self.open[v] = true;
+        let next = self.next;
+        for &w in &next[v] {
+            if !self.open[w] {
+                self.from(w);
+                self.forward[v].push(w);
+            }
+        }
+        self.open[v] = false;
+        self.done[v] = true;
+        self.finished.push(v);
+    }
 }
 
 /// The shape a tag asks for; with none, a step (a state in a `state` view).
@@ -562,7 +697,8 @@ fn arrow_text(rel: &Relation, lang: Option<&str>, order: Option<usize>) -> Strin
     if let Some(g) = &rel.guard {
         let number = order.map_or_else(String::new, |n| format!("{n}. "));
         parts.push(format!("[{number}{}]", say(&rel.guard_labels, lang, g)));
-    } else if rel.default {
+    } else if rel.default && label.is_empty() {
+        // A label already names the outcome ("refused: fix"); `[else]` after it is noise.
         let word = if lang == Some("uk") {
             "інакше"
         } else {
@@ -651,6 +787,15 @@ fn outcome_text(from: Option<&Element>, rel: &Relation) -> Option<String> {
 }
 
 /// The lines under a decision in the picture: what it tests, then how it picks.
+fn tier_of(e: &Element) -> Option<Tier> {
+    let tier = Tier {
+        limit: e.limit.map(|d| d.0),
+        took: e.took.map(|d| d.0),
+        effect: e.effect.clone(),
+    };
+    (tier != Tier::default()).then_some(tier)
+}
+
 fn decision_detail(r: &Resolved<'_>, e: &Element) -> Vec<String> {
     let Some(block) = e.decision.as_ref() else {
         return Vec::new();
@@ -676,6 +821,7 @@ fn flow_edges(r: &Resolved<'_>, lang: Option<&str>) -> Vec<FlowEdge> {
             dashed: rel.is_async,
             default: rel.default,
             kind: rel.kind.clone().unwrap_or_default(),
+            merged: 0,
         })
         .collect()
 }
@@ -705,6 +851,14 @@ fn tones_of(view: &View) -> BTreeMap<String, String> {
         .iter()
         .map(|(kind, tone)| (kind.clone(), tone.as_str().to_owned()))
         .collect()
+}
+
+/// A numeric `wrap`. A shape needs the drawn size, so `render` picks the number.
+const fn wrap_steps(wrap: Option<Wrap>) -> Option<u32> {
+    match wrap {
+        Some(Wrap::Steps(steps)) => Some(steps),
+        _ => None,
+    }
 }
 
 /// [`ExportError`] when the view does not exist.
@@ -785,6 +939,7 @@ pub fn flow_chart(
             tip,
             icon: flow_icon(e, state),
             detail: decision_detail(&r, e),
+            tier: tier_of(e),
         });
     }
     let edges = flow_edges(&r, lang);
@@ -809,6 +964,7 @@ pub fn flow_chart(
         corners: corners_of(r.view.line_style.or(ws.manifest.value.line_style)),
         corner_radius: r.view.corner_radius.or(ws.manifest.value.corner_radius),
         direction: flow_direction(r.view.direction),
+        wrap: wrap_steps(r.view.wrap),
         nodes,
         edges,
     })

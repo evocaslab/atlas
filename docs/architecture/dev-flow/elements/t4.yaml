@@ -1,7 +1,11 @@
 id: t4
 kind: container
-name: "T4 nightly: the same hooks and a secret scan of the whole history"
+name: "T4 nightly: hooks, history scan, cargo-deny"
 parent: atlas
 tech: "GitHub Actions"
 sources:
   - {kind: file, ref: .github/workflows/nightly.yml}
+  - {kind: file, ref: .github/workflows/nightly-macos.yml}
+  - {kind: file, ref: .github/workflows/speed.yml}
+effect: blocks the next release tag
+description: "nightly-macos.yml runs the action job on macOS, daily, by hand and before a release. Its verdict job says NOT RUN when no runner came. speed.yml runs daily too, as a report that blocks nothing."
