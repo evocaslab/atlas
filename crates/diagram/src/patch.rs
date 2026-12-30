@@ -182,6 +182,7 @@ pub enum Op {
     /// Several edits, applied in order to the text and checked once.
     Many {
         /// The edits.
+        #[serde(deserialize_with = "crate::yaml::or_empty")]
         ops: Vec<Self>,
     },
     /// Put a box or a source into a container, or out of any (`group: null`); a container goes into a parent.

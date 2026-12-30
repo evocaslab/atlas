@@ -1,6 +1,23 @@
 //! The one module that sees the YAML crate (`serde-saphyr`), so it can be swapped without touching the domain code.
 
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer};
+
+/// For a list or map field: a key with no value (`glossary:`) reads as empty, as a person writing the file means it.
+///
+/// `serde-saphyr` 3 refuses that by default, and its `null_as_string` option would also turn an empty string field
+/// into `""` without an error, so the leniency is set per field.
+///
+/// # Errors
+///
+/// Returns the deserializer's error when the value is neither empty nor a `T`.
+pub fn or_empty<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Default + Deserialize<'de>,
+{
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
+}
 
 /// A YAML parse error, with the crate's message and no crate types in the signature.
 #[derive(Debug, thiserror::Error)]

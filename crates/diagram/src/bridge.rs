@@ -21,8 +21,10 @@ struct Request {
     #[serde(default)]
     view: Option<String>,
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     hide: Vec<String>,
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     fold: Vec<String>,
     #[serde(default)]
     density: layout::Density,
