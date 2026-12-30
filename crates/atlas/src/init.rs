@@ -59,6 +59,7 @@ struct Draft {
 #[derive(Debug, Deserialize)]
 struct ComposeFile {
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     services: BTreeMap<String, Option<Service>>,
 }
 

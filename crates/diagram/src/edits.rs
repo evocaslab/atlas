@@ -32,8 +32,10 @@ pub struct ItemEdit {
     /// New manual offset from the automatic place (boxes and sources); `{dx: 0, dy: 0}` clears it.
     pub pos: Option<Pos>,
     /// Files and links added in the page.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub add_attachments: Vec<AddedAttachment>,
     /// Names of attachments removed in the page.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub drop_attachments: Vec<String>,
 }
 
@@ -80,14 +82,19 @@ pub struct Edits {
     /// New top-level language: `uk`, `en`, or empty for the default.
     pub lang: Option<String>,
     /// Per node kind drawing keys (`shape`, `stereotype`, `line_style`, `line_width`) by kind name; `null` clears a key.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub kinds: BTreeMap<String, BTreeMap<String, serde_json::Value>>,
     /// Boxes by id.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub nodes: BTreeMap<String, ItemEdit>,
     /// Sources by id.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub divisions: BTreeMap<String, ItemEdit>,
     /// Containers by id.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub groups: BTreeMap<String, ItemEdit>,
     /// Lines by `from>to`.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub edges: BTreeMap<String, EdgeEdit>,
 }
 

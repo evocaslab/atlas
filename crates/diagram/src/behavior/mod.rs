@@ -168,6 +168,7 @@ pub struct Step {
     pub note: Option<Text>,
     /// The participant ids a note is drawn over (one, or two to span them).
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub over: Vec<String>,
 }
 
@@ -195,15 +196,19 @@ pub struct Behavior {
     pub direction: Direction,
     /// Flowchart and state: the nodes in reading order (it decides ties in the layout).
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub nodes: Vec<Node>,
     /// Flowchart and state: the arrows.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub edges: Vec<Edge>,
     /// Sequence: the columns, left to right.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub participants: Vec<Participant>,
     /// Sequence: messages and notes, top to bottom.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub steps: Vec<Step>,
 }
 

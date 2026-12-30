@@ -156,6 +156,7 @@ pub struct FlowNode {
     pub icon: Option<String>,
     /// Short lines drawn small under the text of a decision (what it tests, how it picks); other shapes draw none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub detail: Vec<String>,
     /// Time limit, measured time and effect, drawn as rows under the title of a step, state or terminal.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -215,14 +216,18 @@ pub struct FlowChart {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wrap: Option<u32>,
     /// The boxes, in the order they are first met.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub nodes: Vec<FlowNode>,
     /// The arrows, in the order of the branches.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub edges: Vec<FlowEdge>,
     /// What a relation kind means: `good`, `bad`, `warning` or `neutral`, over what its own word says.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub tones: BTreeMap<String, String>,
     /// The partitions, left to right (top to bottom when the layers run sideways). Nodes without a lane go to an
     /// untitled one after them. Empty: no partitions.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub lanes: Vec<FlowLane>,
     /// What the lanes are (`Stage`): drawn as a heading over them and named so in the legend.
     #[serde(skip_serializing_if = "Option::is_none")]

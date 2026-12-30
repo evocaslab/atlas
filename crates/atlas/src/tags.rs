@@ -39,6 +39,7 @@ pub struct TagReport {
 #[derive(Debug, Deserialize)]
 struct Services {
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     units: Vec<Unit>,
 }
 
@@ -52,6 +53,7 @@ struct Unit {
 pub struct Compose {
     /// Service name to its body (a service may be empty).
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub services: BTreeMap<String, Option<ServiceBody>>,
 }
 

@@ -42,27 +42,35 @@ pub struct Model {
     pub title: String,
     /// Named audience views besides the implicit `full`.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub views: Vec<ViewDef>,
     /// Sources, drawn on the left in this order. Read from the `nodes:` entries with `kind: source`; a
     /// `divisions:` section in the file is refused.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub divisions: Vec<Division>,
     /// Containers that frame related nodes of one column (`group:` on a node names one).
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub groups: Vec<Group>,
     /// Data and programs, drawn in columns by role in this order.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub nodes: Vec<Node>,
     /// Flows from a node to a node in a later column.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub edges: Vec<Edge>,
     /// Files and links for the whole diagram (the source page, charts), listed in the page's panel.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub attachments: Vec<Attachment>,
     /// Abbreviations and terms: shown in the page's model panel and under any box that uses them.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub glossary: Vec<GlossaryEntry>,
     /// Per node kind drawing options (box shape, stereotype text). Without an entry a kind keeps its built-in look.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub kinds: BTreeMap<Kind, KindStyle>,
     /// Language of the legend, column headings and captions the renderer writes (`en` by default, or `uk`).
     #[serde(default)]
@@ -170,6 +178,7 @@ pub struct Group {
     pub detail: String,
     /// Free labels for `--hide` (for example `bot`); a tag hides everything that carries it.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub tags: Vec<String>,
     /// The container (`groups:` id) this one sits in.
     #[serde(default)]
@@ -192,12 +201,14 @@ pub struct Division {
     pub icon: Option<String>,
     /// Views that show it; empty means all.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub views: Vec<String>,
     /// Text for the click panel.
     #[serde(default)]
     pub detail: String,
     /// Free labels for `--hide` (for example `bot`); a tag hides everything that carries it.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub tags: Vec<String>,
     /// The container (`groups:` id) the source sits in.
     #[serde(default)]
@@ -352,18 +363,21 @@ pub struct Node {
     pub when: Option<String>,
     /// Division ids it comes from.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub sources: Vec<String>,
     /// The source is not known (draws the dotted purple line).
     #[serde(default)]
     pub unknown: bool,
     /// Views that show it; empty means all.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub views: Vec<String>,
     /// Text for the click panel.
     #[serde(default)]
     pub detail: String,
     /// Free labels for `--hide` (for example `bot`); a tag hides everything that carries it.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub tags: Vec<String>,
     /// Example text for the click panel.
     #[serde(default)]
@@ -379,9 +393,11 @@ pub struct Node {
     pub group: Option<String>,
     /// The pieces the document is made of (a Word file, an Excel sheet, a PDF, text with pictures).
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub parts: Vec<Part>,
     /// Files and links that belong to the node as a whole.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub attachments: Vec<Attachment>,
     /// `false` keeps this node's example and parts out of an export made with `--documents marked`.
     #[serde(default = "yes")]
@@ -392,6 +408,7 @@ pub struct Node {
     /// Rows of a compartment under the title (attributes of a class or columns of a table, one text per row, for
     /// example `id INTEGER PK`); a line below the title separates them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub members: Vec<String>,
 }
 
@@ -482,12 +499,14 @@ pub struct Part {
     pub example_file: Option<String>,
     /// Picture files, relative to the model file (`png`, `jpg`, `gif`, `webp`, `svg`).
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub images: Vec<String>,
     /// `false` keeps this part's content out of an export made with `--documents marked`.
     #[serde(default = "yes")]
     pub export: bool,
     /// Files and links that belong to this piece.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub attachments: Vec<Attachment>,
     /// The pictures read from `images`: media type and bytes.
     #[serde(skip)]
