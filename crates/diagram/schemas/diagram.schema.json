@@ -326,6 +326,10 @@
           "type": "boolean",
           "default": true
         },
+        "description": {
+          "description": "Longer words about the line, shown on hover (a `<title>`), never drawn.",
+          "type": "string"
+        },
         "from": {
           "description": "Start node id.",
           "type": "string"
@@ -340,6 +344,10 @@
             "string",
             "null"
           ]
+        },
+        "kind": {
+          "description": "The word the key gives for lines of this `color` and `style` (`blocked`); empty: no key line.",
+          "type": "string"
         },
         "label": {
           "description": "Short label on the line.",
@@ -693,7 +701,7 @@
           }
         },
         "color": {
-          "description": "Line colour of a source, `#RRGGBB`.",
+          "description": "Line colour of a source, `#RRGGBB`, or `auto` to have one chosen.",
           "type": [
             "string",
             "null"

@@ -104,6 +104,7 @@ codes! {
     DanglingPath => "dangling-path", "Fix the entry of `paths` or remove it.";
     UncheckableCovers => "uncheckable-covers", "Use a `covers` kind that can be checked.";
     Uncovered => "uncovered-code", "Add an element for it or narrow `covers`.";
+    StaleDependency => "stale-dependency", "Remove the relation or add the Cargo dependency.";
     UndeclaredCoupling => "undeclared-coupling", "Declare the relation or remove the reference.";
     LowOwnership => "low-ownership", "Add the missing folders to a context's `paths`.";
 }
@@ -203,7 +204,9 @@ pub struct Workspace {
 #[derive(Debug, thiserror::Error)]
 pub enum LoadError {
     /// `atlas.yaml` is missing or unreadable.
-    #[error("cannot read {path}: {source}; run atlas in a folder that holds atlas.yaml")]
+    #[error(
+        "cannot read {path}: {source}; name the folder that holds atlas.yaml, or draft one with `evocaslab-atlas init`"
+    )]
     Manifest {
         /// The manifest path.
         path: PathBuf,

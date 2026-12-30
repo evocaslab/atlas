@@ -99,14 +99,22 @@ fn former() -> (Pairs, Pairs) {
 /// Two Ukrainian spellings that shared one English text: `UK` keeps one of them.
 const MERGED: [(&str, &str); 2] = [("Іконка", "Icon"), ("З’єднати", "Connect")];
 
-/// Fragments of strings the flip rewrote (the English text is no longer glued from these pieces).
-const RETIRED: [&str; 2] = ["Тут збігається ", " ліній: натисніть, щоб обрати"];
+/// Former texts the page no longer says: fragments of strings the flip rewrote (the English text is no longer glued
+/// from these pieces), and the drop message from when a source could take a file.
+const RETIRED: [&str; 3] = [
+    "Тут збігається ",
+    " ліній: натисніть, щоб обрати",
+    "Киньте файл на рамку або джерело.",
+];
 
 #[test]
 fn every_former_en_pair_has_its_uk_entry() {
     let d = dictionary();
     let (whole, fragments) = former();
     for (uk, en) in &whole {
+        if RETIRED.contains(&uk.as_str()) {
+            continue;
+        }
         let got = d.whole.get(en);
         assert!(got.is_some(), "no UK entry for {en:?} (was {uk:?})");
         if MERGED.contains(&(uk.as_str(), en.as_str())) {
@@ -154,7 +162,7 @@ fn page(lang: &str) -> String {
 /// The static markup of the page controls: the toolbar to the canvas, and the panels after it.
 fn controls(page: &str) -> String {
     let body = page.split_once("<body>").unwrap().1;
-    let (bar, rest) = body.split_once("<div id=\"d\"").unwrap();
+    let (bar, rest) = body.split_once("<main>").unwrap();
     let after = rest.split_once("<div id=\"tbl\"").unwrap().1;
     let after = after.split_once("<script>").unwrap().0;
     format!("{bar}<div id=\"tbl\"{after}")
@@ -216,7 +224,7 @@ fn the_ukrainian_pass_covers_every_control_text_of_the_markup() {
             }
             let whole = d.whole.contains_key(&t);
             let glued = d.fragments.iter().any(|(e, _)| t.contains(e.as_str()));
-            assert!(whole || glued, "no Ukrainian for {t:?}");
+            assert!(whole || glued, "{lang:?}: no Ukrainian for {t:?}");
         }
     }
 }
@@ -265,6 +273,35 @@ fn golden_page_uk_shows_ukrainian_after_the_pass() {
         );
     }
     assert!(done.contains(&"Масштаб, фільтри й контейнери".to_owned()));
+}
+
+/// The language button is skipped by the pass (its text is a language code), so the script asks `tr` for its name.
+#[test]
+fn the_names_of_symbol_buttons_follow_the_page_language() {
+    let script = read(&manifest().join("src/i18n.js"));
+    assert_eq!(script.matches("wlN()").count(), 2, "on both switches");
+    let names = [
+        "Canvas language: as the app",
+        "Canvas language: UK",
+        "Canvas language: EN",
+        "Layout warnings: 3",
+        "Undo the last YAML change",
+        "Redo the last YAML change",
+    ];
+    let Some(done) = node_translate(&names.map(str::to_owned)) else {
+        return;
+    };
+    assert_eq!(
+        done,
+        [
+            "Мова полотна: як у застосунку",
+            "Мова полотна: UK",
+            "Мова полотна: EN",
+            "Попередження розкладки: 3",
+            "Скасувати останню зміну YAML",
+            "Повернути останню зміну YAML",
+        ]
+    );
 }
 
 #[test]

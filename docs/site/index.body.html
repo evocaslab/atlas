@@ -4,21 +4,23 @@ diagrams, for teams that develop with AI agents.</p>
 <pre class="hero"><code>cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas
 evocaslab-atlas validate crates/atlas/tests/samples/library
 atlas validate ok: workspace library: 10 elements, 8 relations, ...</code></pre>
-<p class="status">Early: format <code>atlas/0</code> may still change; no release yet, nothing on a package registry.
+<p class="status">Early: format <code>atlas/0</code> may still change; nothing is on a package registry yet.
 <a href="#install">Prerequisites</a> and the <a href="#first-run">full first run</a> are below.</p>
 
 <h2 id="install">Install <a class="anchor" href="#install" aria-label="Link to this section">#</a></h2>
-<p>You need <a href="https://rustup.rs/">Rust</a> with <code>cargo</code> (the repo pins its toolchain in
-<code>rust-toolchain.toml</code>) and <code>git</code>.</p>
+<p>Each <a href="https://github.com/evocaslab/atlas/releases">release</a> has a ready binary for Linux, macOS and Windows;
+the <a href="https://github.com/evocaslab/atlas#install">README</a> has the commands.</p>
+<p>To build it instead, you need <a href="https://rustup.rs/">Rust</a> with <code>cargo</code> (the repo pins its toolchain
+in <code>rust-toolchain.toml</code>) and <code>git</code>.</p>
 <pre><code>cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas</code></pre>
 <p>Check that it worked:</p>
 <pre><code>evocaslab-atlas --version</code></pre>
-<p>The command is <code>evocaslab-atlas</code> (the crate has the same name). Package names planned for the first release
+<p>The command is <code>evocaslab-atlas</code> (the crate has the same name). The planned package names
 are <code>evocaslab-atlas</code> on crates.io and PyPI and <code>@evocaslab/atlas</code> on npm; none is published yet.</p>
 
 <h2 id="first-run">First run <a class="anchor" href="#first-run" aria-label="Link to this section">#</a></h2>
 <p>The repo holds a made-up library as a sample model. Clone it, then run these in the clone (output as printed by
-version 0.1.0):</p>
+version 0.2.0):</p>
 <pre><code>git clone https://github.com/evocaslab/atlas
 cd atlas</code></pre>
 <pre class="run"><code>{{first-run}}</code></pre>
@@ -35,6 +37,11 @@ before it changes code. <code>query impact</code> lists everything a change to o
 <p>Validates, resolves the source tags against the repo and checks for undeclared couplings between contexts; one exit
 code, so it is one line in a hook or CI job:</p>
 <pre><code>evocaslab-atlas check docs/atlas --strict</code></pre>
+<p>On GitHub Actions the repo itself is the step: it runs the attested release binary, with no Rust build. Inputs are in
+the <a href="https://github.com/evocaslab/atlas#check-a-model-in-github-actions">README</a>.</p>
+<pre><code>- uses: evocaslab/atlas@&lt;commit SHA&gt;</code></pre>
+<p>For a commit hook, prek and pre-commit can use the <code>atlas-check</code> hook, which runs the installed
+<code>evocaslab-atlas</code>; see the <a href="https://github.com/evocaslab/atlas#check-a-model-in-a-commit-hook">README</a>.</p>
 <h3 id="agent-reads">Let an agent read the model first <a class="anchor" href="#agent-reads" aria-label="Link to this section">#</a></h3>
 <pre><code>evocaslab-atlas summary lib-containers crates/atlas/tests/samples/library
 evocaslab-atlas agent-help</code></pre>

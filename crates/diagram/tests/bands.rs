@@ -197,7 +197,8 @@ fn bands_lay_the_pipeline_model_out_cleanly() {
         check(&l);
         assert_eq!(
             l.nodes.len(),
-            layout::layout(&m, FULL_VIEW).expect("columns").nodes.len()
+            layout::layout(&m, FULL_VIEW).expect("columns").nodes.len(),
+            "{d:?}"
         );
     }
 }

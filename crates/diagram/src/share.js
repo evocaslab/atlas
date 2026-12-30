@@ -78,6 +78,8 @@ function setOb() {
   $("ob").textContent = (ORIS[ORI] || ORIS.columns)[0];
   $("ob").setAttribute("aria-pressed", ORI !== "columns");
 }
+/* a plain box model has one layout: no switch */
+if (I._model && I._model.oneLayout) $("ob").hidden = true;
 $("ob").onclick = () => {
   const prev = ORI;
   ORI = ORI === "columns" ? "bands" : ORI === "bands" ? "layers" : "columns";
@@ -96,6 +98,7 @@ function setWarn(list) {
   b.hidden = !WARNS.length;
   b.textContent = "⚠ " + WARNS.length;
   b.title = "Layout warnings: " + WARNS.length;
+  b.setAttribute("aria-label", b.title);
   if (P.dataset.k === "_warn") { if (WARNS.length) showWarn(); else closePanel(); }
 }
 function showWarn() {

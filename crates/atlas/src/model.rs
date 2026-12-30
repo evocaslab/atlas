@@ -175,6 +175,7 @@ pub struct Decision {
     pub on: Option<String>,
     /// The guards in the order they are tried; required for `pick: first`. Each is the `guard` of one outcome arrow.
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub cases: Vec<String>,
 }
 
@@ -196,21 +197,26 @@ pub struct Element {
     pub tech: Option<String>,
     /// Free tags for view predicates.
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub tags: Vec<String>,
     /// Where the element lives in the code.
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub sources: Vec<Source>,
     /// Links to backlog items, practices, runbooks.
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub links: Vec<Link>,
     /// Free text.
     #[serde(default)]
     pub description: Option<String>,
     /// `name` in other languages (`uk: "..."`); `atlas render --lang uk` picks one, else `name` is shown.
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub labels: BTreeMap<String, String>,
     /// `description` in other languages.
     #[serde(default, rename = "description-labels")]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub description_labels: BTreeMap<String, String>,
     /// Flow views: the partition (swimlane) it sits in, a free name or the id of an element in the view; an element
     /// in a frame tagged `lane` (or `partition`) of a `flow` view gets the frame as its lane.
@@ -232,13 +238,16 @@ pub struct Element {
     pub at: Option<String>,
     /// Context views (an element tagged `context` is a bounded context): the words this context owns.
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub glossary: Vec<Term>,
     /// Context views: the files and folders (relative to the repo root, `*` matches any run) the context owns; the
     /// drift check (`atlas query drift`) reads them, and so can an affected-gate map.
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub paths: Vec<String>,
     /// Context views: the stores (files, tables) the context is the one writer of.
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub stores: Vec<String>,
     /// A step with a time budget (a gate tier): its limit (`15s`, `3m`); the box shows it as its own row, so keep
     /// `name` short.
@@ -327,18 +336,28 @@ pub struct Relation {
     pub is_async: bool,
     /// `label` in other languages, picked by `atlas render --lang`.
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub labels: BTreeMap<String, String>,
+    /// Box views: longer words about the line, shown on hover; the drawn label stays `label`.
+    #[serde(default)]
+    pub description: Option<String>,
+    /// `description` in other languages.
+    #[serde(default, rename = "description-labels")]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
+    pub description_labels: BTreeMap<String, String>,
     /// Flow and state views: the condition for taking this arrow, drawn `[guard]` after the label.
     #[serde(default)]
     pub guard: Option<String>,
     /// `guard` in other languages.
     #[serde(default, rename = "guard-labels")]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub guard_labels: BTreeMap<String, String>,
     /// State views: what happens on the way, drawn `/ action` at the end.
     #[serde(default)]
     pub action: Option<String>,
     /// `action` in other languages.
     #[serde(default, rename = "action-labels")]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub action_labels: BTreeMap<String, String>,
     /// Flow and state views: the outcome of a decision that is taken when no guard holds. Drawn with a slash near
     /// the decision, and as `[else]` when the relation has no `guard`.
@@ -583,9 +602,11 @@ pub struct View {
     pub title: String,
     /// Predicates whose matches are shown.
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub include: Vec<String>,
     /// Predicates whose matches are removed again.
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub exclude: Vec<String>,
     /// Layout direction.
     #[serde(default)]
@@ -595,36 +616,44 @@ pub struct View {
     pub wrap: Option<Wrap>,
     /// Code things this view claims to show (checked by `check-tags`).
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub covers: Vec<Cover>,
     /// How the view is drawn; unset means a flowchart when a member is tagged step, decision or terminal.
     #[serde(default)]
     pub style: Option<ViewStyle>,
     /// `title` in other languages, picked by `atlas render --lang`.
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub labels: BTreeMap<String, String>,
     /// Timeline views: the rows, in the order the example went through them.
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub steps: Vec<TimelineStep>,
     /// Flow views: the headings of lanes that are free names (not elements), by lane name and language
     /// (`lane-labels: {"bz-api": {uk: "..."}}`).
     #[serde(default, rename = "lane-labels")]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub lane_labels: BTreeMap<String, BTreeMap<String, String>>,
     /// Flow views: what the lanes are, in a word (`Stage`, `Team`): a heading over them and their name in the legend.
     #[serde(default, rename = "lane-title")]
     pub lane_title: Option<String>,
     /// `lane-title` in other languages.
     #[serde(default, rename = "lane-title-labels")]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub lane_title_labels: BTreeMap<String, String>,
     /// Flow views: what a relation kind means, by kind: it picks the colour of its arrows.
     #[serde(default, rename = "kind-tones")]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub kind_tones: BTreeMap<String, Tone>,
     /// Flow views: a drawn icon (or its emoji) before a lane's heading, by lane name or element id. A lane that is
     /// an element shows that element's `icon` unless this names another.
     #[serde(default, rename = "lane-icons")]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub lane_icons: BTreeMap<String, String>,
     /// Flow views: lanes in this order, by lane name or element id; the lanes not listed follow in the order the
     /// flow first uses them.
     #[serde(default, rename = "lane-order")]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub lane_order: Vec<String>,
     /// Flow and state views: draw a legend of the shapes used below the picture.
     #[serde(default)]
@@ -658,6 +687,7 @@ pub struct Layout {
     pub engine: Option<String>,
     /// Element id to position; missing ids are auto-placed.
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub nodes: BTreeMap<String, Position>,
 }
 
@@ -696,6 +726,7 @@ pub struct Export {
     /// Version.
     pub version: String,
     /// Element ids in the package.
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub elements: Vec<String>,
 }
 
@@ -715,6 +746,7 @@ pub struct Manifest {
     pub draft: bool,
     /// Repos and folders the model spans.
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub sources: Vec<ManifestSource>,
     /// Where `check-tags` looks up a `repo` tag that no manifest source names: paths relative to the repo root. A
     /// folder matches when it holds a subfolder `<ref>`, or a file in it names the repo (a line ending in `/<ref>` or
@@ -724,13 +756,16 @@ pub struct Manifest {
     pub repo_registry: Option<Vec<String>>,
     /// Imported packages.
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub imports: Vec<Import>,
     /// Exported packages.
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub exports: Vec<Export>,
     /// The languages the texts are meant to exist in (`[uk, en]`); `atlas validate --strict` warns where one is missing
     /// on a drawn text. Empty: one language, nothing is checked.
     #[serde(default)]
+    #[serde(deserialize_with = "evocaslab_atlas_diagram::yaml::or_empty")]
     pub languages: Vec<String>,
     /// The language of the plain `name`, `label`, `title` fields (the others are in `labels`); `en` when unset.
     #[serde(default, rename = "default-language")]

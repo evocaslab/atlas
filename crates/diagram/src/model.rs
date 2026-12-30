@@ -42,27 +42,35 @@ pub struct Model {
     pub title: String,
     /// Named audience views besides the implicit `full`.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub views: Vec<ViewDef>,
     /// Sources, drawn on the left in this order. Read from the `nodes:` entries with `kind: source`; a
     /// `divisions:` section in the file is refused.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub divisions: Vec<Division>,
     /// Containers that frame related nodes of one column (`group:` on a node names one).
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub groups: Vec<Group>,
     /// Data and programs, drawn in columns by role in this order.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub nodes: Vec<Node>,
     /// Flows from a node to a node in a later column.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub edges: Vec<Edge>,
     /// Files and links for the whole diagram (the source page, charts), listed in the page's panel.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub attachments: Vec<Attachment>,
     /// Abbreviations and terms: shown in the page's model panel and under any box that uses them.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub glossary: Vec<GlossaryEntry>,
     /// Per node kind drawing options (box shape, stereotype text). Without an entry a kind keeps its built-in look.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub kinds: BTreeMap<Kind, KindStyle>,
     /// Language of the legend, column headings and captions the renderer writes (`en` by default, or `uk`).
     #[serde(default)]
@@ -88,6 +96,9 @@ pub struct Model {
     /// The edits applied on load (JSON text), so the page can keep adding to them.
     #[serde(skip)]
     pub edits_json: String,
+    /// Ids of the sources written `color: auto`; their `color` holds the chosen one.
+    #[serde(skip)]
+    pub auto_colours: Vec<String>,
 }
 
 /// A glossary entry: a short term (an abbreviation), what it stands for and an explanation.
@@ -167,6 +178,7 @@ pub struct Group {
     pub detail: String,
     /// Free labels for `--hide` (for example `bot`); a tag hides everything that carries it.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub tags: Vec<String>,
     /// The container (`groups:` id) this one sits in.
     #[serde(default)]
@@ -189,12 +201,14 @@ pub struct Division {
     pub icon: Option<String>,
     /// Views that show it; empty means all.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub views: Vec<String>,
     /// Text for the click panel.
     #[serde(default)]
     pub detail: String,
     /// Free labels for `--hide` (for example `bot`); a tag hides everything that carries it.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub tags: Vec<String>,
     /// The container (`groups:` id) the source sits in.
     #[serde(default)]
@@ -339,7 +353,7 @@ pub struct Node {
     /// Column (a source has none).
     #[serde(default = "Role::default_role")]
     pub role: Role,
-    /// Line colour of a source, `#RRGGBB`.
+    /// Line colour of a source, `#RRGGBB`, or `auto` to have one chosen.
     #[serde(default)]
     pub color: Option<String>,
     /// Shown in the box.
@@ -349,18 +363,21 @@ pub struct Node {
     pub when: Option<String>,
     /// Division ids it comes from.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub sources: Vec<String>,
     /// The source is not known (draws the dotted purple line).
     #[serde(default)]
     pub unknown: bool,
     /// Views that show it; empty means all.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub views: Vec<String>,
     /// Text for the click panel.
     #[serde(default)]
     pub detail: String,
     /// Free labels for `--hide` (for example `bot`); a tag hides everything that carries it.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub tags: Vec<String>,
     /// Example text for the click panel.
     #[serde(default)]
@@ -376,9 +393,11 @@ pub struct Node {
     pub group: Option<String>,
     /// The pieces the document is made of (a Word file, an Excel sheet, a PDF, text with pictures).
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub parts: Vec<Part>,
     /// Files and links that belong to the node as a whole.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub attachments: Vec<Attachment>,
     /// `false` keeps this node's example and parts out of an export made with `--documents marked`.
     #[serde(default = "yes")]
@@ -389,6 +408,7 @@ pub struct Node {
     /// Rows of a compartment under the title (attributes of a class or columns of a table, one text per row, for
     /// example `id INTEGER PK`); a line below the title separates them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub members: Vec<String>,
 }
 
@@ -479,12 +499,14 @@ pub struct Part {
     pub example_file: Option<String>,
     /// Picture files, relative to the model file (`png`, `jpg`, `gif`, `webp`, `svg`).
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub images: Vec<String>,
     /// `false` keeps this part's content out of an export made with `--documents marked`.
     #[serde(default = "yes")]
     pub export: bool,
     /// Files and links that belong to this piece.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub attachments: Vec<Attachment>,
     /// The pictures read from `images`: media type and bytes.
     #[serde(skip)]
@@ -492,7 +514,7 @@ pub struct Part {
 }
 
 /// A flow from a node to a node in a later column.
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Edge {
@@ -503,6 +525,9 @@ pub struct Edge {
     /// Short label on the line.
     #[serde(default)]
     pub label: String,
+    /// Longer words about the line, shown on hover (a `<title>`), never drawn.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
     /// `false` draws it dotted: not covered today.
     #[serde(default = "yes")]
     pub covered: bool,
@@ -519,6 +544,9 @@ pub struct Edge {
     /// so the label reads as part of its own line.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// The word the key gives for lines of this `color` and `style` (`blocked`); empty: no key line.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub kind: String,
     /// Cardinality (or any short text) written at the start of the line, by the `from` box (`1`, `0..1`).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub from_card: String,
@@ -532,6 +560,9 @@ pub struct Edge {
     /// A group that contains `to`: the line ends at that frame's border, not at the box. Layers layout only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to_frame: Option<String>,
+    /// How many lines of the model this one stands for in a picture; set by the layout, never read from a file.
+    #[serde(skip)]
+    pub merged: u32,
 }
 
 /// How the end of a line is drawn.
@@ -674,6 +705,13 @@ impl Model {
         })
     }
 
+    /// Whether only the `layers` layout is offered: a model that starts in layers and has no lineage, as an exported
+    /// box view does. `columns` and `bands` are built for sources and their lines, and clip and overlap such a picture.
+    #[must_use]
+    pub fn layers_only(&self) -> bool {
+        self.start_orientation() == crate::layout::Orientation::Layers && !self.uses_lineage()
+    }
+
     /// The caption of a node kind in the key and in a box's description, in the model's language: the model's own
     /// (`kinds: {<kind>: {legend: {uk, en}}}`, the other language when only one is given), else the built-in one. The
     /// built-in caption of `source` is the neutral "Source" in a lineage model ([`Self::uses_lineage`]) and the generic
@@ -735,6 +773,7 @@ impl Model {
             ));
         }
         model.split_sources()?;
+        crate::layout::assign_auto_colours(&mut model);
         Ok(model)
     }
 
@@ -746,7 +785,10 @@ impl Model {
         self.nodes = nodes;
         for n in sources {
             let color = n.color.clone().ok_or_else(|| {
-                RenderError::Parse(format!("source `{}` needs a `color: \"#RRGGBB\"`", n.id))
+                RenderError::Parse(format!(
+                    "source `{}` needs a `color: \"#RRGGBB\"` or `color: auto`",
+                    n.id
+                ))
             })?;
             if !n.sources.is_empty()
                 || n.unknown
@@ -760,6 +802,9 @@ impl Model {
                     "source `{}` takes only id, label, color, icon, group, views, tags, detail and pos",
                     n.id
                 )));
+            }
+            if color == "auto" {
+                self.auto_colours.push(n.id.clone());
             }
             self.divisions.push(Division {
                 id: n.id,

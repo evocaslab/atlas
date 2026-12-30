@@ -11,3 +11,7 @@ Report it privately through GitHub: **Security** tab → **Report a vulnerabilit
 GitHub, email **[security@evocaslab.com](mailto:security@evocaslab.com)**.
 
 Include what you found, how to reproduce it and the version. A first answer comes within a week.
+
+## Static scans
+
+The last static security scan and its findings: [security scan record](docs/security-scan.md).

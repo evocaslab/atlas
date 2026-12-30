@@ -1183,6 +1183,7 @@ impl Ctx<'_, '_> {
                 from: e.from.clone(),
                 to: e.to.clone(),
                 label,
+                description: e.description.clone(),
                 covered: e.covered,
                 style: e.style,
                 width: e.width,
@@ -1197,6 +1198,8 @@ impl Ctx<'_, '_> {
                 same: false,
                 label_turn: LabelTurn::Flat,
                 mark: None,
+                merged: 0,
+                kind: String::new(),
             });
         }
         let boxes: Vec<Rect> = rects.iter().copied().filter(|r| r.h > 0).collect();

@@ -31,6 +31,10 @@ pub fn folded_id(group: &str) -> String {
     format!("fold-{group}")
 }
 
+/// What the id of a folded container's source box ends with when the container also holds boxes. The page script
+/// (`html.rs`) reads the same suffix.
+const SOURCES_SUFFIX: &str = ":src";
+
 fn title(icon: Option<&String>, label: &str, count: usize) -> String {
     let head = icon.map_or_else(|| label.to_owned(), |i| format!("{i} {label}"));
     format!("{head} · {count}")
@@ -85,15 +89,22 @@ pub fn fold(model: &Model, ids: &[String]) -> Result<Model, RenderError> {
             node.attachments.clear();
             node.tags.clone_from(&group.tags);
             node.group.clone_from(&group.parent);
-            node.unknown = members.iter().any(|n| n.unknown);
             node.sources = unique(members.iter().flat_map(|n| n.sources.iter().cloned()));
+            // A box has either sources or `unknown`, never both.
+            node.unknown = node.sources.is_empty() && members.iter().any(|n| n.unknown);
             out.nodes.retain(|n| !ids_in.contains(&n.id));
             out.nodes.push(node);
             out.edges = merge_edges(&out.edges, &ids_in, &fid);
         }
         if let Some(first) = sources.first() {
+            // Beside a folded box the source box needs an id of its own.
+            let sid = if members.is_empty() {
+                fid
+            } else {
+                format!("{fid}{SOURCES_SUFFIX}")
+            };
             let mut d = first.clone();
-            d.id.clone_from(&fid);
+            d.id.clone_from(&sid);
             d.label = title(group.icon.as_ref(), &group.label, sources.len());
             d.icon.clone_from(&group.icon);
             d.detail.clone_from(&group.detail);
@@ -105,7 +116,7 @@ pub fn fold(model: &Model, ids: &[String]) -> Result<Model, RenderError> {
                 if n.sources.iter().any(|s| src_in.contains(s)) {
                     n.sources = unique(n.sources.iter().map(|s| {
                         if src_in.contains(s) {
-                            fid.clone()
+                            sid.clone()
                         } else {
                             s.clone()
                         }
@@ -165,6 +176,29 @@ mod tests {
         assert!(folded.divisions.iter().any(|d| d.id == "fold-people"));
         assert_eq!(crate::validate::validate(&folded).len(), 0);
         crate::layout::layout(&folded, "full").expect("lays out");
+    }
+
+    #[test]
+    fn folding_a_container_with_boxes_and_sources_keeps_them_apart() {
+        let model = Model::parse(concat!(
+            "title: T\n",
+            "groups:\n  - {id: g, label: G}\n",
+            "nodes:\n",
+            "  - {id: s, kind: source, label: S, color: \"#112233\", group: g}\n",
+            "  - {id: d, kind: document, label: D, sources: [s], group: g}\n",
+            "  - {id: u, kind: document, label: U, unknown: true, group: g}\n",
+            "  - {id: o, kind: program, role: output, label: O}\n",
+            "edges:\n  - {from: d, to: o}\n",
+        ))
+        .expect("parses");
+        let folded = fold(&model, &["g".to_owned()]).expect("folds");
+        assert_eq!(crate::validate::validate(&folded), vec![]);
+        let layout = crate::layout::layout(&folded, "full").expect("lays out");
+        let mut ids: Vec<&str> = layout.nodes.iter().map(|n| n.id.as_str()).collect();
+        let total = ids.len();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), total, "two boxes share an id: {ids:?}");
     }
 
     #[test]

@@ -359,6 +359,10 @@ fn diagram_edge(
     };
     let mut edge = serde_json::json!({"from": d.from, "to": d.to, "label": label});
     if let Some(map) = edge.as_object_mut() {
+        if let Some(text) = &rel.description {
+            let text = say(&rel.description_labels, lang, text).trim();
+            map.insert("description".to_owned(), text.into());
+        }
         if let Some(f) = d.from_frame {
             map.insert("from_frame".to_owned(), f.into());
         }
@@ -372,14 +376,30 @@ fn diagram_edge(
         map.insert("style".to_owned(), "dotted".into());
     }
     // An explicit colour wins; else a kind that says how it went (green, red, orange).
-    let colour = rel
+    let own = rel
         .color
         .as_deref()
-        .filter(|c| crate::model::is_hex_colour(c))
-        .or_else(|| {
-            let kind = rel.kind.as_deref()?;
-            evocaslab_atlas_diagram::flow::tone_colour(tones, kind)
+        .filter(|c| crate::model::is_hex_colour(c));
+    let by_kind = rel
+        .kind
+        .as_deref()
+        .filter(|_| own.is_none())
+        .and_then(|kind| {
+            let colour = evocaslab_atlas_diagram::flow::tone_colour(tones, kind)?;
+            Some((kind, colour))
         });
+    if let Some((kind, _)) = by_kind
+        && let Some(map) = edge.as_object_mut()
+    {
+        map.insert("kind".to_owned(), kind.into());
+        // An async line stays dotted.
+        if let Some(pattern) = evocaslab_atlas_diagram::flow::tone_pattern(tones, kind)
+            && !rel.is_async
+        {
+            map.insert("style".to_owned(), serde_json::json!(pattern));
+        }
+    }
+    let colour = own.or_else(|| by_kind.map(|(_, colour)| colour));
     if let Some(c) = colour
         && let Some(map) = edge.as_object_mut()
     {
@@ -801,6 +821,7 @@ fn flow_edges(r: &Resolved<'_>, lang: Option<&str>) -> Vec<FlowEdge> {
             dashed: rel.is_async,
             default: rel.default,
             kind: rel.kind.clone().unwrap_or_default(),
+            merged: 0,
         })
         .collect()
 }

@@ -2,7 +2,7 @@ id: release
 kind: container
 name: "Release: just release tags vX.Y.Z"
 parent: atlas
-tech: "just, GitHub Actions (release kit of evocaslab/.github: CLI archives on a GitHub release)"
+tech: "just, GitHub Actions (notes: the version's CHANGELOG.md section; binaries: the evocaslab/.github rust-cli-release workflow for seven targets, pinned by commit SHA; every target, macOS included, is built on Linux; publishing waits for the macOS run of nightly-macos.yml)"
 sources:
   - {kind: file, ref: scripts/release.sh}
   - {kind: file, ref: .github/workflows/release.yml}
