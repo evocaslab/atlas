@@ -1,8 +1,8 @@
 # Atlas format `atlas/0` and the `evocaslab-atlas` CLI
 
 Status: implemented in `crates/atlas`. Design and
-reasoning: [architecture-workbench.md](https://github.com/evocaslab/hq/blob/main/docs/design/architecture-workbench.md); prior art and the first format draft:
-[architecture-workbench-prior-art.md](https://github.com/evocaslab/hq/blob/main/docs/research/architecture-workbench-prior-art.md). The format is `0`: it may
+reasoning: HQ's internal note architecture-workbench; prior art and the first format draft:
+HQ's internal note architecture-workbench-prior-art. The format is `0`: it may
 still change.
 
 ## Layout of a workspace
@@ -36,9 +36,13 @@ fixtures in `crates/atlas/tests/samples/`.
   patterns repeat after that. An `async: true` arrow stays dashed. Box views ignore `kind`.
 - Box views (no `style: flow`) colour a line two ways: `color: "#RRGGBB"` on the relation, or a `kind` that says how it
   went (`pass` is green, `blocked` red, `retry` orange; the view's `kind-tones` sets it as below). `color` wins over
-  `kind`; neither changes the line pattern, and other kinds keep the line's usual colour. The label's frame, the start
-  dot and the head take the line's colour, so a label reads as part of its own line. A `color` that is not `#RRGGBB`
+  `kind`, and other kinds keep the line's usual colour. A line coloured by its `kind` also takes a pattern, so colour
+  is never the only sign (good solid, bad dashed, warning dotted; an `async` line stays dotted), and the key names each
+  such kind beside a sample of its line. An explicit `color` changes no pattern and adds no key line. The label's frame,
+  the start dot and the head take the line's colour, so a label reads as part of its own line. A `color` that is not `#RRGGBB`
   is the warning `relation-color`.
+- In box views a relation's `description` is the hover text of its line (in the SVG and the HTML page); the drawn
+  `label` stays short. `description-labels` gives it in other languages. Flow and state views ignore it.
 - A flow view's `kind-tones` says what a kind means: `{deploy: good, rollback: bad, wait: warning, change: neutral}`.
   `good` is green, `bad` red, `warning` orange. Without it a kind named `pass`, `passed`, `ok`, `success`,
   `approved`, `accepted`, `good` or `green` is good; `fail`, `failed`, `failure`, `refused`, `rejected`, `denied`,
@@ -76,7 +80,12 @@ fixtures in `crates/atlas/tests/samples/`.
   Icons) before a lane's heading; a lane that is an element shows its `icon`. An unknown lane is the finding
   `lane-order`, an unknown icon the finding `icon`.
 - `covers` (added in `atlas/0` by the implementation): `[{kind, match}]`, a name pattern with `*`. Every code thing of
-  that kind matching the pattern needs an element with a source tag for it (the reverse drift check).
+  that kind matching the pattern needs an element with a source tag for it (the reverse drift check). For `crate`, the
+  code things are the Cargo workspace members and the folders of `crates/`, without what `[workspace] exclude` names.
+- Stale dependencies: a relation `<from>--depends-on--<to>` whose two elements both carry `crate` tags must still be a
+  Cargo dependency (normal, dev, build or target, renamed ones too), else the error `stale-dependency`. Use another
+  verb for a link Cargo does not know. Not checked when the two elements share a crate, or when both also carry
+  `compose-service` tags (the relation can come from Compose).
 
 View predicates (one string per list entry; the view is the union of `include` minus the union of `exclude`):
 `parent = <id>`, `kind = <kind>`, `tag = <tag>`, `neighbours(<predicate>)` (linked to a match, without the matches),
@@ -162,9 +171,19 @@ several. These marks are the embedding contract; without the flag the output has
 | `data-atlas="<view>"` | the root `<svg>` | the view drawn |
 | `id="<prefix>-title"`, `id="<prefix>-desc"` | a box view's title and description | every `id` starts with the prefix (the view id when none is given; ASCII letters, digits, `_`, `.`, `-`) |
 | `id="<prefix>/<element id>"` | each box and frame | the target of an in-page link; a frame drawn once per row has it on the first |
+| `data-atlas-tags="<tag> <tag>"` | a box or frame | the element's `tags`, for the page's own CSS or script; absent when it has none |
+| an `a` element with the `ref` as its address | around the content of a box, with `--links <kind>` | the element's first link of that kind; such a box is no button, and the root's role is `group` |
 | `data-atlas-view="<view>"` | a box or frame | another view includes `parent = <element id>`: it shows the inside (the first view id when several do) |
 
 Give each picture on a page its own prefix: the same view twice needs two.
+
+`--links page` makes a box a link when its element says `links: [{kind: page, ref: guide.html}]`; an element without
+that kind stays a plain box. One kind per language (`page-en`, `page-uk`) with `--lang` gives each language its own
+pages. A `ref` that is neither relative nor `http`, `https` or `mailto` is refused.
+
+A page with a light and dark switch of its own draws flowcharts with `--theme light` and sets the colours by class in
+its stylesheet: `f-step`, `f-terminal`, `f-state` (fill and stroke), `f-ink` (text), `f-arrow` (stroke), `f-head` and
+`f-bg` (fill).
 
 For hover, pin and play, add `--interactive`. The page may keep each picture's own `<style>` and `<script>`, or remove
 them and write one copy of `interactive::STYLE` and, after the pictures, of `interactive::PAGE_SCRIPT` (crate
@@ -193,7 +212,7 @@ rule. Compose and `infra/services.yaml` files that `check-tags` reads keep the l
 | `evocaslab-atlas diff <rev-a> <rev-b> [dir] [--json] [--render <out-dir>]` | added, removed and changed elements, relations and views between two git revisions of the workspace folder (blobs read from git, no checkout); `changed views` are the views whose definition, members or relations differ; `--render` writes only those, from `rev-b`, as `<out-dir>/<view>.svg` |
 | `evocaslab-atlas validate [dir] [--strict] [--json]` | ids, file names, duplicates, references, parent cycles, relation id shape, view predicates, layouts, import aliases, exports |
 | `evocaslab-atlas check-tags [dir] [--strict] [--json] [--repo-root p] [--services f]` | resolves source tags against the real repo; warns for code a view `covers` that has no element |
-| `evocaslab-atlas render <view> [dir] [--format svg\|html] [--wrap n\|W:H\|none] [--id-prefix [p]] [-o file]` | one view drawn as SVG or the interactive page; `--wrap` cuts a long chain into rows (see "Long chains"); `--help` lists the rest |
+| `evocaslab-atlas render <view> [dir] [--format svg\|html] [--wrap n\|W:H\|none] [--id-prefix [p] [--links kind]] [-o file]` | one view drawn as SVG or the interactive page; `--wrap` cuts a long chain into rows (see "Long chains"); `--help` lists the rest |
 | `evocaslab-atlas export mermaid [dir] [--view id]` | one flowchart per view (the repo's colour classes) |
 | `evocaslab-atlas export plantuml [dir] [--view id]` | one `@startuml` block per view |
 | `evocaslab-atlas export likec4 [dir] [--view id]` | one `.c4` file: specification, model, relations, views |
@@ -206,7 +225,9 @@ fix. Just recipe: `just atlas-validate [dir]`; the default is the library sample
 
 Tag checks: `repo` (a manifest source, else the `repo-registry` lookup below), `crate` (`crates/<name>`), `folder`, `file`
 (`~/` expands to `$HOME`), `systemd-unit` (`units[].name` in `infra/services.yaml`), `compose-service` (compose files up
-to three levels deep). `table` and `symbol` are counted as not checkable yet.
+to three levels deep). `table` and `symbol` are counted as not checkable yet. Each `paths:` entry of an element must
+exist, and one with `*` must match a file, else `dangling-path`. `**/` needs at least one subfolder, and files in
+skipped folders do not count.
 
 `repo-registry` in `atlas.yaml` says where a `repo` tag that no manifest `sources` entry names is looked up: a list of
 paths relative to the repo root. A folder matches when it holds a subfolder `<ref>` (a checkout such as
@@ -294,7 +315,8 @@ CI: `cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-a
 - **SQLAlchemy models:** `__tablename__ = "x"` or `table_name("app", "x")` (read as `app_x`) in `.py` files (six folders
   deep) become `store` elements (tech `SQLAlchemy table`); other expressions are skipped. A table found in SQL and in a
   model is one element.
-- One `system` element (the workspace name) holds them all, and a view `overview` shows its children.
+- One `system` element (the workspace name) holds them all, and a view `overview` shows its children. With crates
+  in the draft, that view says `covers: [{kind: crate, match: "*"}]`, so `check` reports a crate added later.
 
 The manifest gets `draft: true`: `render` ignores it and `validate` reports a note (never a failure, even with
 `--strict`) until a human checks names, kinds and relations and removes the flag. Output is sorted and holds no time or

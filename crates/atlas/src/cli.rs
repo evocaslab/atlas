@@ -74,7 +74,12 @@ JSON contract (every `--json`):
 
 /// Architecture model as files: validate it, check it against the code, export it.
 #[derive(Debug, Parser)]
-#[command(name = "evocaslab-atlas", version, about)]
+#[command(
+    name = "evocaslab-atlas",
+    version = env!("ATLAS_VERSION"),
+    about,
+    after_help = "Example, in the root of a repo:\n  evocaslab-atlas init\n  evocaslab-atlas check\n  evocaslab-atlas render overview -o overview.svg"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -302,10 +307,14 @@ struct RenderArgs {
     #[arg(long)]
     wrap: Option<crate::model::Wrap>,
     /// SVG: mark the picture for a document that holds several. Every id starts with the prefix (the view id when
-    /// none is given), each box has the id `<prefix>/<element id>`, and a box with an inside view names it in
-    /// `data-atlas-view`.
+    /// none is given), each box has the id `<prefix>/<element id>` and its tags in `data-atlas-tags`, and a box with
+    /// an inside view names it in `data-atlas-view`.
     #[arg(long, num_args = 0..=1, default_missing_value = "", value_name = "PREFIX")]
     id_prefix: Option<String>,
+    /// SVG with `--id-prefix`: make each box a link to the `ref` of its element's first link of this kind (one kind
+    /// per language or target works: `page-en`, `page-uk`).
+    #[arg(long, value_name = "KIND", requires = "id_prefix")]
+    links: Option<String>,
 }
 
 /// `--theme` of `atlas render`.
@@ -498,6 +507,8 @@ fn tracked_files(root: &Path) -> Option<Vec<String>> {
         .env_remove("GIT_DIR")
         .env_remove("GIT_INDEX_FILE")
         .env_remove("GIT_WORK_TREE")
+        // `root` may be a hostile checkout: its .git/config must not run a command (`core.fsmonitor`).
+        .args(["-c", "core.fsmonitor=false"])
         .arg("-C")
         .arg(root)
         .args(["ls-files", "-z"])
@@ -557,7 +568,7 @@ fn run_init(args: &InitArgs, out: &mut dyn Write) -> Result<ExitCode, String> {
     init::write(&target, &files, args.force)?;
     writeln!(
         out,
-        "atlas init: wrote {} files to {} (draft: true); run `atlas check {}` and review the model",
+        "atlas init: wrote {} files to {} (draft: true); run `evocaslab-atlas check {}` and review the model",
         files.len(),
         target.display(),
         target.display()
@@ -657,7 +668,7 @@ fn load_checked(dir: &Path, err: &mut dyn Write) -> Result<Workspace, String> {
             writeln!(err, "{f}").unwrap_or_default();
         }
         return Err(
-            "the workspace has errors; run `atlas validate` and fix them before exporting"
+            "the workspace has errors; run `evocaslab-atlas validate` and fix them before exporting"
                 .to_owned(),
         );
     }
@@ -680,6 +691,7 @@ fn run_render(
         interactive: args.interactive,
         wrap: args.wrap,
         id_prefix: args.id_prefix.clone(),
+        links: args.links.clone(),
         theme: match args.theme {
             RenderTheme::Auto => evocaslab_atlas_diagram::flow::Theme::Auto,
             RenderTheme::Light => evocaslab_atlas_diagram::flow::Theme::Light,
@@ -724,7 +736,7 @@ fn run_context_map(
     let text = std::fs::read_to_string(page).map_err(|e| format!("{}: {e}", page.display()))?;
     if args.write {
         let fresh = context::write_doc(&ws, &text)?;
-        std::fs::write(page, fresh).map_err(|e| format!("{}: {e}", page.display()))?;
+        crate::save::replace(page, &fresh).map_err(|e| format!("{}: {e}", page.display()))?;
         writeln!(out, "{}", page.display()).map_err(|e| e.to_string())?;
         return Ok(ExitCode::SUCCESS);
     }
@@ -753,7 +765,7 @@ fn run_failures(
     let text = std::fs::read_to_string(page).map_err(|e| format!("{}: {e}", page.display()))?;
     if args.write {
         let fresh = failures::write_doc(&ws, &text)?;
-        std::fs::write(page, fresh).map_err(|e| format!("{}: {e}", page.display()))?;
+        crate::save::replace(page, &fresh).map_err(|e| format!("{}: {e}", page.display()))?;
         writeln!(out, "{}", page.display()).map_err(|e| e.to_string())?;
         return Ok(ExitCode::SUCCESS);
     }
@@ -980,4 +992,53 @@ fn report(
     )
     .map_err(|e| e.to_string())?;
     Ok(code)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    use super::tracked_files;
+
+    /// `git <args>` in `dir`, outside any calling hook's `GIT_*` variables.
+    fn git(dir: &std::path::Path, args: &[&str]) {
+        let ok = Command::new("git")
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_INDEX_FILE")
+            .env_remove("GIT_WORK_TREE")
+            .args(["-c", "core.fsmonitor=false"])
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args(["-c", "commit.gpgsign=false"])
+            .args(args)
+            .output()
+            .unwrap()
+            .status
+            .success();
+        assert!(ok, "git {args:?}");
+    }
+
+    /// A checkout whose own `.git/config` names a `core.fsmonitor` command that leaves `ran` behind when it runs.
+    #[test]
+    fn tracked_files_runs_no_command_from_the_checkouts_config() {
+        let repo = tempfile::tempdir().unwrap();
+        let ran = repo.path().join("ran");
+        git(repo.path(), &["init", "-q"]);
+        std::fs::write(repo.path().join("main.rs"), "fn main() {}\n").unwrap();
+        git(repo.path(), &["add", "main.rs"]);
+        git(repo.path(), &["commit", "-q", "-m", "m"]);
+        let hook = repo.path().join("hook.sh");
+        std::fs::write(&hook, format!("#!/bin/sh\ntouch {}\n", ran.display())).unwrap();
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+        git(
+            repo.path(),
+            &["config", "core.fsmonitor", &hook.display().to_string()],
+        );
+
+        let files = tracked_files(repo.path()).unwrap();
+        assert!(files.iter().any(|f| f == "main.rs"), "{files:?}");
+        assert!(!ran.exists(), "the checkout's core.fsmonitor command ran");
+    }
 }

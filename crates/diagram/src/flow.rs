@@ -31,7 +31,7 @@ mod fold;
 mod lines;
 
 pub use fold::fold;
-pub use kinds::tone_colour;
+pub use kinds::{tone_colour, tone_pattern};
 pub use lines::Audit;
 pub use tier::{Tier, tier_lines};
 
@@ -156,6 +156,7 @@ pub struct FlowNode {
     pub icon: Option<String>,
     /// Short lines drawn small under the text of a decision (what it tests, how it picks); other shapes draw none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub detail: Vec<String>,
     /// Time limit, measured time and effect, drawn as rows under the title of a step, state or terminal.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -183,6 +184,9 @@ pub struct FlowEdge {
     /// empty for the plain arrow.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub kind: String,
+    /// How many arrows this one stands for in a picture (a count badge from 2 up); set by the renderer.
+    #[serde(skip)]
+    pub merged: u32,
 }
 
 /// One partition (swimlane).
@@ -212,14 +216,18 @@ pub struct FlowChart {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wrap: Option<u32>,
     /// The boxes, in the order they are first met.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub nodes: Vec<FlowNode>,
     /// The arrows, in the order of the branches.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub edges: Vec<FlowEdge>,
     /// What a relation kind means: `good`, `bad`, `warning` or `neutral`, over what its own word says.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub tones: BTreeMap<String, String>,
     /// The partitions, left to right (top to bottom when the layers run sideways). Nodes without a lane go to an
     /// untitled one after them. Empty: no partitions.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub lanes: Vec<FlowLane>,
     /// What the lanes are (`Stage`): drawn as a heading over them and named so in the legend.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -595,6 +603,7 @@ fn merged(group: &[&FlowEdge]) -> Option<FlowEdge> {
         .filter(|line| !line.is_empty())
         .collect();
     one.label = lines.join("\n");
+    one.merged = u32::try_from(group.len()).unwrap_or(u32::MAX);
     one.default = group.iter().any(|e| e.default);
     if mixed {
         one.kind.clear();
@@ -745,6 +754,7 @@ mod tests {
             default: false,
             id: String::new(),
             kind: String::new(),
+            merged: 0,
         }
     }
 
@@ -1457,7 +1467,7 @@ mod tests {
                 edges: [chart.edges.clone(), vec![edge("n", "dead", "")]].concat(),
                 ..chart.clone()
             });
-            assert_eq!(repeated_attributes(&svg), Vec::<String>::new());
+            assert_eq!(repeated_attributes(&svg), Vec::<String>::new(), "{theme:?}");
         }
     }
 
@@ -1758,6 +1768,21 @@ mod tests {
                 assert!(tip.is_some_and(|p| on_border(p, end)), "{direction:?} {to}");
             }
         }
+    }
+
+    #[test]
+    fn the_legend_draws_a_named_end_as_the_pill_it_is() {
+        let svg = render(&FlowChart {
+            legend: true,
+            ..parcel(Direction::Tb)
+        });
+        let legend = svg
+            .split_once(r#"<g aria-hidden="true">"#)
+            .and_then(|(_, rest)| rest.split_once("</g>"))
+            .map_or("", |(legend, _)| legend);
+        assert!(legend.contains(">end<"), "{legend}");
+        // The start dot is the only circle: the end sample is a double pill, not a ring.
+        assert_eq!(legend.matches("<circle").count(), 1, "{legend}");
     }
 
     #[test]

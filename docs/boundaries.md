@@ -1,7 +1,7 @@
 # Words: model vs renderer
 
 Two contexts share this tool, and a few words mean different things in each. Name code and docs by the context's meaning
-([HQ service boundaries](https://github.com/evocaslab/hq/blob/main/practices/service-boundaries.md)). Nothing is split: both
+([HQ service boundaries](https://hq.evocaslab.com/id/P-gjv9z/service-boundaries)). Nothing is split: both
 live in one workspace and meet at one published language, the diagram model YAML (`evocaslab-atlas export diagram`).
 
 | Word | In the model (`atlas`, format `atlas/0`) | In the renderer (`evocaslab-atlas-diagram`) |
@@ -26,4 +26,4 @@ Rules that follow:
   copy it.
 - A new word that means two things gets a row here in the commit that introduces it.
 
-Reviewed against the code on 2026-11-10 (`crates/atlas`, `crates/hq-diagram` in evocaslab/hq at b427374f).
+Reviewed against the code on 2026-11-10 (`crates/atlas`, `crates/hq-diagram` in the HQ repository).

@@ -14,10 +14,10 @@ q-check:
     prek run --all-files
     prek run --all-files --hook-stage pre-push
 
-# Tag vX.Y.Z from a gate-green, landed main; local only (pushing the tag publishes, by hand)
+# Tag vX.Y.Z from a gate-green, landed main; `push` also pushes the tag, which publishes the release
 [group('release')]
-release version:
-    scripts/release.sh "{{ version }}"
+release version push="":
+    scripts/release.sh "{{ version }}" "{{ push }}"
 
 # Format check of every crate (`cargo fmt --all` rewrites)
 [group('quality')]
@@ -49,7 +49,7 @@ q-deny:
 q-browser browser='chromium':
     ./scripts/q-browser.sh "$@"
 
-# Ommascan static scan (Semgrep, osv, gitleaks); needs `ommascan` on PATH and OMMASCAN_RULES set to its rules directory
+# Ommascan static scan (Semgrep, osv, gitleaks); needs `ommascan` on PATH and OMMASCAN_RULES (its rules)
 [group('quality')]
 q-ommascan:
     OMMASCAN_SEMGREP="${OMMASCAN_SEMGREP:-uvx --from semgrep semgrep}" ommascan scan static . --rules "${OMMASCAN_RULES:?set OMMASCAN_RULES to the ommascan rules directory}" --fail-on medium

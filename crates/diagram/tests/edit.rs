@@ -68,6 +68,23 @@ fn edits_change_text_lines_and_attachments() {
     assert!(!e.covered);
 }
 
+/// Only a box holds attachments: on a source or a container they are refused, not dropped without a word.
+#[test]
+fn attachments_on_a_source_or_container_are_refused() {
+    let grouped = format!("{M}groups:\n  - {{id: g, label: \"G\"}}\n");
+    for (bucket, id) in [("divisions", "a"), ("groups", "g")] {
+        for edit in [
+            r#""add_attachments":[{"name":"site","url":"https://example.com"}]"#,
+            r#""drop_attachments":["site"]"#,
+        ] {
+            let json = format!(r#"{{"{bucket}":{{"{id}":{{{edit}}}}}}}"#);
+            let mut m = Model::parse(&grouped).unwrap();
+            let r = Edits::parse(&json).unwrap().apply(&mut m);
+            assert!(matches!(r, Err(RenderError::Edits(_))), "{json}: {r:?}");
+        }
+    }
+}
+
 #[test]
 fn edits_set_and_clear_line_style_and_width() {
     let mut m = model();

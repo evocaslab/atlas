@@ -56,5 +56,6 @@ assets:
   - {id: mark, form: mark, path: mark.svg, mono: false, label: {en: Mark}}
   - {id: animated-mark, form: mark, path: mark-animated.svg, mono: false, label: {en: Animated mark}}
   - {id: small-mark, form: small-mark, path: favicon.svg, mono: false, label: {en: Small mark (16 to 32 px)}}
-  - {id: app-icon, form: app-icon, path: app-icon.svg, mono: false, label: {en: App icon}}
+  # The schema has no app-icon form; circle-safe is the form for a master drawn on its own tile.
+  - {id: app-icon, form: circle-safe, path: app-icon.svg, mono: false, label: {en: App icon}}
   - {id: lockup, form: lockup, path: wordmark.svg, dark: false, mono: false, label: {en: Wordmark}}

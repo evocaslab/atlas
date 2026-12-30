@@ -32,8 +32,10 @@ pub struct ItemEdit {
     /// New manual offset from the automatic place (boxes and sources); `{dx: 0, dy: 0}` clears it.
     pub pos: Option<Pos>,
     /// Files and links added in the page.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub add_attachments: Vec<AddedAttachment>,
     /// Names of attachments removed in the page.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub drop_attachments: Vec<String>,
 }
 
@@ -80,14 +82,19 @@ pub struct Edits {
     /// New top-level language: `uk`, `en`, or empty for the default.
     pub lang: Option<String>,
     /// Per node kind drawing keys (`shape`, `stereotype`, `line_style`, `line_width`) by kind name; `null` clears a key.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub kinds: BTreeMap<String, BTreeMap<String, serde_json::Value>>,
     /// Boxes by id.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub nodes: BTreeMap<String, ItemEdit>,
     /// Sources by id.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub divisions: BTreeMap<String, ItemEdit>,
     /// Containers by id.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub groups: BTreeMap<String, ItemEdit>,
     /// Lines by `from>to`.
+    #[serde(deserialize_with = "crate::yaml::or_empty")]
     pub edges: BTreeMap<String, EdgeEdit>,
 }
 
@@ -160,6 +167,16 @@ fn apply_attachments(
         list.push(attachment(a, at)?);
     }
     Ok(())
+}
+
+/// Only a box holds attachments: an edit that sends some for a source or a container is refused, never dropped.
+pub(crate) fn refuse_attachments(e: &ItemEdit, at: &str) -> Result<(), RenderError> {
+    if e.add_attachments.is_empty() && e.drop_attachments.is_empty() {
+        return Ok(());
+    }
+    Err(bad(format!(
+        "{at} cannot have attachments, only a box can; remove `add_attachments` and `drop_attachments` from its edit"
+    )))
 }
 
 impl Edits {
@@ -250,6 +267,7 @@ impl Edits {
                         "source `{id}` is not in the model; remove its edit"
                     ))
                 })?;
+            refuse_attachments(e, &format!("source `{id}`"))?;
             set(&mut d.label, e.label.as_ref());
             set(&mut d.detail, e.detail.as_ref());
             set(&mut d.color, e.color.as_ref());
@@ -270,12 +288,18 @@ impl Edits {
                         "container `{id}` is not in the model; remove its edit"
                     ))
                 })?;
+            refuse_attachments(e, &format!("container `{id}`"))?;
             set(&mut g.label, e.label.as_ref());
             set(&mut g.detail, e.detail.as_ref());
             if let Some(v) = &e.icon {
                 g.icon = Some(v.clone()).filter(|v| !v.is_empty());
             }
         }
+        self.apply_edges(model)
+    }
+
+    /// The line edits, keyed `from>to`.
+    fn apply_edges(&self, model: &mut Model) -> Result<(), RenderError> {
         for (key, e) in &self.edges {
             let edge = model
                 .edges

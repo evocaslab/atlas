@@ -1,0 +1,5 @@
+id: bookclub.web--sends--mailer
+from: bookclub.web
+to: mailer
+label: "meeting reminders"
+tech: "SMTP"

@@ -511,6 +511,7 @@ impl Router<'_, '_> {
                 from: e.from.clone(),
                 to: e.to.clone(),
                 label,
+                description: e.description.clone(),
                 covered: e.covered,
                 style: e.style,
                 width: e.width,
@@ -529,6 +530,8 @@ impl Router<'_, '_> {
                 same: false,
                 label_turn: LabelTurn::Flat,
                 mark: None,
+                merged: 0,
+                kind: String::new(),
             });
         }
         edges

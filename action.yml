@@ -1,0 +1,28 @@
+# Check an atlas model in CI with one `uses:` line: downloads the release binary, verifies its attestation and runs
+# `evocaslab-atlas check`. See README "Check a model in GitHub Actions".
+name: atlas check
+description: Check an architecture model against the code with the attested evocaslab-atlas release binary.
+
+inputs:
+  workspace:
+    description: The folder holding atlas.yaml, relative to the repository root.
+    default: docs/atlas
+  version:
+    description: The release tag to run, such as v0.2.0. Empty means the release matching this action's own version.
+    default: ""
+  strict:
+    description: '"true" also fails on warnings.'
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: atlas check
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        GH_TOKEN: ${{ github.token }}
+        ATLAS_VERSION: ${{ inputs.version }}
+        ATLAS_WORKSPACE: ${{ inputs.workspace }}
+        ATLAS_STRICT: ${{ inputs.strict }}
+      run: bash "$ACTION_PATH/scripts/action-check.sh"

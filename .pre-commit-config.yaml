@@ -17,7 +17,7 @@ repos:
         args: [--maxkb=1024]
   # Every file has a licence and a copyright holder (REUSE.toml).
   - repo: https://github.com/fsfe/reuse-tool
-    rev: v6.2.0
+    rev: v6.3.0
     hooks:
       - id: reuse
   # Secret scan of the staged changes on every commit; the whole history runs nightly (nightly.yml):
@@ -37,6 +37,13 @@ repos:
     rev: v1.33.1
     hooks:
       - id: zizmor
+  # The repo dossier (dossier.yaml): the documents that explain this repo exist and match it.
+  - repo: https://github.com/evocaslab/dossier
+    rev: 1e760f1c8ee5cbb83e2d43258864e3ece9cb40d1 # frozen: v0.10.0
+    hooks:
+      - id: dossier
+        # The hook skips `boundaries` by default; dossier.yaml declares it, so run every check.
+        args: []
   - repo: local
     hooks:
       - id: diagrams
@@ -79,6 +86,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^(docs/|scripts/docs_site\.py$|branding/)
+      - id: page-a11y
+        name: golden pages keep the accessibility rules (names, ids, language; no browser)
+        entry: scripts/test_page_a11y.py
+        language: system
+        pass_filenames: false
+        files: ^scripts/(test_)?page_a11y\.py$|^crates/diagram/tests/fixtures/golden-page.*\.html$
       - id: wasm-check
         name: committed diagram.wasm matches its sources
         entry: scripts/wasm.sh check
@@ -117,7 +130,8 @@ repos:
       - id: dev-flow
         # The rules of dev-flow.toml and the "Dev flow" lines of AGENTS.md (HQ practices/dev-flow.md).
         name: dev-flow
-        entry: tierline check
+        # The model is checked by this checkout's own atlas, not the one installed on PATH, which may be older.
+        entry: env TIERLINE_ATLAS_BIN=scripts/atlas-own.sh tierline check
         language: python
         additional_dependencies: ["evocaslab-tierline==0.5.0"]
         pass_filenames: false

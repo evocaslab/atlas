@@ -5,6 +5,7 @@
 
 #![expect(clippy::unwrap_used, reason = "integration tests may panic")]
 
+use rstest::rstest;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
@@ -295,12 +296,14 @@ fn the_option_overrides_the_view_and_none_turns_it_off() {
     assert_eq!(svg(&ws, &off), svg(&route("", ""), &Options::default()));
 }
 
-#[test]
-fn a_bad_wrap_is_refused_with_the_accepted_forms() {
-    for bad in ["0", "16:0", "wide", ""] {
-        let error = bad.parse::<Wrap>().unwrap_err();
-        assert!(error.contains("16:9"), "{bad}: {error}");
-    }
+#[rstest]
+#[case::zero("0")]
+#[case::zero_height("16:0")]
+#[case::a_word("wide")]
+#[case::empty("")]
+fn a_bad_wrap_is_refused_with_the_accepted_forms(#[case] bad: &str) {
+    let error = bad.parse::<Wrap>().unwrap_err();
+    assert!(error.contains("16:9"), "{bad}: {error}");
 }
 
 #[test]

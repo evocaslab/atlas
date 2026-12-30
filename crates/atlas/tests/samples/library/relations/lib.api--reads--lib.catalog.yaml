@@ -3,3 +3,4 @@ from: lib.api
 to: lib.catalog
 label: "serves book records"
 tech: "files"
+description: "Reads the records to answer a search; it never writes them."
