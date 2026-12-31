@@ -609,7 +609,7 @@ fn cli_validate_exit_codes() {
     assert!(String::from_utf8_lossy(&bad.stderr).contains("error: elements/s.db.yaml"));
 
     let missing = atlas(&["validate", "/nonexistent-atlas-dir"]);
-    assert_eq!(missing.status.code(), Some(1));
+    assert_eq!(missing.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&missing.stderr).contains("atlas.yaml"));
 
     assert_eq!(atlas(&["bogus"]).status.code(), Some(2));
