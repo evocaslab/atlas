@@ -24,7 +24,7 @@ Checked on 2026-12-31.
 | [ArchUnit](https://github.com/TNG/ArchUnit) | Package and layer rules as Java tests | The rules that matter are inside one Java code base |
 | [D2](https://github.com/d2lang/d2) | Text to diagram, any kind | You need drawings and no model to check |
 
-Mermaid inside Markdown is also enough for a small diagram, and `atlas export mermaid` writes it from the model.
+Mermaid inside Markdown is also enough for a small diagram, and `evocaslab-atlas export mermaid` writes it from the model.
 
 Two parts are why `atlas` exists. It checks source tags of the model (Cargo crates, Compose services, folders, files,
 systemd units) against the repository with fixed rules and an exit code, without AI and without a service. And the same
