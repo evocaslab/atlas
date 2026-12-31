@@ -137,6 +137,98 @@ fn an_unreadable_manifest_is_a_diagnostic_in_json_mode() {
     assert_eq!(first["line"], 2);
 }
 
+/// A workspace that every check passes.
+fn clean() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        dir.path(),
+        &[
+            ("atlas.yaml", "format: atlas/0\nworkspace: t\n"),
+            ("elements/s.yaml", "id: s\nkind: system\nname: S\n"),
+            ("views/v.yaml", "id: v\ntitle: V\ninclude: [\"id = s\"]\n"),
+        ],
+    );
+    dir
+}
+
+#[test]
+fn a_missing_workspace_is_not_run() {
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("nonexistent");
+    for command in [
+        &["check"][..],
+        &["validate"],
+        &["check-tags"],
+        &["context-map"],
+        &["failures"],
+        &["export", "mermaid"],
+        &["render", "v"],
+        &["summary", "v"],
+        &["walk", "v"],
+        &["query", "depends-on", "s"],
+    ] {
+        let (code, stdout, stderr) = atlas(command, &missing);
+        assert_eq!(code, Some(2), "{command:?}: {stdout}{stderr}");
+        assert!(stderr.contains("atlas.yaml"), "{command:?}: {stderr}");
+    }
+    let (code, stdout, _) = atlas(&["check", "--json"], &missing);
+    assert_eq!(code, Some(2), "{stdout}");
+    let value: Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(value["ok"], false);
+    assert_eq!(value["diagnostics"][0]["code"], "manifest-unreadable");
+}
+
+#[test]
+fn an_unreadable_manifest_file_is_not_run() {
+    let dir = tempfile::tempdir().unwrap();
+    // A folder where the file belongs cannot be read, also when the tests run as root.
+    fs::create_dir(dir.path().join("atlas.yaml")).unwrap();
+    let (code, stdout, stderr) = atlas(&["check"], dir.path());
+    assert_eq!(code, Some(2), "{stdout}{stderr}");
+}
+
+#[test]
+fn a_missing_named_input_is_not_run() {
+    let dir = clean();
+    let missing = dir.path().join("nonexistent");
+    let missing = missing.to_str().unwrap();
+    for command in [
+        &["check", "--repo-root", missing][..],
+        &["check", "--services", missing],
+        &["check-tags", "--repo-root", missing],
+        &["check-tags", "--services", missing],
+        &["query", "drift", "all", "--repo-root", missing],
+        &["context-map", "--page", missing],
+        &["failures", "--page", missing],
+    ] {
+        let (code, stdout, stderr) = atlas(command, dir.path());
+        assert_eq!(code, Some(2), "{command:?}: {stdout}{stderr}");
+        assert_eq!(stdout, "", "{command:?}");
+        assert!(stderr.contains(missing), "{command:?}: {stderr}");
+    }
+    let (code, _, stderr) = atlas(&["init"], Path::new(missing));
+    assert_eq!(code, Some(2), "{stderr}");
+}
+
+#[test]
+fn named_inputs_that_exist_keep_the_clean_and_findings_codes() {
+    let dir = clean();
+    let services = dir.path().join("services.yaml");
+    fs::write(&services, "units: []\n").unwrap();
+    let root = dir.path().to_str().unwrap();
+    let flags = [
+        "check",
+        "--repo-root",
+        root,
+        "--services",
+        services.to_str().unwrap(),
+    ];
+    let (code, stdout, stderr) = atlas(&flags, dir.path());
+    assert_eq!(code, Some(0), "{stdout}{stderr}");
+    let (code, stdout, stderr) = atlas(&flags, broken().path());
+    assert_eq!(code, Some(1), "{stdout}{stderr}");
+}
+
 #[test]
 fn agent_help_and_the_format_page_name_the_json_mode() {
     let help = Command::new(env!("CARGO_BIN_EXE_evocaslab-atlas"))

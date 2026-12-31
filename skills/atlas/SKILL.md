@@ -60,7 +60,8 @@ evocaslab-atlas render overview docs/examples/from-description --format svg -o o
 - `query ... --json` and `diff ... --json` print one JSON object on stdout; messages go to stderr.
 - Every JSON object carries `schema_version` (now `1`). An added key keeps the version; a removed or renamed key
   raises it, so check `schema_version` before you rely on a key.
-- Exit codes: 0 clean, 1 findings (warnings too with `--strict`) or an unreadable workspace, 2 bad arguments.
+- Exit codes: 0 clean, 1 findings (warnings too with `--strict`), 2 bad arguments or could not check (a missing or
+  unreadable workspace or named input).
 
 ## Rules
 

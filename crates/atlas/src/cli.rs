@@ -2,7 +2,9 @@
 //! `export mermaid|plantuml|likec4|diagram`, `render`, `query`, `walk`, `diff`, `agent-help`. [`main`] parses the arguments
 //! and runs one.
 //!
-//! Exit codes: 0 clean, 1 findings (errors; warnings too with `--strict`) or an unreadable workspace, 2 bad arguments.
+//! Exit codes: 0 clean, 1 findings (errors; warnings too with `--strict`) or another failure, 2 bad arguments or
+//! could not check: `atlas.yaml`, a `--repo-root`, `--services` or `--page` file or the `init` repo is missing or
+//! unreadable.
 //! Every `--json` object carries `schema_version` ([`JSON_SCHEMA_VERSION`]); `validate`, `check-tags` and `check`
 //! put their findings in it as `diagnostics`.
 
@@ -30,6 +32,52 @@ const MIN_OWNED_PERCENT: usize = 92;
 /// The version of the `--json` output shape; every `--json` object carries it as `schema_version`. A removed or
 /// renamed key raises it; an added key does not.
 pub const JSON_SCHEMA_VERSION: u32 = 1;
+
+/// Exit code for "could not check": an input the command was asked to read is missing or unreadable.
+const NOT_RUN: u8 = 2;
+
+/// Why a command stopped before it had a verdict: the message for stderr and whether an input could not be read.
+#[derive(Debug)]
+struct Failure {
+    message: String,
+    not_run: bool,
+}
+
+impl Failure {
+    /// The input at `path` is missing or unreadable.
+    fn input(path: &Path, error: &io::Error) -> Self {
+        Self {
+            message: format!("{}: {error}", path.display()),
+            not_run: true,
+        }
+    }
+
+    fn code(&self) -> ExitCode {
+        if self.not_run {
+            ExitCode::from(NOT_RUN)
+        } else {
+            ExitCode::FAILURE
+        }
+    }
+}
+
+impl From<String> for Failure {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            not_run: false,
+        }
+    }
+}
+
+impl From<load::LoadError> for Failure {
+    fn from(error: load::LoadError) -> Self {
+        Self {
+            not_run: matches!(error, load::LoadError::Manifest { .. }),
+            message: error.to_string(),
+        }
+    }
+}
 
 /// The text `evocaslab-atlas agent-help` prints: the commands, flags, exit codes and JSON contract for an agent.
 const AGENT_HELP: &str = "\
@@ -60,16 +108,18 @@ Run `evocaslab-atlas <command> --help` for every flag.
 Exit codes:
   0  clean
   1  findings (errors; warnings too with --strict), an undeclared coupling with `query drift --strict`,
-     or an unreadable workspace
-  2  bad arguments
+     or another failure (an invalid atlas.yaml is a finding)
+  2  bad arguments, or could not check: atlas.yaml, a --repo-root, --services or --page file, or the init repo
+     is missing or unreadable
 
 JSON contract (every `--json`):
   stdout holds one JSON object and a newline; messages go to stderr. `query` and `diff` also send findings there.
   Every object has \"schema_version\" (an integer, now 1). An added key keeps the version; a removed or renamed key
   raises it. Read the keys you need and ignore the rest.
-  `validate`, `check-tags` and `check` answer: command, ok (false exactly when the exit code is 1), workspace (null
+  `validate`, `check-tags` and `check` answer: command, ok (false exactly when the exit code is not 0), workspace (null
   when atlas.yaml is unreadable), summary {errors, warnings, notes} and diagnostics, a list of
   {severity (error, warning, note), code (a stable rule name), file, line (null when unknown), message, fix}.
+  A --repo-root or --services that cannot be read exits 2 with a message on stderr and no object.
 ";
 
 /// Architecture model as files: validate it, check it against the code, export it.
@@ -357,14 +407,14 @@ pub fn main() -> ExitCode {
     let mut err = io::stderr().lock();
     match run(cli.command, &mut out, &mut err) {
         Ok(code) => code,
-        Err(message) => {
-            writeln!(err, "atlas: {message}").unwrap_or_default();
-            ExitCode::FAILURE
+        Err(failure) => {
+            writeln!(err, "atlas: {}", failure.message).unwrap_or_default();
+            failure.code()
         }
     }
 }
 
-fn run(command: Command, out: &mut dyn Write, err: &mut dyn Write) -> Result<ExitCode, String> {
+fn run(command: Command, out: &mut dyn Write, err: &mut dyn Write) -> Result<ExitCode, Failure> {
     match command {
         Command::Validate(args) => {
             let (ws, mut findings) = match load_reported(&args, "validate", out)? {
@@ -382,6 +432,7 @@ fn run(command: Command, out: &mut dyn Write, err: &mut dyn Write) -> Result<Exi
             report(&ws, "validate", &summary, &findings, args.mode(), out, err)
         }
         Command::CheckTags(args) => {
+            require_inputs(args.repo_root.as_deref(), args.services.as_deref())?;
             let (ws, load_findings) = match load_reported(&args.check, "check-tags", out)? {
                 Ok(loaded) => loaded,
                 Err(code) => return Ok(code),
@@ -449,7 +500,12 @@ fn run(command: Command, out: &mut dyn Write, err: &mut dyn Write) -> Result<Exi
     }
 }
 
-fn run_check(args: &TagArgs, out: &mut dyn Write, err: &mut dyn Write) -> Result<ExitCode, String> {
+fn run_check(
+    args: &TagArgs,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<ExitCode, Failure> {
+    require_inputs(args.repo_root.as_deref(), args.services.as_deref())?;
     let (ws, mut findings) = match load_reported(&args.check, "check", out)? {
         Ok(loaded) => loaded,
         Err(code) => return Ok(code),
@@ -549,11 +605,11 @@ fn owned_share_text(ws: &Workspace, root: &Path, findings: &mut Vec<Finding>) ->
     format!("; {owned} of {total} code files ({percent} %) owned by a context")
 }
 
-fn run_init(args: &InitArgs, out: &mut dyn Write) -> Result<ExitCode, String> {
+fn run_init(args: &InitArgs, out: &mut dyn Write) -> Result<ExitCode, Failure> {
     let root = args
         .repo
         .canonicalize()
-        .map_err(|e| format!("{}: {e}", args.repo.display()))?;
+        .map_err(|e| Failure::input(&args.repo, &e))?;
     let name = args.name.clone().unwrap_or_else(|| {
         root.file_name()
             .and_then(|n| n.to_str())
@@ -577,7 +633,11 @@ fn run_init(args: &InitArgs, out: &mut dyn Write) -> Result<ExitCode, String> {
     Ok(ExitCode::SUCCESS)
 }
 
-fn run_walk(args: &WalkArgs, out: &mut dyn Write, err: &mut dyn Write) -> Result<ExitCode, String> {
+fn run_walk(
+    args: &WalkArgs,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<ExitCode, Failure> {
     let (ws, _) = load_ws(&args.workspace)?;
     let answers = walk::parse_answers(&args.answers)?;
     let done = walk::walk(&ws, &args.view, &answers)?;
@@ -612,7 +672,7 @@ fn run_export(
     format: Format,
     out: &mut dyn Write,
     err: &mut dyn Write,
-) -> Result<ExitCode, String> {
+) -> Result<ExitCode, Failure> {
     let mut output: Option<PathBuf> = None;
     let (kind, args) = match format {
         Format::Mermaid(a) => ("mermaid", a),
@@ -660,7 +720,7 @@ fn run_export(
 }
 
 /// Load the workspace and refuse to go on when it has errors (they are printed to `err`).
-fn load_checked(dir: &Path, err: &mut dyn Write) -> Result<Workspace, String> {
+fn load_checked(dir: &Path, err: &mut dyn Write) -> Result<Workspace, Failure> {
     let (ws, mut problems) = load_ws(dir)?;
     problems.extend(validate::validate(&ws));
     if problems.iter().any(|f| f.severity == Severity::Error) {
@@ -669,7 +729,8 @@ fn load_checked(dir: &Path, err: &mut dyn Write) -> Result<Workspace, String> {
         }
         return Err(
             "the workspace has errors; run `evocaslab-atlas validate` and fix them before exporting"
-                .to_owned(),
+                .to_owned()
+                .into(),
         );
     }
     Ok(ws)
@@ -679,7 +740,7 @@ fn run_render(
     args: &RenderArgs,
     out: &mut dyn Write,
     err: &mut dyn Write,
-) -> Result<ExitCode, String> {
+) -> Result<ExitCode, Failure> {
     let ws = load_checked(&args.workspace, err)?;
     let format = match args.format {
         RenderFormat::Html => render::Format::Html,
@@ -725,7 +786,7 @@ fn run_context_map(
     args: &ContextMapArgs,
     out: &mut dyn Write,
     err: &mut dyn Write,
-) -> Result<ExitCode, String> {
+) -> Result<ExitCode, Failure> {
     let ws = load_checked(&args.workspace, err)?;
     let Some(page) = &args.page else {
         for (name, body) in context::blocks(&ws) {
@@ -733,7 +794,7 @@ fn run_context_map(
         }
         return Ok(ExitCode::SUCCESS);
     };
-    let text = std::fs::read_to_string(page).map_err(|e| format!("{}: {e}", page.display()))?;
+    let text = std::fs::read_to_string(page).map_err(|e| Failure::input(page, &e))?;
     if args.write {
         let fresh = context::write_doc(&ws, &text)?;
         crate::save::replace(page, &fresh).map_err(|e| format!("{}: {e}", page.display()))?;
@@ -756,13 +817,13 @@ fn run_failures(
     args: &ContextMapArgs,
     out: &mut dyn Write,
     err: &mut dyn Write,
-) -> Result<ExitCode, String> {
+) -> Result<ExitCode, Failure> {
     let ws = load_checked(&args.workspace, err)?;
     let Some(page) = &args.page else {
         write!(out, "{}", failures::table(&ws)).map_err(|e| e.to_string())?;
         return Ok(ExitCode::SUCCESS);
     };
-    let text = std::fs::read_to_string(page).map_err(|e| format!("{}: {e}", page.display()))?;
+    let text = std::fs::read_to_string(page).map_err(|e| Failure::input(page, &e))?;
     if args.write {
         let fresh = failures::write_doc(&ws, &text)?;
         crate::save::replace(page, &fresh).map_err(|e| format!("{}: {e}", page.display()))?;
@@ -781,7 +842,7 @@ fn run_failures(
     )
 }
 
-fn run_drift(args: &QueryArgs, ws: &Workspace, out: &mut dyn Write) -> Result<ExitCode, String> {
+fn run_drift(args: &QueryArgs, ws: &Workspace, out: &mut dyn Write) -> Result<ExitCode, Failure> {
     let known: Vec<&str> = context::contexts(ws)
         .iter()
         .map(|c| c.value.id.as_str())
@@ -791,8 +852,10 @@ fn run_drift(args: &QueryArgs, ws: &Workspace, out: &mut dyn Write) -> Result<Ex
             "`{}` is not a context; use `all` or one of: {}",
             args.id,
             known.join(", ")
-        ));
+        )
+        .into());
     }
+    require_inputs(args.repo_root.as_deref(), None)?;
     let root = args
         .repo_root
         .clone()
@@ -812,7 +875,7 @@ fn run_drift(args: &QueryArgs, ws: &Workspace, out: &mut dyn Write) -> Result<Ex
     })
 }
 
-fn run_query(args: &QueryArgs, out: &mut dyn Write) -> Result<ExitCode, String> {
+fn run_query(args: &QueryArgs, out: &mut dyn Write) -> Result<ExitCode, Failure> {
     let (ws, _) = load_ws(&args.workspace)?;
     let question = match args.question {
         QuestionArg::DependsOn => Question::DependsOn,
@@ -840,7 +903,11 @@ fn run_query(args: &QueryArgs, out: &mut dyn Write) -> Result<ExitCode, String> 
     Ok(ExitCode::SUCCESS)
 }
 
-fn run_diff(args: &DiffArgs, out: &mut dyn Write, err: &mut dyn Write) -> Result<ExitCode, String> {
+fn run_diff(
+    args: &DiffArgs,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<ExitCode, Failure> {
     let old = diff::load_rev(&args.workspace, &args.rev_a)?;
     let new = diff::load_rev(&args.workspace, &args.rev_b)?;
     let result = diff::diff(&old, &new);
@@ -869,8 +936,20 @@ fn json_line(mut value: serde_json::Value) -> String {
     format!("{value}\n")
 }
 
-fn load_ws(dir: &Path) -> Result<(Workspace, Vec<Finding>), String> {
-    load::load(dir).map_err(|e| e.to_string())
+fn load_ws(dir: &Path) -> Result<(Workspace, Vec<Finding>), Failure> {
+    Ok(load::load(dir)?)
+}
+
+/// Refuse to judge when a repo root or units manifest named on the command line cannot be read: without it the
+/// checks would report findings, or nothing, about a place that is not there.
+fn require_inputs(repo_root: Option<&Path>, services: Option<&Path>) -> Result<(), Failure> {
+    if let Some(root) = repo_root {
+        std::fs::read_dir(root).map_err(|e| Failure::input(root, &e))?;
+    }
+    if let Some(file) = services {
+        std::fs::read_to_string(file).map_err(|e| Failure::input(file, &e))?;
+    }
+    Ok(())
 }
 
 fn find_repo_root(workspace: &Path) -> PathBuf {
@@ -899,13 +978,13 @@ impl CheckArgs {
     }
 }
 
-/// Load for a check command. With `--json` an unreadable `atlas.yaml` is a diagnostic too; the inner `Err` is then
-/// the exit code to return.
+/// Load for a check command. With `--json` a missing, unreadable or invalid `atlas.yaml` is a diagnostic too; the
+/// inner `Err` is then the exit code to return.
 fn load_reported(
     args: &CheckArgs,
     what: &str,
     out: &mut dyn Write,
-) -> Result<Result<(Workspace, Vec<Finding>), ExitCode>, String> {
+) -> Result<Result<(Workspace, Vec<Finding>), ExitCode>, Failure> {
     match load::load(&args.workspace) {
         Ok(loaded) => Ok(Ok(loaded)),
         Err(e) if args.json => {
@@ -913,9 +992,9 @@ fn load_reported(
                 .with_parser_line();
             let text = diagnostics_line(what, None, &[finding], false);
             out.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
-            Ok(Err(ExitCode::FAILURE))
+            Ok(Err(Failure::from(e).code()))
         }
-        Err(e) => Err(e.to_string()),
+        Err(e) => Err(e.into()),
     }
 }
 
@@ -959,7 +1038,7 @@ fn report(
     mode: Mode,
     out: &mut dyn Write,
     err: &mut dyn Write,
-) -> Result<ExitCode, String> {
+) -> Result<ExitCode, Failure> {
     let (errors, warnings, notes) = (
         count(findings, Severity::Error),
         count(findings, Severity::Warning),

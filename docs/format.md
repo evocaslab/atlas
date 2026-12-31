@@ -219,8 +219,10 @@ rule. Compose and `infra/services.yaml` files that `check-tags` reads keep the l
 | `evocaslab-atlas export diagram <view> [dir] [-o file]` | one view as a diagram model YAML (render it with `evocaslab-atlas-diagram render`) |
 | `evocaslab-atlas agent-help` | plain text for an agent: the commands, flags, exit codes and the `--json` contract |
 
-The default `dir` is `docs/atlas`. Exit codes: 0 clean, 1 errors (or warnings with `--strict`, or an unreadable
-workspace), 2 bad arguments. Export refuses to run while `validate` has errors. Every message names the file and the
+The default `dir` is `docs/atlas`. Exit codes: 0 clean, 1 errors (or warnings with `--strict`, or another failure), 2
+bad arguments or could not check: `atlas.yaml`, a `--repo-root`, `--services` or `--page` file or the `init` repo is
+missing or unreadable (an `atlas.yaml` that reads but is not valid is a finding, 1; `diff` reads git revisions and
+exits 1 when it cannot). Export refuses to run while `validate` has errors. Every message names the file and the
 fix. Just recipe: `just atlas-validate [dir]`; the default is the library sample in `crates/atlas/tests/samples/library`.
 
 Tag checks: `repo` (a manifest source, else the `repo-registry` lookup below), `crate` (`crates/<name>`), `folder`, `file`
@@ -248,15 +250,16 @@ code as text mode. The command is `evocaslab-atlas validate [dir] [--strict] [--
 | --- | --- |
 | `schema_version` | `1` |
 | `command` | `validate`, `check-tags` or `check` |
-| `ok` | `false` exactly when the exit code is 1 |
+| `ok` | `false` exactly when the exit code is not 0 |
 | `workspace` | the name from `atlas.yaml`; `null` when that file is unreadable |
 | `summary` | `errors`, `warnings`, `notes` (counts) |
 | `diagnostics` | a list of `severity`, `code`, `file`, `line`, `message`, `fix` |
 
 `code` is a stable rule name such as `unknown-reference` or `dangling-source` (a code is never renamed or reused; the
 list is `Code` in `crates/atlas/src/load.rs`). `line` is `null` unless the rule knows it (YAML parse errors). `message`
-is the text mode's message; `fix` is the rule's general remedy. An unreadable `atlas.yaml` is one diagnostic with code
-`manifest-unreadable`.
+is the text mode's message; `fix` is the rule's general remedy. A missing, unreadable (exit 2) or invalid (exit 1)
+`atlas.yaml` is one diagnostic with code `manifest-unreadable`. A `--repo-root` or `--services` that cannot be read
+exits 2 with a message on stderr and no object.
 
 ## Agent queries and diff
 
@@ -282,7 +285,8 @@ JSON contract: a `--json` output is one object and a newline on stdout (messages
 `validate` (the model), `check-tags` (every source tag points at something real; the repo root is the nearest parent
 with a `.git`, or `--repo-root`) and the cross-context drift check (code that refers from one context to another with no
 relation; it finds nothing in a model without `context` elements). Errors and warnings go to stderr, one summary line to
-stdout; exit 0 clean, 1 on any error (`--strict`: warnings too).
+stdout; exit 0 clean, 1 on any error (`--strict`: warnings too), 2 when it could not check (a missing or unreadable
+`atlas.yaml`, `--repo-root` or `--services`).
 
 ```yaml
 repos:

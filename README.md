@@ -57,7 +57,7 @@ and `CREATE TABLE` statements; a repo with none of these needs a model written b
 
 ```bash
 evocaslab-atlas init                             # writes docs/atlas
-evocaslab-atlas check                            # exit 1 when the model and the code disagree
+evocaslab-atlas check                            # exit 1: model and code disagree; 2: could not check
 evocaslab-atlas render overview -o overview.svg  # draws the view docs/atlas/views/overview.yaml
 ```
 
