@@ -289,7 +289,7 @@ pub fn check_doc(ws: &Workspace, file: &str, text: &str) -> Vec<Finding> {
         Ok(_) => vec![Finding::error(
             Code::StalePage,
             file,
-            "the generated tables differ from the model; run `atlas context-map <workspace> --page <file> --write` and commit the result",
+            "the generated tables differ from the model; run `evocaslab-atlas context-map <workspace> --page <file> --write` and commit the result",
         )],
     }
 }

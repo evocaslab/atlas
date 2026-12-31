@@ -314,7 +314,7 @@ CI: `cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-a
 - **Compose files** (`compose.*`, `docker-compose.*`, up to three folders deep): each service is an element tagged
   `{kind: compose-service}`; the image is the `tech`, and postgres, mysql, mariadb, redis, mongo, sqlite, rabbitmq or
   memcached images make it a `store`. `depends_on` (list or map) gives `depends-on` relations.
-- **SQL:** `CREATE TABLE` statements in `.sql` files (four folders deep) become `store` elements tagged
+- **SQL:** `CREATE TABLE` statements in `.sql` files (six folders deep) become `store` elements tagged
   `{kind: table}` and `{kind: file}`.
 - **SQLAlchemy models:** `__tablename__ = "x"` or `table_name("app", "x")` (read as `app_x`) in `.py` files (six folders
   deep) become `store` elements (tech `SQLAlchemy table`); other expressions are skipped. A table found in SQL and in a
