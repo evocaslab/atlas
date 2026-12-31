@@ -58,7 +58,7 @@ and `CREATE TABLE` statements; a repo with none of these needs a model written b
 ```bash
 evocaslab-atlas init                             # writes docs/atlas
 evocaslab-atlas check                            # exit 1: model and code disagree; 2: could not check
-evocaslab-atlas render overview -o overview.svg  # draws the view docs/atlas/views/overview.yaml
+evocaslab-atlas render overview --format svg -o overview.svg  # draws the view docs/atlas/views/overview.yaml
 ```
 
 For a Compose file with the services `api` and `db`, `check` prints:
