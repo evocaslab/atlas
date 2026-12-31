@@ -193,7 +193,7 @@ pictures of a page with the same `--theme`.
 
 ## Strict YAML
 
-Atlas files are read with `hq_core::yaml::from_str_strict` (serde-saphyr 2.0.0; reasoning in
+Atlas files are read with `evocaslab_atlas_diagram::yaml::from_str_strict` (serde-saphyr; reasoning in
 `docs/research/data-file-formats.md` on main, 8ae1130): only `true` and `false` are booleans
 (`strict_booleans`), unquoted values that read as numbers or booleans are refused where text is expected (`no_schema`),
 duplicate keys and merge keys (`<<`) are errors, anchors and aliases are refused (`max_aliases` and `max_anchors` 0),

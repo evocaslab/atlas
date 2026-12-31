@@ -7,7 +7,7 @@ here ([extraction plan](extraction.md)); words are defined in [boundaries.md](bo
 flowchart LR
   files["model files<br/>atlas.yaml, elements/, relations/, views/"] --> model["model crate<br/>strict YAML, validate, query, diff"]
   code["real repo<br/>crates, folders, units, tables"] --> model
-  model --> export["exporters<br/>mermaid, likec4, diagram"]
+  model --> export["exporters<br/>mermaid, plantuml, likec4, diagram"]
   export --> render["renderer<br/>layout, SVG, wasm"]
   model --> cli["CLI<br/>validate, check, query, summary"]
 ```
