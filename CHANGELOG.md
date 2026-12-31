@@ -20,6 +20,9 @@ All notable changes to this project are documented here. The format follows
   `Model::auto_colours` are new; code that builds a `Model` by hand sets the new field.
 
 ### Changed
+- `evocaslab-atlas` exits 2, not 1, when it could not check: `atlas.yaml`, a `--repo-root`, `--services` or `--page`
+  file or the `init` repo is missing or unreadable. Findings stay 1. A `--repo-root` or `--services` that does not
+  exist is now refused, where `check` judged without it.
 - YAML parse errors are worded by the new parser version (`serde-saphyr` 3.1): for example, the list of expected fields
   now puts each name in backticks.
 - `check` and `check-tags` report `dangling-path` for a `paths:` glob that matches no file, not only for a missing

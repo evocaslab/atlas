@@ -57,8 +57,8 @@ evocaslab-atlas export mermaid crates/atlas/tests/samples/library</code></pre>
 <thead><tr><th scope="col">Exit code</th><th scope="col">Meaning</th></tr></thead>
 <tbody>
 <tr><td><code>0</code></td><td>clean</td></tr>
-<tr><td><code>1</code></td><td>findings (errors; warnings too with <code>--strict</code>), an undeclared coupling with <code>query drift --strict</code>, or an unreadable workspace</td></tr>
-<tr><td><code>2</code></td><td>bad arguments</td></tr>
+<tr><td><code>1</code></td><td>findings (errors; warnings too with <code>--strict</code>), an undeclared coupling with <code>query drift --strict</code>, or another failure</td></tr>
+<tr><td><code>2</code></td><td>bad arguments, or could not check: a requested input is missing or unreadable</td></tr>
 </tbody>
 </table>
 <p><code>validate</code>, <code>check-tags</code> and <code>check</code> take <code>--json</code>: one object on stdout with a
