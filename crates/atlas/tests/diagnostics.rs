@@ -145,7 +145,10 @@ fn clean() -> tempfile::TempDir {
         &[
             ("atlas.yaml", "format: atlas/0\nworkspace: t\n"),
             ("elements/s.yaml", "id: s\nkind: system\nname: S\n"),
-            ("views/v.yaml", "id: v\ntitle: V\ninclude: [\"id = s\"]\n"),
+            (
+                "views/v.yaml",
+                "id: v\ntitle: V\ninclude: [\"kind = system\"]\n",
+            ),
         ],
     );
     dir
