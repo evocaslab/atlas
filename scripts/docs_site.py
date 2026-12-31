@@ -324,7 +324,11 @@ def build(out: Path) -> None:
         encoding="utf-8",
     )
     (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {BASE}sitemap.xml\n", encoding="utf-8")
-    llms = [f"# atlas\n\n> {DESCRIPTION}\n", "Status: early, format `atlas/0`, no release yet; install from source.\n", "## Docs\n"]
+    llms = [
+        f"# atlas\n\n> {DESCRIPTION}\n",
+        f"Status: early, format `atlas/0`; ready binaries on [GitHub Releases]({REPO}/releases) or install from source (nothing is on a package registry yet).\n",
+        "## Docs\n",
+    ]
     llms.append(f"- [Start]({BASE}): what atlas is, install, a first run, tasks, exit codes")
     llms += [f"- [{label}]({BASE}{name}): {summary}" for _, name, label, summary in PAGES]
     llms += ["", "## Source", "", f"- [Repository]({REPO})", f"- [Agent skill]({BLOB}skills/atlas/SKILL.md)", ""]
@@ -425,6 +429,9 @@ def check_site(site: Path) -> list[str]:
     for need in ("index.html", "404.html", "llms.txt", "sitemap.xml", "robots.txt", "site.css", "favicon.svg"):
         if not (site / need).exists():
             errs.append(f"missing {need}")
+    llms_text = (site / "llms.txt").read_text(encoding="utf-8").lower() if (site / "llms.txt").exists() else ""
+    if "no release yet" in llms_text:
+        errs.append("llms.txt says no release yet")
     css = (site / "site.css").read_text(encoding="utf-8") if (site / "site.css").exists() else ""
     if re.search(r"@import|url\(\s*[\"']?https?:", css):
         errs.append("site.css fetches another origin")

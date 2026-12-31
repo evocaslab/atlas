@@ -67,7 +67,7 @@ pub fn check_doc(ws: &Workspace, file: &str, text: &str) -> Vec<Finding> {
         Ok(_) => vec![Finding::error(
             Code::StalePage,
             file,
-            "the failure table differs from the model; run `atlas failures <workspace> --page <file> --write` and commit the result",
+            "the failure table differs from the model; run `evocaslab-atlas failures <workspace> --page <file> --write` and commit the result",
         )],
     }
 }

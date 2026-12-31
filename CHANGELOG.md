@@ -34,7 +34,8 @@ All notable changes to this project are documented here. The format follows
 - Library: `layout::Layout` has a `view_id` field.
 
 ### Fixed
-- The messages of `init`, `validate` and the exports name the command as it is installed, `evocaslab-atlas`.
+- The messages of `init`, `validate`, `context-map`, `failures` and the exports name the command as it is installed,
+  `evocaslab-atlas`.
 - `context-map --write` and `failures --write` replace the page in one step, so a crash or a full disk no longer
   leaves a hand-written page half written. A read-only page is refused.
 - A missing `atlas.yaml` says to run `evocaslab-atlas init`; `--help` ends with an example.
