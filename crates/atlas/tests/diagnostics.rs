@@ -182,7 +182,7 @@ fn a_missing_workspace_is_not_run() {
 fn an_unreadable_manifest_file_is_not_run() {
     let dir = tempfile::tempdir().unwrap();
     // A folder where the file belongs cannot be read, also when the tests run as root.
-    fs::create_dir(dir.path().join("atlas.yaml")).unwrap();
+    fs::create_dir_all(dir.path().join("atlas.yaml")).unwrap();
     let (code, stdout, stderr) = atlas(&["check"], dir.path());
     assert_eq!(code, Some(2), "{stdout}{stderr}");
 }
