@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::load::{Code, Doc, Finding, Workspace};
-use crate::model::{Direction, FORMAT, MAX_CORNER_RADIUS, Pick, View, ViewStyle};
+use crate::model::{Direction, FORMAT, MAX_CORNER_RADIUS, Pick, Relation, View, ViewStyle};
 use crate::query::{Index, Predicate, has_id_characters, is_valid_id};
 
 /// The `<name>` of `elements/<name>.yaml`, from a path like `elements/x.yaml`.
@@ -618,6 +618,24 @@ fn layouts(ws: &Workspace, out: &mut Vec<Finding>) {
 const DEFAULT_LANGUAGE: &str = "en";
 
 /// With `languages:` declared, every text a view draws needs a text in each language but the default one: the
+/// The texts of a line that `lang` has no translation of.
+fn untranslated(rel: &Relation, lang: &str) -> Vec<&'static str> {
+    [
+        ("label", rel.label.is_some(), &rel.labels),
+        ("guard", rel.guard.is_some(), &rel.guard_labels),
+        ("action", rel.action.is_some(), &rel.action_labels),
+        (
+            "description",
+            rel.description.is_some(),
+            &rel.description_labels,
+        ),
+    ]
+    .into_iter()
+    .filter(|(_, set, labels)| *set && !labels.contains_key(lang))
+    .map(|(what, ..)| what)
+    .collect()
+}
+
 /// `labels` of the view, of each member element (and its `description-labels`), of each relation between members
 /// (`labels`, `guard-labels`, `action-labels`), and the `lane-labels` of free lane names. One warning per file and
 /// language, so `--strict` fails until the translation is complete.
@@ -703,17 +721,8 @@ fn missing_languages(ws: &Workspace, index: &Index<'_>, out: &mut Vec<Finding>) 
                 continue;
             }
             for l in &wanted {
-                if rel.label.is_some() && !rel.labels.contains_key(*l) {
-                    note(&r.file, l, "label".to_owned());
-                }
-                if rel.guard.is_some() && !rel.guard_labels.contains_key(*l) {
-                    note(&r.file, l, "guard".to_owned());
-                }
-                if rel.action.is_some() && !rel.action_labels.contains_key(*l) {
-                    note(&r.file, l, "action".to_owned());
-                }
-                if rel.description.is_some() && !rel.description_labels.contains_key(*l) {
-                    note(&r.file, l, "description".to_owned());
+                for what in untranslated(rel, l) {
+                    note(&r.file, l, what.to_owned());
                 }
             }
         }
