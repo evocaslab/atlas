@@ -502,9 +502,9 @@ pub fn load_rev(workspace: &Path, rev: &str) -> Result<Workspace, String> {
             workspace.display()
         ));
     }
-    let (ws, findings) = load::load_texts(&files).map_err(|e| format!("at `{rev}`: {e}"))?;
+    let (ws, findings) = load::load_texts(&files).map_err(|e| format!("{e}"))?;
     if let Some(f) = findings.iter().find(|f| f.severity == Severity::Error) {
-        return Err(format!("at `{rev}`: {f}"));
+        return Err(format!("{f}"));
     }
     Ok(ws)
 }

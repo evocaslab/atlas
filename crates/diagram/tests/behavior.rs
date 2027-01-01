@@ -123,6 +123,41 @@ fn small_flowchart_is_valid() {
     assert_eq!(problems(FLOW), Vec::<String>::new());
 }
 
+/// Two self-loops on `a`, in this order, and `b` beside it: the picture's width.
+fn two_loops_width(first: &str, second: &str) -> String {
+    let text = format!(
+        r#"
+kind: flowchart
+title: "T"
+nodes:
+  - {{id: root, label: "R"}}
+  - {{id: a, label: "A"}}
+  - {{id: b, label: "B"}}
+edges:
+  - {{from: root, to: a}}
+  - {{from: root, to: b}}
+  - {{from: a, to: a, label: "{first}"}}
+  - {{from: a, to: a, label: "{second}"}}
+"#
+    );
+    assert_eq!(problems(&text), Vec::<String>::new());
+    let svg = Behavior::parse(&text)
+        .ok()
+        .and_then(|b| behavior::render_svg(&b).ok())
+        .unwrap_or_default();
+    let width = svg
+        .split_once(r#" width=""#)
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .map(|(w, _)| w.to_owned());
+    width.unwrap_or_else(|| panic!("no width: {svg}"))
+}
+
+#[test]
+fn a_narrow_self_loop_does_not_shrink_the_room_of_a_wider_one() {
+    let wide = "a very long event name here";
+    assert_eq!(two_loops_width(wide, "x"), two_loops_width("x", wide));
+}
+
 #[test]
 fn unlabelled_decision_exit_is_refused() {
     let found = problems(&FLOW.replace(", label: \"no\"", ""));

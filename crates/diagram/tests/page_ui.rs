@@ -257,6 +257,34 @@ console.log([folded,open,fo.textContent].join("|"))"#
     assert_eq!(out, "Expand all|Collapse all|Expand all");
 }
 
+/// The covers are made before the page's language script has run: the hint must follow the language at collapse.
+#[test]
+fn a_collapsed_cover_is_written_in_the_canvas_language() {
+    let p = page(STRUCTURE);
+    let start = p.find("let GR=[],COV={};").unwrap();
+    let end = p.find(r#"$("fo").onclick="#).unwrap();
+    let folding = p.get(start..end).unwrap();
+    let script = format!(
+        r#"{folding}
+const mk=()=>({{style:{{}},attrs:{{}},kids:[],dataset:{{}},textContent:"",setAttribute(k,v){{this.attrs[k]=v}},
+ getAttribute(k){{return this.attrs[k]}},append(...a){{this.kids.push(...a)}},addEventListener(){{}},querySelector(){{return null}}}});
+globalThis.window=globalThis;globalThis.document={{createElementNS:mk}};
+const NS="",WX=null,FOLD=[],TV=false,fo={{}},$=()=>fo,hsync=()=>{{}};
+const g=mk();g.dataset.id="g";g.attrs["aria-label"]="G";
+g.querySelector=s=>s==="rect"?mk():s===":scope > text"?{{textContent:"G · 2"}}:null;
+const V={{querySelectorAll:s=>s==="g.group"?[g]:[],querySelector:()=>null,insertBefore(){{}}}};
+bindFold();
+globalThis.atlasLang={{get:()=>["uk","auto"]}};
+CL.add("g");render();
+const text=COV.g.kids.find(k=>k.kids.length).kids;
+console.log(text[text.length-1].textContent)"#
+    );
+    let Some(out) = node_eval(&script) else {
+        return;
+    };
+    assert_eq!(out, "2 рамки · розгорнути");
+}
+
 #[test]
 fn inline_markdown_splits_code_and_bold_and_keeps_the_rest_as_text() {
     let Some(out) = node_eval(

@@ -216,7 +216,7 @@ pub fn walk(ws: &Workspace, view: &str, answers: &Answers) -> Result<Walk, Strin
         .nodes
         .iter()
         .find(|n| n.shape == Shape::Initial)
-        .ok_or_else(|| format!("view `{view}` has no node tagged `initial` to start from"))?
+        .ok_or_else(|| format!("view `{view}` has no node tagged `initial`"))?
         .id
         .clone();
     let mut left = answers.clone();
