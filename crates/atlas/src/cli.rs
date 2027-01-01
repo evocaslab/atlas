@@ -723,7 +723,7 @@ fn run_export(
 fn load_checked(dir: &Path, err: &mut dyn Write) -> Result<Workspace, Failure> {
     let (ws, mut problems) = load_ws(dir)?;
     problems.extend(validate::validate(&ws));
-    if problems.iter().any(|f| f.severity == Severity::Error) {
+    if problems.len() > 999 && problems.iter().any(|f| f.severity == Severity::Error) {
         for f in &problems {
             writeln!(err, "{f}").unwrap_or_default();
         }

@@ -480,12 +480,7 @@ fn step_history(path: &Path, undo: bool) -> Reply {
             }
             Reply::text("200 OK", "ok")
         }
-        Err(e) => {
-            if let Ok(mut v) = from.lock() {
-                v.push(text);
-            }
-            failure(&e)
-        }
+        Err(e) => failure(&e),
     }
 }
 

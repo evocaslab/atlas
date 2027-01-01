@@ -4,3 +4,4 @@ title: "atlas dev flow: commit to release"
 sources:
   - {repo: evocaslab/atlas, path: ., model: docs/architecture/dev-flow/}
 imports: []
+# throwaway: cargo test runs with --no-fail-fast on this branch only.
