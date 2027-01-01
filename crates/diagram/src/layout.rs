@@ -1854,6 +1854,12 @@ fn return_lanes(edges: &[PlacedEdge], same: bool) -> usize {
         .count()
 }
 
+/// Whether a horizontal line at `y` crosses the column at `x` without running over a box or a container's frame.
+fn clear(placed: &[PlacedNode], frames: &[PlacedGroup], (x, w): (i32, i32), y: i32) -> bool {
+    let over = |r: Rect| r.x < x + w && x < r.x + r.w && r.y <= y && y <= r.y + r.h;
+    !placed.iter().any(|p| over(p.rect)) && !frames.iter().any(|f| over(f.rect))
+}
+
 fn place_edges(
     placed: &[PlacedNode],
     frames: &[PlacedGroup],
@@ -1919,8 +1925,11 @@ fn place_edges(
             // The last lane turns into the target (and stays left of a target moved into the gutter).
             let (lx, to) = if g + 1 == cb {
                 (lx.min(b.x - 12), by)
+            } else if g == ca || clear(placed, frames, cols[g + 1], cur) {
+                (lx, if g == ca { cy } else { cur })
             } else {
-                (lx, cy)
+                // The height that cleared the column before crosses a box of this one.
+                (lx, corridor(placed, frames, cols[g + 1], by, &mut used))
             };
             points.push((lx, cur));
             points.push((lx, to));

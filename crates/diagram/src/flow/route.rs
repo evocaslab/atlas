@@ -158,7 +158,9 @@ impl Grid<'_> {
     /// target, unless a box of the same layer is in the way. Of two branches toward one side only the farther one does.
     fn across(&self, from: usize, to: usize) -> Option<i32> {
         let items = self.items;
-        let (item, target_x) = (&items[from], items[to].x);
+        let item = &items[from];
+        // Where the arrow lands: a wide bar may take it right under the diamond, far from the bar's centre.
+        let target_x = self.port(to, item.x);
         let half = item.w / 2;
         if !self.shape_of(item).diamond() || (target_x - item.x).abs() <= half + 4 {
             return None;
@@ -166,7 +168,7 @@ impl Grid<'_> {
         let dir = (target_x - item.x).signum();
         let farther = self.children[from]
             .iter()
-            .any(|&c| c != to && dir * items[c].x > dir * target_x);
+            .any(|&c| c != to && dir * items[c].x > dir * items[to].x);
         let cx = item.x + half * dir;
         (!farther && !self.in_the_way(from, cx, target_x)).then_some(cx)
     }

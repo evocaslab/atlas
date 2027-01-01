@@ -759,6 +759,39 @@ mod tests {
     }
 
     #[test]
+    fn an_arrow_to_a_wide_bar_does_not_go_back_through_its_diamond() {
+        let mut chart = FlowChart {
+            nodes: vec![
+                node("d", Shape::Decision),
+                node("f", Shape::Bar),
+                node("side", Shape::Step),
+            ],
+            edges: vec![edge("d", "f", "yes"), edge("d", "side", "no")],
+            ..FlowChart::default()
+        };
+        // Ten branches make the bar reach far past the diamond on both sides.
+        for i in 0..10 {
+            let id = format!("s{i}");
+            chart.nodes.push(node(&id, Shape::Step));
+            chart.edges.push(edge("f", &id, ""));
+        }
+        let drawing = layout_chart(&chart, &tree(&chart));
+        let diamond = drawing.boxes.iter().find(|b| b.node == 0).expect("placed");
+        let (_, points) = drawing
+            .routes
+            .iter()
+            .zip(&drawing.route_edge)
+            .find_map(|(r, e)| (*e == Some(0)).then_some(r))
+            .expect("routed");
+        for &(x, y) in points {
+            assert!(
+                2 * (x - diamond.x).abs() >= diamond.w || 2 * (y - diamond.y).abs() >= diamond.h,
+                "({x},{y}) is inside the diamond: {points:?}"
+            );
+        }
+    }
+
+    #[test]
     fn arrows_of_different_kinds_that_merge_take_no_kind_and_name_each_in_the_label() {
         let mut chart = loop_chart(Direction::Lr);
         chart.edges = [("release", "tag"), ("follow-up", "timer"), ("", "plain")]

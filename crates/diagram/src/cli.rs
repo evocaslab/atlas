@@ -410,18 +410,17 @@ fn share_cmd(a: ShareArgs) -> Result<(), RenderError> {
     } else {
         None
     };
-    say(&format!("http://127.0.0.1:{port}/"));
+    let mut host = Vec::new();
     if a.bind.is_unspecified() {
         writeln!(
             std::io::stderr().lock(),
             "evocaslab-atlas-diagram: warning: bound to every network interface over plain HTTP: anyone who can reach this machine can read the page"
         )
         .unwrap_or_default();
-        for ip in share::host_addresses() {
-            say(&format!("http://{ip}:{port}/"));
-        }
-    } else if !a.bind.is_loopback() {
-        say(&format!("http://{}:{port}/", a.bind));
+        host = share::host_addresses();
+    }
+    for url in share::urls(a.bind, port, &host) {
+        say(&url);
     }
     if let Some((_, url)) = &tailscale {
         say(url);
@@ -510,7 +509,9 @@ fn render(a: &RenderArgs) -> Result<(), RenderError> {
             let out = a.out.as_ref().ok_or_else(|| {
                 RenderError::Chrome("`--out FILE.pdf` is required for pdf".to_owned())
             })?;
-            return pdf::print(&a.chrome, &html::print_page(&placed, &svg_text), out);
+            pdf::print(&a.chrome, &html::print_page(&placed, &svg_text), out)?;
+            merge::clear_backup(&a.model);
+            return Ok(());
         }
     };
     let written = match out {

@@ -909,8 +909,9 @@ fn draw(
         }
         let (bw, bh) = elabel_box[k];
         if bw > 0 {
-            let (lw, lh) = if lr { (bh, bw) } else { (bw, bh) };
-            let (cx, cy) = lay.xy((c + half + 22 + 6 + if lr { lh / 2 } else { lw / 2 }, r));
+            // The label's extent across the ranks: its height left to right, else its width.
+            let across = if lr { bh } else { bw };
+            let (cx, cy) = lay.xy((c + half + 22 + 6 + across / 2, r));
             obstacles.push((cx, cy, bw, bh));
             label_at(
                 cx,

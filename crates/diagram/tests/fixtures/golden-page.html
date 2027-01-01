@@ -206,7 +206,7 @@ function b64(url){return url.slice(url.indexOf(",")+1)}
 function editor(k,i){const bucket=i.kind==="Container"?"groups":i.kind==="Source"?"divisions":"nodes";if(k==="unknown")return null;
  const box=el("div",undefined,"edit");box.append(el("b","✎ Editing (saved to the edits file)"));
  const set=(f,v)=>{setEdit(bucket,k,f,v);i[f]=v};
- box.append(field("Name",i.label,v=>{set("label",v);P.firstChild.textContent=(i.icon?i.icon+" ":"")+v}),field("Icon",i.icon||"",v=>set("icon",v)));
+ box.append(field("Name",i.label,v=>{set("label",v);P.querySelector(".ptitle").replaceWith(titled("b",i,"ptitle"))}),field("Icon",i.icon||"",v=>set("icon",v)));
  if(bucket==="nodes")box.append(field("When",i.when||"",v=>set("when",v)));
  if(bucket==="divisions")box.append(field("Color",i.color||"#000000",v=>set("color",v),false,"color"));
  box.append(field("Description",i.detail||"",v=>set("detail",v),true));
@@ -513,7 +513,7 @@ document.addEventListener("drop",e=>{if(!hasFiles(e))return;e.preventDefault();c
  document.addEventListener("pointerup",end);document.addEventListener("pointercancel",()=>{if(st){st=null;moved=false;if(ghost){ghost.remove();ghost=null}V.classList.remove("moving");dropMark(null)}});
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&st&&moved){st=null;moved=false;if(ghost){ghost.remove();ghost=null}V.classList.remove("moving");dropMark(null)}})})();
 /* --- nudge (pos: {dx, dy}) begin: Alt+drag a box in edit mode moves it on the 24 px grid; saved as `pos` in the YAML --- */
-(()=>{if(!window.setEdit)return;const G=24,M=480;let nu=null;
+(()=>{if(!window.setEdit||typeof MODEL==="undefined")return;const G=24,M=480;let nu=null;
  const entry=id=>(MODEL.nodes||[]).find(n=>n.id===id)||(MODEL.divisions||[]).find(d=>d.id===id);
  const step=v=>Math.round(v/G)*G,cap=v=>Math.max(-M,Math.min(M,v));
  V.addEventListener("pointerdown",e=>{if(!(ED&&SERVER&&e.altKey)||e.button!==0)return;const g=e.target.closest&&e.target.closest("g.node");
@@ -549,7 +549,7 @@ function rove(){const ns=[...V.querySelectorAll("g.node")];if(!ns.length)return;
  if(!V.__rove){V.__rove=1;V.addEventListener("focusin",e=>{const g=e.target.closest&&e.target.closest("g.node");if(!g||g.getAttribute("tabindex")==="0")return;
   V.querySelectorAll("g.node[tabindex='0']").forEach(n=>n.setAttribute("tabindex","-1"));g.setAttribute("tabindex","0");ROVE=g.dataset.id})}}
 (()=>{const ng=id=>V.querySelector("g.node[data-id='"+id+"']"),live=t=>{$("live").textContent="";setTimeout(()=>{$("live").textContent=t},30)};
- const entry=id=>(MODEL.nodes||[]).find(n=>n.id===id)||(MODEL.divisions||[]).find(d=>d.id===id);
+ const entry=id=>typeof MODEL==="undefined"?undefined:(MODEL.nodes||[]).find(n=>n.id===id)||(MODEL.divisions||[]).find(d=>d.id===id);
  const G=24,M=480,cap=v=>Math.max(-M,Math.min(M,v));let cyc={id:null,i:-1};
  const nudge=(id,dx,dy)=>{const it=entry(id);if(!it||typeof relayout!=="function")return;
   const old=it.pos?{...it.pos}:null,p={dx:cap((old?old.dx||0:0)+dx),dy:cap((old?old.dy||0:0)+dy)};
