@@ -7,7 +7,7 @@
 use std::collections::BTreeSet;
 
 use crate::RenderError;
-use crate::model::{Division, Edge, Model, Node};
+use crate::model::{Division, Edge, Model, Node, Role};
 
 /// Ids of a group and every container inside it.
 fn tree(model: &Model, root: &str) -> BTreeSet<String> {
@@ -84,8 +84,10 @@ pub fn fold(model: &Model, ids: &[String]) -> Result<Model, RenderError> {
                 }
             }
         }
-        if let Some(first) = members.first() {
-            let mut node = first.clone();
+        // Source lines end at collector boxes, so a collector inside makes the folded box one.
+        let collector = members.iter().find(|n| n.role == Role::Collector);
+        if let Some(template) = collector.or_else(|| members.first()) {
+            let mut node = template.clone();
             node.id.clone_from(&fid);
             node.label = title(group.icon.as_ref(), &group.label, members.len());
             node.icon.clone_from(&group.icon);
@@ -233,6 +235,26 @@ mod tests {
         let folded = fold(&model, &["g".to_owned()]).expect("folds");
         assert_eq!(folded.edges[0].from_frame, None);
         assert_eq!(folded.edges[0].to_frame.as_deref(), Some("h"));
+        assert_eq!(crate::validate::validate(&folded).len(), 0);
+    }
+
+    /// Source lines end at collector boxes: a folded box with a collector inside has to stay one.
+    #[test]
+    fn a_folded_box_with_a_collector_stays_a_collector() {
+        let model = Model::parse(concat!(
+            "title: \"T\"\n",
+            "groups:\n  - {id: g, label: \"G\"}\n",
+            "nodes:\n",
+            "  - {id: s, kind: source, label: \"S\", color: \"#E69F00\"}\n",
+            "  - {id: b, kind: program, role: output, label: \"B\", group: g}\n",
+            "  - {id: a, kind: document, role: collector, label: \"A\", sources: [s], group: g}\n",
+            "edges:\n  - {from: a, to: b}\n",
+        ))
+        .expect("parses");
+        let folded = fold(&model, &["g".to_owned()]).expect("folds");
+        let node = folded.nodes.iter().find(|n| n.id == "fold-g").expect("box");
+        assert_eq!(node.role, crate::model::Role::Collector);
+        assert_eq!(node.sources, ["s"]);
         assert_eq!(crate::validate::validate(&folded).len(), 0);
     }
 }

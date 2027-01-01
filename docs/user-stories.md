@@ -41,7 +41,7 @@ why: so that a stale map is caught in review, not by a reader
 status: planned
 accept:
   - gwt: Given an element that names a crate or file that is gone, when evocaslab-atlas check runs, then it prints a failing line and exits 1.
-  - gwt: Given code that matches a covers rule and has no element, when evocaslab-atlas check runs, then it prints a failing line and exits 1.
+  - gwt: Given code that matches a covers rule and has no element, when evocaslab-atlas check --strict runs, then it prints a failing line and exits 1.
 ```
 
 ## US-3: learn the boundaries before changing the code
