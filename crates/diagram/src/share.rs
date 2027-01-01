@@ -6,7 +6,7 @@
 //! reached through `tailscale serve` ([`Tailscale`]).
 
 use std::io::{Read, Write};
-use std::net::{IpAddr, TcpListener, TcpStream};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -148,6 +148,23 @@ fn read_head(stream: &mut TcpStream) -> Option<(String, String)> {
     let method = first.next()?.to_owned();
     let target = first.next()?.to_owned();
     Some((method, target))
+}
+
+/// The addresses to print for a listener bound to `bind`; `host` is used only when it is bound to every interface.
+#[must_use]
+pub fn urls(bind: IpAddr, port: u16, host: &[String]) -> Vec<String> {
+    // `SocketAddr` puts an IPv6 address in brackets.
+    let url = |ip: IpAddr| format!("http://{}/", SocketAddr::new(ip, port));
+    if !bind.is_unspecified() {
+        return vec![url(bind)];
+    }
+    let local = match bind {
+        IpAddr::V4(_) => IpAddr::V4(Ipv4Addr::LOCALHOST),
+        IpAddr::V6(_) => IpAddr::V6(Ipv6Addr::LOCALHOST),
+    };
+    std::iter::once(url(local))
+        .chain(host.iter().filter_map(|a| a.parse().ok()).map(url))
+        .collect()
 }
 
 /// The IPv4 addresses of this machine (`hostname -I`: LAN and Tailscale), best effort.
@@ -294,6 +311,22 @@ mod tests {
         assert_eq!(answer("GET", "/model", page).0, "404 Not Found");
         assert_eq!(answer("POST", "/", page).0, "405 Method Not Allowed");
         assert_eq!(answer("PUT", "/model", page).0, "405 Method Not Allowed");
+    }
+
+    #[test]
+    fn printed_urls_name_the_bound_address() {
+        let of = |bind: &str| {
+            let host = ["192.0.2.7".to_owned()];
+            urls(bind.parse().expect("an address"), 80, &host)
+        };
+        assert_eq!(of("192.0.2.7"), ["http://192.0.2.7:80/"]);
+        assert_eq!(of("::1"), ["http://[::1]:80/"]);
+        assert_eq!(of("2001:db8::1"), ["http://[2001:db8::1]:80/"]);
+        assert_eq!(
+            of("0.0.0.0"),
+            ["http://127.0.0.1:80/", "http://192.0.2.7:80/"]
+        );
+        assert_eq!(of("::"), ["http://[::1]:80/", "http://192.0.2.7:80/"]);
     }
 
     #[test]
