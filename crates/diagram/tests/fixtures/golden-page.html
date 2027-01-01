@@ -724,7 +724,7 @@ function render(){
  V.querySelectorAll("g.node").forEach(n=>{const gs=(n.dataset.groups||"").split(" ").filter(Boolean),h=gs.some(x=>CL.has(x));nodeHid[n.dataset.id]=h;n.style.display=h?"none":""});
  V.querySelectorAll("g.edge").forEach(e=>{e.style.display=nodeHid[e.dataset.from]&&nodeHid[e.dataset.to]?"none":""});
  V.querySelectorAll("g.trunk").forEach(t=>{const all=t.dataset.to.split(" ").every(x=>nodeHid[x]);t.style.display=nodeHid[t.dataset.source]&&all?"none":""});
- $("fo").textContent=CL.size?"Expand all":"Collapse all";hsync();if(TV)buildTable()}
+ $("fo").textContent=(WX?FOLD.length:CL.size)?"Expand all":"Collapse all";hsync();if(TV)buildTable()}
 function toggle(id){if(WX){foldTo(FOLD.includes(id)?FOLD.filter(x=>x!==id):[...FOLD,id]);return}if(CL.has(id))CL.delete(id);else CL.add(id);render()}
 function bindFold(){GR=[...V.querySelectorAll("g.group")];COV={};GR.forEach(g=>{const r=g.querySelector("rect"),x=+r.getAttribute("x"),y=+r.getAttribute("y"),w=+r.getAttribute("width"),h=+r.getAttribute("height");
  const id=g.dataset.id,lab=g.getAttribute("aria-label");

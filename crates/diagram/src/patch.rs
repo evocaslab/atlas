@@ -235,7 +235,8 @@ fn keys(line: &str) -> Option<Vec<Key>> {
             let value =
                 c + 1 + sl(line, c + 1, end).len() - sl(line, c + 1, end).trim_start().len();
             out.push(Key {
-                name: sl(line, start, c).trim().to_owned(),
+                // `flatten` quotes nested keys, so a name is compared without its quotes.
+                name: scalar(sl(line, start, c)),
                 start,
                 end: start + sl(line, start, end).trim_end().len(),
                 value,
@@ -1903,6 +1904,25 @@ mod tests {
         let m = crate::model::Model::parse(&out).unwrap();
         assert!(m.nodes.iter().all(|n| n.id != "n2"));
         assert_eq!(m.edges.len(), 1);
+    }
+
+    /// Rewriting a multi-line node quotes its nested keys; later ops must still find them.
+    #[test]
+    fn nested_keys_of_a_multi_line_node_are_found_after_the_rewrite() {
+        let y = "title: T\nnodes:\n  - id: d\n    kind: document\n    role: collector\n    label: D\n    unknown: true\n    parts:\n      - name: W\n        format: word\n    attachments:\n      - name: f\n        url: https://x.test\n";
+        let out = apply(y, &op(r#"{"op":"attach_delete","id":"d","name":"f"}"#)).unwrap();
+        let m = crate::model::Model::parse(&out).unwrap();
+        assert!(m.nodes.iter().all(|n| n.attachments.is_empty()), "{out}");
+        let out = apply(
+            y,
+            &op(r#"{"op":"part_set","id":"d","index":0,"key":"format","value":"excel"}"#),
+        )
+        .unwrap();
+        crate::model::Model::parse(&out).unwrap();
+        assert!(
+            out.contains("excel") && !out.contains("word"),
+            "the format is replaced, not appended: {out}"
+        );
     }
 
     #[test]
