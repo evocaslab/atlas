@@ -66,4 +66,19 @@ mod tests {
         );
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 3);
     }
+
+    #[test]
+    fn refuses_to_overwrite_a_readonly_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let page = dir.path().join("page.md");
+        fs::write(&page, "old\n").unwrap();
+        let mut permissions = fs::metadata(&page).unwrap().permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&page, permissions).unwrap();
+
+        let err = replace(&page, "new\n").unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
+        assert_eq!(fs::read_to_string(&page).unwrap(), "old\n");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
 }
