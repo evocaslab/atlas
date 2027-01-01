@@ -461,9 +461,29 @@ fn find_entry(lines: &[String], id: &str) -> Option<(&'static str, usize)> {
 }
 
 fn append(lines: &mut Vec<String>, name: &str, entry: String) {
+    let empty = |l: &String| {
+        l.strip_prefix(name)
+            .and_then(|r| r.strip_prefix(':'))
+            .is_some_and(|r| r.split('#').next().unwrap_or_default().trim() == "[]")
+    };
     if let Some(s) = section(lines, name) {
-        let at = s.entries.last().map_or(s.header, |l| *l) + 1;
+        // The last entry may go on over several lines: the new one goes after all of the section's lines.
+        let indent = |l: &str| l.len() - l.trim_start().len();
+        let dash = s.entries.first().map_or(0, |&i| indent(&lines[i]));
+        let mut at = s.entries.last().map_or(s.header, |l| *l) + 1;
+        while at < lines.len() && !lines[at].starts_with(|c: char| !c.is_whitespace() && c != '#') {
+            at += 1;
+        }
+        while at > s.header + 1 && {
+            let l = &lines[at - 1];
+            l.trim().is_empty() || l.trim_start().starts_with('#') && indent(l) <= dash
+        } {
+            at -= 1;
+        }
         lines.insert(at, entry);
+    } else if let Some(i) = lines.iter().position(empty) {
+        lines[i] = format!("{name}:");
+        lines.insert(i + 1, entry);
     } else {
         lines.push(format!("{name}:"));
         lines.push(entry);
@@ -1240,6 +1260,9 @@ fn edit_attachments(
         // The model's own list: a top-level one-line `attachments: [...]`, wrapped in braces to reuse the entry code.
         let at = lines.iter().position(|l| l.starts_with("attachments:"));
         let line = at.map_or_else(|| "{}".to_owned(), |i| format!("{{{}}}", lines[i]));
+        if at.is_some() && list_items(&line, "attachments").is_none() {
+            return Err(bad("the model's `attachments:` is not a one-line list"));
+        }
         let new = with(&line, &mut run)?;
         let inner = new
             .strip_prefix('{')
@@ -1285,6 +1308,40 @@ mod tests {
         "  - {id: n2, kind: program, role: output, label: \"Two\"}\n",
         "edges:\n  - {from: n1, to: n2, label: \"x\"}\n",
     );
+
+    #[test]
+    fn add_goes_after_a_multi_line_last_entry() {
+        let y = "title: \"T\"\nnodes:\n  - id: n1\n    kind: program\n    label: Two\n# tail\nedges: []\n";
+        let add = op(
+            r#"{"op":"add","section":"nodes","fields":{"id":"n2","kind":"program","label":"N"}}"#,
+        );
+        let out = apply(y, &add).unwrap();
+        assert!(
+            out.contains("    label: Two\n  - {id: \"n2\"")
+                || out.contains("    label: Two\n  - {id: n2"),
+            "{out}"
+        );
+        assert!(out.contains("\n# tail\nedges: []"), "{out}");
+    }
+
+    #[test]
+    fn append_fills_an_inline_empty_section() {
+        let mut lines = vec!["edges: []  # none yet".to_owned(), "title: x".to_owned()];
+        append(&mut lines, "edges", "  - {from: a, to: b}".to_owned());
+        assert_eq!(lines, ["edges:", "  - {from: a, to: b}", "title: x"]);
+    }
+
+    #[test]
+    fn a_block_list_of_model_attachments_is_refused_not_overwritten() {
+        let y = "title: \"T\"\nattachments:\n  - name: f\n    url: https://x.test\n";
+        for j in [
+            r#"{"op":"attach_add","fields":{"name":"g","url":"https://y.test"}}"#,
+            r#"{"op":"attach_delete","name":"f"}"#,
+        ] {
+            let err = apply(y, &op(j)).unwrap_err().to_string();
+            assert!(err.contains("not a one-line list"), "{err}");
+        }
+    }
 
     #[test]
     fn kind_set_sets_changes_and_clears_keys_and_tidies_up() {

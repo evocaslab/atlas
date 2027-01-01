@@ -551,6 +551,53 @@ fn documents_flag_controls_what_is_exported() {
 }
 
 #[test]
+fn a_restricted_export_carries_no_pending_edits() {
+    let mut m = Model::parse(GROUPED).unwrap();
+    m.edits_json = r#"{"nodes":{"x":{"example":"edit-secret"}}}"#.to_owned();
+    let l = layout::layout(&m, "full").unwrap();
+    let svg = evocaslab_atlas_diagram::svg::render(&l);
+    let page = |d| html::page(&m, &l, &svg, d);
+    assert!(page(html::Documents::All).contains("edit-secret"));
+    assert!(!page(html::Documents::Marked).contains("edit-secret"));
+    assert!(!page(html::Documents::None).contains("edit-secret"));
+}
+
+#[test]
+fn a_source_with_members_is_refused() {
+    let bad = GROUPED.replace("icon: \"🛩️\"}", "icon: \"🛩️\", members: [x]}");
+    let err = Model::parse(&bad).unwrap_err().to_string();
+    assert!(err.contains("source `a` takes only"), "{err}");
+}
+
+/// The binary embeds the layout engine, and with it the model: withheld contents must not travel there either.
+#[test]
+fn withheld_contents_are_nowhere_in_the_exported_page() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("m.diagram.yaml");
+    let model = GROUPED.replace(
+        "export: true}",
+        r#"export: false, example: "node-secret", attachments: [{name: "n", text: "text-secret"}]}"#,
+    );
+    std::fs::write(&file, model).unwrap();
+    for documents in ["marked", "none"] {
+        let out = dir.path().join(format!("{documents}.html"));
+        let run = std::process::Command::new(env!("CARGO_BIN_EXE_evocaslab-atlas-diagram"))
+            .arg("render")
+            .arg(&file)
+            .args(["--format", "html", "--documents", documents, "-o"])
+            .arg(&out)
+            .output()
+            .unwrap();
+        assert!(run.status.success(), "{run:?}");
+        let page = std::fs::read_to_string(&out).unwrap();
+        assert!(page.contains("const MODEL="), "the engine is embedded");
+        for secret in ["secret-example", "node-secret", "text-secret"] {
+            assert!(!page.contains(secret), "{documents}: {secret}");
+        }
+    }
+}
+
+#[test]
 fn page_has_hover_highlight_and_clickable_regions() {
     let m = Model::parse(GROUPED).unwrap();
     let l = layout::layout(&m, "full").unwrap();
