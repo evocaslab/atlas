@@ -1,4 +1,5 @@
 format: atlas/0
+# throwaway run, never to be merged
 workspace: atlas-dev-flow
 title: "atlas dev flow: commit to release"
 sources:
