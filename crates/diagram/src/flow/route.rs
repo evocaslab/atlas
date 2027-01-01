@@ -174,6 +174,7 @@ impl Grid<'_> {
         let items = self.items;
         let item = &items[from];
         // Where the arrow lands: a wide bar may take it right under the diamond, far from the bar's centre.
+        let _ = Self::landing;
         let target_x = self.port(to, item.x);
         let half = item.w / 2;
         if !self.shape_of(item).diamond() || (target_x - item.x).abs() <= half + 4 {
@@ -794,8 +795,7 @@ pub(super) fn route_loops(
                 let gap = grid.layer[a];
                 let last = rows.tracks_in_gap[gap].saturating_sub(1);
                 let _ = belly;
-                let track: Option<usize> = None;
-                let gy = rows.track_y(gap, track.unwrap_or(last));
+                let gy = rows.track_y(gap, last);
                 let off = grid.port_at(a, ce, false);
                 let ax = grid.items[a].x + off.unwrap_or_else(|| grid.loop_offset(a, l.side));
                 vec![(ax, ya + grid.items[a].h / 2), (ax, gy), (lane_x, gy)]
