@@ -87,6 +87,29 @@ fn call(s: &Server, method: &str, path: &str, body: &str) -> (String, String) {
 }
 
 #[test]
+fn a_body_over_the_limit_is_dropped_before_it_is_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = start(dir.path());
+
+    let mut c = TcpStream::connect(("127.0.0.1", s.port)).unwrap();
+    // One byte over 24 MiB is announced and none of it is sent.
+    write!(
+        c,
+        "PUT /model?t={} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nContent-Length: {}\r\n\r\n",
+        s.token,
+        s.port,
+        24 * 1024 * 1024 + 1
+    )
+    .unwrap();
+    // Shorter than the server's own read timeout of 10 s, which would close the connection anyway.
+    c.set_read_timeout(Some(std::time::Duration::from_secs(3)))
+        .unwrap();
+    let mut out = Vec::new();
+    assert_eq!(c.read_to_end(&mut out).unwrap(), 0);
+    assert!(call(&s, "GET", "/", "").0.contains("200"));
+}
+
+#[test]
 fn serves_the_page_and_saves_yaml_and_edits_safely() {
     let dir = tempfile::tempdir().unwrap();
     let s = start(dir.path());
