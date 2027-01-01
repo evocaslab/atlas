@@ -235,6 +235,28 @@ fn node_eval(script: &str) -> Option<String> {
     Some(String::from_utf8(out.stdout).unwrap().trim().to_owned())
 }
 
+/// With the wasm engine folds live in `FOLD`, and a redraw (`render`) must label the button from it.
+#[test]
+fn a_redraw_keeps_the_fold_buttons_label() {
+    let p = page(STRUCTURE);
+    let start = p.find("function render(){").unwrap();
+    let end = p.find("function toggle(id){").unwrap();
+    let render = p.get(start..end).unwrap();
+    let script = format!(
+        r#"{render}
+let WX={{}},FOLD=["g"],TV=false,GR=[],COV={{}};const CL=new Set(),fo={{}};
+const V={{querySelectorAll:()=>[]}},$=()=>fo,hsync=()=>{{}};
+render();const folded=fo.textContent;
+FOLD=[];render();const open=fo.textContent;
+WX=null;CL.add("g");render();
+console.log([folded,open,fo.textContent].join("|"))"#
+    );
+    let Some(out) = node_eval(&script) else {
+        return;
+    };
+    assert_eq!(out, "Expand all|Collapse all|Expand all");
+}
+
 #[test]
 fn inline_markdown_splits_code_and_bold_and_keeps_the_rest_as_text() {
     let Some(out) = node_eval(

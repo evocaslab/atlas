@@ -1905,6 +1905,25 @@ mod tests {
         assert_eq!(m.edges.len(), 1);
     }
 
+    /// Rewriting a multi-line node quotes its nested keys; later ops must still find them.
+    #[test]
+    fn nested_keys_of_a_multi_line_node_are_found_after_the_rewrite() {
+        let y = "nodes:\n  - id: d\n    kind: document\n    role: collector\n    label: D\n    unknown: true\n    parts:\n      - name: W\n        format: word\n    attachments:\n      - name: f\n        url: https://x.test\n";
+        let out = apply(y, &op(r#"{"op":"attach_delete","id":"d","name":"f"}"#)).unwrap();
+        let m = crate::model::Model::parse(&out).unwrap();
+        assert!(m.nodes.iter().all(|n| n.attachments.is_empty()), "{out}");
+        let out = apply(
+            y,
+            &op(r#"{"op":"part_set","id":"d","index":0,"key":"format","value":"excel"}"#),
+        )
+        .unwrap();
+        crate::model::Model::parse(&out).unwrap();
+        assert!(
+            out.contains("excel") && !out.contains("word"),
+            "the format is replaced, not appended: {out}"
+        );
+    }
+
     #[test]
     fn a_multi_line_entry_with_a_comment_inside_is_refused_clearly() {
         let y = "nodes:\n  - id: n1\n    # why\n    kind: source\n    label: A\n";
