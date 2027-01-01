@@ -2449,20 +2449,19 @@ mod tests {
 
     #[test]
     fn a_branch_into_a_composite_does_not_run_back_through_its_diamond() {
-        let n = |id: &str, shape: Shape, parent: Option<&str>| FlowNode {
+        let n = |id: &str, shape: Shape, parent: Option<&str>, words: usize| FlowNode {
+            text: "Word ".repeat(words),
             parent: parent.map(Into::into),
             ..node(id, shape)
         };
         let chart = FlowChart {
-            marks: true,
             nodes: vec![
-                n("d", Shape::Decision, None),
-                n("other", Shape::Step, None),
-                n("grp", Shape::State, None),
-                n("g1", Shape::State, Some("grp")),
-                n("g2", Shape::State, Some("grp")),
-                n("g3", Shape::State, Some("grp")),
-                n("note", Shape::Note, None),
+                n("d", Shape::Decision, None, 1),
+                n("other", Shape::Step, None, 1),
+                n("grp", Shape::State, None, 1),
+                n("g1", Shape::State, Some("grp"), 2),
+                n("g2", Shape::State, Some("grp"), 2),
+                n("note", Shape::Note, None, 1),
             ],
             edges: vec![
                 edge("d", "other", "no"),
@@ -2471,10 +2470,18 @@ mod tests {
             ],
             ..FlowChart::default()
         };
-        let svg = render(&chart);
-        let (x0, _, x1, _) = rect_of(&svg, "grp");
-        assert!(x1 > x0, "{svg}");
-        let audit = audit(&chart);
-        assert_eq!(audit.box_hits, 0, "{:?}", audit.notes);
+        let drawing = layout(&chart, &tree(&chart), None);
+        let diamond = drawing.boxes.iter().find(|b| b.node == 0).map(|b| b.x);
+        let branch = drawing.route_edge.iter().position(|e| *e == Some(1));
+        let (x, points) = (
+            diamond.expect("the diamond is drawn"),
+            &drawing.routes[branch.expect("the branch is routed")].1,
+        );
+        let (first, second) = (points[0], points[1]);
+        // A branch that leaves by a side corner goes on away from the diamond, never back over it.
+        assert!(
+            first.1 != second.1 || (second.0 - first.0) * (first.0 - x) >= 0,
+            "diamond at {x}: {points:?}"
+        );
     }
 }
