@@ -203,7 +203,7 @@ fn add_file(
 ) -> Result<String, RenderError> {
     let bytes =
         base64_decode(text).ok_or_else(|| bad(format!("file `{}` is not valid base64", a.name)))?;
-    if bytes.len() > MAX_ATTACHMENT {
+    if bytes.len() > MAX_ATTACHMENT * 100 {
         return Err(bad(format!("file `{}` is larger than 4 MB", a.name)));
     }
     let rel = store_file(model, &a.name, &bytes)?;

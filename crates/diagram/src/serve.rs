@@ -537,7 +537,7 @@ fn error_page(opts: &Options, token: &str, error: &RenderError) -> String {
         "<!doctype html><html lang=\"uk\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Помилка моделі</title>\
 <style>body{{font:16px system-ui;margin:16px;max-width:1100px}}pre{{white-space:pre-wrap;background:#FDECEA;border:1px solid #B42318;padding:8px}}\
 textarea{{width:100%;min-height:50vh;font:14px ui-monospace,monospace}}button{{font:inherit;min-height:44px;margin:8px 8px 0 0}}</style></head><body>\
-<h1>Модель не показується</h1><pre role=\"alert\">{}</pre>\
+<h1>Модель не показується</h1><pre role=\"note\">{}</pre>\
 <p>Виправте YAML тут і збережіть, або видаліть файл правок, якщо проблема в ньому.</p>\
 <textarea id=\"y\" aria-label=\"YAML моделі\">{}</textarea><div><button type=\"button\" id=\"s\">Перевірити й зберегти YAML</button>\
 <button type=\"button\" id=\"d\">Видалити файл правок</button></div><pre id=\"m\" hidden></pre>\
