@@ -288,7 +288,6 @@ edges: []
 "##;
 
 #[test]
-#[expect(clippy::unwrap_used, reason = "test")]
 fn a_line_into_a_wrapped_row_keeps_room_for_its_head() {
     let l = bands(&Model::parse(WRAPPED).unwrap(), Density::Compact);
     for (name, _, pts) in lines(&l) {
@@ -298,7 +297,6 @@ fn a_line_into_a_wrapped_row_keeps_room_for_its_head() {
 }
 
 #[test]
-#[expect(clippy::unwrap_used, reason = "test")]
 fn a_container_without_an_icon_draws_the_folder() {
     let l = bands(&Model::parse(WRAPPED).unwrap(), Density::Compact);
     assert_ne!(l.groups.len(), 0);

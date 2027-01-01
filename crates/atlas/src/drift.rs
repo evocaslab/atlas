@@ -583,7 +583,6 @@ mod tests {
         assert_eq!(found[0].total, 3, "{found:?}");
     }
 
-    #[expect(clippy::unwrap_used, reason = "test")]
     fn tree(files: &[(&str, &str)]) -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         for (name, text) in files {
