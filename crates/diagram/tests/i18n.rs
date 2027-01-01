@@ -314,3 +314,12 @@ fn a_ukrainian_model_starts_the_page_in_ukrainian_and_english_needs_no_pass() {
     assert!(golden.contains("\"lang\":\"uk\""));
     assert!(golden.contains("\"Zoom, filters and containers\":\"Масштаб, фільтри й контейнери\""));
 }
+
+#[test]
+fn attachment_link_input_names_have_ukrainian_entries() {
+    let d = dictionary();
+    let name = d.whole.get("Link name").map(String::as_str);
+    let url = d.whole.get("Link URL").map(String::as_str);
+    assert_eq!(name, Some("Назва посилання"));
+    assert_eq!(url, Some("Адреса посилання"));
+}
