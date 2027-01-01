@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- Diagram `serve`: a model given as a bare file name offers a reload when a file beside it changes.
+- Diagram `share`: the printed address matches `--bind`, also for a LAN or IPv6 address.
+- Diagram: a PDF render removes `.edits.json.bak`; `diff --hide` of a source and `diff --fold parent,child` work.
+  In the library, `diff::narrow` validates the models now and `diff::layout_marked` does not.
+- Diagram pictures: a self-loop label in a left-to-right chart, a long line across several columns, an arrow from a
+  decision to a wide bar, and the band headings when a band is empty.
+- Diagram page: editing a name keeps the close button, and a page without the wasm module raises no script error.
 - Diagram: `--documents none` and `marked` now keep withheld examples and attachment texts out of the whole HTML
   page, including the model embedded for re-layout. Such a page no longer carries unmerged edits.
 - Diagram: editing a model no longer corrupts the YAML when the last entry spans several lines, a section is written
