@@ -500,3 +500,28 @@ fn a_crate_outside_crates_is_covered_and_its_absence_is_reported() {
     assert_eq!(out.status.code(), Some(1), "{said}");
     assert!(said.contains("crate `tools/two` has no element"), "{said}");
 }
+
+#[rstest]
+#[case::invalid_yaml("services:\n  web: [\n")]
+#[case::wrong_shape("services:\n  - web\n")]
+fn init_fails_on_an_unparsable_compose_file(#[case] compose: &str) {
+    let dir = repo();
+    write(dir.path(), &[("docker-compose.yml", compose)]);
+    let err = init::draft(dir.path(), "shop").unwrap_err();
+    assert!(err.contains("docker-compose.yml"), "{err}");
+    assert!(err.contains("yaml:"), "{err}");
+    let out = atlas(&["init", dir.path().to_str().unwrap()]);
+    let said = text(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{said}");
+    assert!(said.contains("docker-compose.yml"), "{said}");
+    assert!(!dir.path().join("docs/atlas").exists());
+}
+
+#[test]
+fn init_fails_on_a_non_utf8_compose_file() {
+    let dir = repo();
+    fs::write(dir.path().join("docker-compose.yml"), b"\xff\xfe").unwrap();
+    let err = init::draft(dir.path(), "shop").unwrap_err();
+    assert!(err.contains("docker-compose.yml"), "{err}");
+    assert!(!err.contains("nothing to draft"), "{err}");
+}
