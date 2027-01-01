@@ -304,3 +304,15 @@ fn agent_help_and_the_format_page_name_the_json_mode() {
     assert!(page.contains("evocaslab-atlas validate [dir] [--strict] [--json]"));
     assert!(page.contains("`diagnostics`"));
 }
+
+/// A partly loaded model would answer "nothing depends on it": `query` and `summary` refuse and say why.
+#[test]
+fn query_and_summary_refuse_a_workspace_with_errors_and_print_them() {
+    let dir = broken();
+    for command in [&["summary", "v"][..], &["query", "depends-on", "s"]] {
+        let (code, stdout, stderr) = atlas(command, dir.path());
+        assert_eq!(code, Some(1), "{command:?}: {stdout}{stderr}");
+        assert_eq!(stdout, "", "{command:?}");
+        assert!(stderr.contains("elements/x.yaml"), "{command:?}: {stderr}");
+    }
+}

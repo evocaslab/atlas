@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- `query` and `summary` refuse a workspace with errors and print them, instead of answering from a partly loaded model.
+- Diagram: folding a container with a collector box inside keeps the source lines.
+- `docs/format.md` says that flow arrows of a kind without a meaning are grey.
 - `drift` sees every module and name of a Python import line, also `from pkg.mod import x` and `import os, mod`.
 - `validate` accepts a relation verb such as `yes` or `no`, and reports missing translations of timeline step
   elements and of a relation's `description`.

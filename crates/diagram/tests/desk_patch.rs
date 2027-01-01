@@ -123,3 +123,16 @@ fn a_low_indent_comment_inside_an_entry_is_named_as_such() {
         .to_string();
     assert!(err.contains("has a comment inside"), "{err}");
 }
+
+/// A key of a new entry is written into the YAML as it stands: anything but a plain word is refused.
+#[test]
+fn an_added_entry_takes_only_plain_keys() {
+    let y = "title: \"T\"\nnodes:\n  - {id: s, kind: source, label: \"S\", color: \"#E69F00\"}\n";
+    for key in ["a:b", "a,b", "}", ""] {
+        let json = serde_json::json!({
+            "op": "add", "section": "nodes", "fields": {"id": "n", (key): "x"}
+        });
+        let err = apply(y, &op(&json.to_string())).unwrap_err().to_string();
+        assert!(err.contains("bad key"), "{key:?}: {err}");
+    }
+}
