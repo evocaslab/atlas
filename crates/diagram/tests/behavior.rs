@@ -124,6 +124,7 @@ fn small_flowchart_is_valid() {
 }
 
 /// Two self-loops on `a`, in this order, and `b` beside it: the picture's width.
+#[expect(clippy::panic, reason = "test helper")]
 fn two_loops_width(first: &str, second: &str) -> String {
     let text = format!(
         r#"
