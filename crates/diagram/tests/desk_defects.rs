@@ -135,13 +135,15 @@ fn a_left_to_right_self_loop_keeps_its_label_by_the_loop() {
     ))
     .unwrap();
     let svg = behavior::render_svg(&chart).unwrap();
-    let (_, path) = svg.split_once("<path d=\"M").unwrap_or_default();
     // The head marker's path comes first; the loop is the path that has the arrow head.
-    let lowest = svg
+    let path = svg
         .split("<path d=\"")
         .find(|p| p.contains("marker-end"))
-        .map(|p| p.split_once('"').unwrap().0)
-        .unwrap_or(path)
+        .unwrap();
+    let lowest = path
+        .split_once('"')
+        .unwrap()
+        .0
         .split(['M', 'L'])
         .filter_map(|p| p.trim().split_once(',')?.1.parse::<i32>().ok())
         .max()
