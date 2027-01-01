@@ -591,8 +591,15 @@ fn withheld_contents_are_nowhere_in_the_exported_page() {
         assert!(run.status.success(), "{run:?}");
         let page = std::fs::read_to_string(&out).unwrap();
         assert!(page.contains("const MODEL="), "the engine is embedded");
-        for withheld in ["secret-example", "node-secret", "text-secret"] {
-            assert!(!page.contains(withheld), "{documents}: {withheld}");
+        // The message names the case by number: CodeQL reads printing the value as logging a secret.
+        for (case, withheld) in ["secret-example", "node-secret", "text-secret"]
+            .iter()
+            .enumerate()
+        {
+            assert!(
+                !page.contains(withheld),
+                "{documents}: withheld value {case}"
+            );
         }
     }
 }
