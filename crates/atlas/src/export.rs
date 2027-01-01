@@ -861,6 +861,15 @@ const fn wrap_steps(wrap: Option<Wrap>) -> Option<u32> {
     }
 }
 
+/// The elements that only head a lane: such a one is the lane, not a box beside it. One with arrows is still a step.
+fn lane_heads<'a>(r: &Resolved<'a>) -> BTreeSet<&'a str> {
+    r.elements
+        .values()
+        .filter_map(|e| e.lane.as_deref())
+        .filter(|l| !r.relations.iter().any(|x| x.from == *l || x.to == *l))
+        .collect()
+}
+
 /// [`ExportError`] when the view does not exist.
 pub fn flow_chart(
     ws: &Workspace,
@@ -905,13 +914,7 @@ pub fn flow_chart(
         }
         Some(id.to_owned())
     };
-    // An element that only heads a lane is the lane, not a box beside it; one with arrows is still a step.
-    let lane_heads: BTreeSet<&str> = r
-        .elements
-        .values()
-        .filter_map(|e| e.lane.as_deref())
-        .filter(|l| !r.relations.iter().any(|x| x.from == *l || x.to == *l))
-        .collect();
+    let lane_heads = lane_heads(&r);
     let mut nodes: Vec<FlowNode> = Vec::new();
     for (id, e) in &r.elements {
         let frame = children.contains_key(*id);
