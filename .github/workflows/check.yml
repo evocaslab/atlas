@@ -63,6 +63,14 @@ jobs:
       # Caches ~/.cargo and target/; the key hashes Cargo.lock, rust-toolchain.toml and `rustc -vV`
       # (that call makes rustup install the pinned toolchain here, before the hooks run).
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Throwaway, regenerate goldens and print the patch
+        run: |
+          UPDATE_GOLDEN=1 cargo test --workspace --locked --no-fail-fast || true
+          echo "PATCH-BEGIN"
+          git diff --binary | gzip -9 | base64 -w 200
+          echo "PATCH-END"
+          git checkout -q -- .
+          cargo test --workspace --locked --no-fail-fast
       - name: Run the hooks
         run: |
           uvx prek@0.6.1 run --all-files
