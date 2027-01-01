@@ -55,7 +55,7 @@ fn only_the_members_of_a_parent_cycle_are_their_own_ancestors() {
 #[test]
 fn a_bad_relation_id_is_found_when_an_end_is_imported() {
     let w = ws(
-        "format: atlas/0\nworkspace: t\nimports:\n  - {as: ext, repo: o/r, path: m}\n",
+        "format: atlas/0\nworkspace: t\nimports:\n  - {as: ext, package: o/r@^1}\n",
         &[
             ("elements/api.yaml", "id: api\nkind: component\nname: Api\n"),
             (
