@@ -90,6 +90,27 @@ fn serve_of_a_bare_file_name_sees_a_new_neighbour_file() {
     assert_ne!(before, after);
 }
 
+#[test]
+fn share_prints_the_address_it_is_bound_to() {
+    let dir = tempfile::tempdir().unwrap();
+    let model = dir.path().join("model.yaml");
+    fs::write(&model, NESTED).unwrap();
+    let mut child = bin()
+        .arg("share")
+        .arg(&model)
+        .args(["--bind", "::1"])
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    child.kill().unwrap_or_default();
+    child.wait().unwrap_or_default();
+    assert!(line.starts_with("http://[::1]:"), "{line}");
+}
+
 #[cfg(unix)]
 #[test]
 fn a_pdf_render_removes_the_edits_backup() {

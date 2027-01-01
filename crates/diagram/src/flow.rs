@@ -760,16 +760,22 @@ mod tests {
 
     #[test]
     fn an_arrow_to_a_wide_bar_does_not_go_back_through_its_diamond() {
+        // A join: the bar sits under the middle of its three sources, the diamond is the first of them.
         let mut chart = FlowChart {
             nodes: vec![
                 node("d", Shape::Decision),
+                node("a", Shape::Step),
+                node("b", Shape::Step),
                 node("f", Shape::Bar),
-                node("side", Shape::Step),
             ],
-            edges: vec![edge("d", "f", "yes"), edge("d", "side", "no")],
+            edges: vec![
+                edge("d", "f", "yes"),
+                edge("a", "f", ""),
+                edge("b", "f", ""),
+            ],
             ..FlowChart::default()
         };
-        // Ten branches make the bar reach far past the diamond on both sides.
+        // Ten branches make the bar reach far past the diamond.
         for i in 0..10 {
             let id = format!("s{i}");
             chart.nodes.push(node(&id, Shape::Step));
