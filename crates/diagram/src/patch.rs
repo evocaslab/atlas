@@ -236,7 +236,7 @@ fn keys(line: &str) -> Option<Vec<Key>> {
                 c + 1 + sl(line, c + 1, end).len() - sl(line, c + 1, end).trim_start().len();
             out.push(Key {
                 // `flatten` quotes nested keys, so a name is compared without its quotes.
-                name: scalar(sl(line, start, c)),
+                name: sl(line, start, c).trim().to_owned(),
                 start,
                 end: start + sl(line, start, end).trim_end().len(),
                 value,
