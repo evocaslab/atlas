@@ -941,7 +941,7 @@ fn draw(
         elabels,
         elabel_box,
     } = items;
-    let (vtx, lr, count) = (lay.vtx, lay.lr, sized.len());
+    let (lr, count) = (lay.lr, sized.len());
     let mut bounds = Bounds::default();
     let mut edges_svg = String::new();
     let mut labels_svg = String::new();
