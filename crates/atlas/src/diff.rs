@@ -9,7 +9,7 @@ use std::process::Command;
 use serde_json::{Value, json};
 
 use crate::load::{self, Severity, Workspace};
-use crate::model::{Element, Relation, View};
+use crate::model::{Element, LineStyle, Relation, View};
 use crate::query::Index;
 use crate::render::{self, Format};
 
@@ -151,7 +151,13 @@ pub fn diff(old: &Workspace, new: &Workspace) -> ModelDiff {
     }
 }
 
-type Content = Option<(View, Vec<Element>, Vec<Relation>)>;
+type Content = Option<(
+    View,
+    Vec<Element>,
+    Vec<Relation>,
+    Option<LineStyle>,
+    Option<i32>,
+)>;
 
 /// A view with the elements and relations it resolves to, or `None` when the workspace has no such view.
 fn view_content(ws: &Workspace, id: &str) -> Content {
@@ -174,7 +180,15 @@ fn view_content(ws: &Workspace, id: &str) -> Content {
         .cloned()
         .collect();
     relations.sort_by(|a, b| a.id.cmp(&b.id));
-    Some((v.value.clone(), elements, relations))
+    // The workspace's line defaults are part of what a view looks like.
+    let manifest = &ws.manifest.value;
+    Some((
+        v.value.clone(),
+        elements,
+        relations,
+        v.value.line_style.or(manifest.line_style),
+        v.value.corner_radius.or(manifest.corner_radius),
+    ))
 }
 
 fn by_id<'a, T>(items: impl Iterator<Item = (&'a String, &'a T)>) -> BTreeMap<&'a str, &'a T> {

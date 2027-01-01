@@ -18,6 +18,10 @@ All notable changes to this project are documented here. The format follows
 - Diagram: editing a model no longer corrupts the YAML when the last entry spans several lines, a section is written
   `[]`, or the model's `attachments:` is a block list (now refused).
 - Diagram: `members` on a `kind: source` node is an error instead of being dropped.
+- `validate` reports a parent cycle only at its members, and a bad relation id also when an end is imported.
+- `walk --answers` prefers the answer given for the whole id; flow views no longer draw a lane's element as a box;
+  `diff` sees a changed workspace `line_style` or `corner_radius`; `query drift <context>` counts only that context's
+  declared couplings; `init` no longer reads a table name from a later line.
 
 ### Added
 - Diagram: an opt-in `orientation: by-group` (also `render --orientation by-group`) draws each top-level container

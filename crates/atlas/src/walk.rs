@@ -165,7 +165,11 @@ fn decide<'a>(
     pick: Pick,
     left: &mut Answers,
 ) -> Result<Option<Vec<Arrow<'a>>>, String> {
-    let queue = left.iter_mut().find(|(k, _)| matches_key(at, k));
+    // An answer for the whole id wins over one for its last part.
+    let queue = left
+        .iter_mut()
+        .filter(|(k, _)| matches_key(at, k))
+        .max_by_key(|(k, _)| *k == at);
     let wants: Vec<String> = match queue {
         Some((_, q)) if pick == Pick::Any => q.drain(..).collect(),
         Some((_, q)) => q.pop_front().into_iter().collect(),
