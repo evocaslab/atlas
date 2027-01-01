@@ -1854,6 +1854,23 @@ fn return_lanes(edges: &[PlacedEdge], same: bool) -> usize {
         .count()
 }
 
+/// The height at which a line crosses the skipped column at `x`: the height it already runs at, unless a box or a
+/// container's frame of this column is there; else a corridor.
+fn through(
+    placed: &[PlacedNode],
+    frames: &[PlacedGroup],
+    (x, w): (i32, i32),
+    held: Option<i32>,
+    near: i32,
+    used: &mut Vec<i32>,
+) -> i32 {
+    let over = |r: Rect, y: i32| r.x < x + w && x < r.x + r.w && r.y <= y && y <= r.y + r.h;
+    held.filter(|&y| {
+        !placed.iter().any(|p| over(p.rect, y)) && !frames.iter().any(|f| over(f.rect, y))
+    })
+    .unwrap_or_else(|| corridor(placed, frames, (x, w), near, used))
+}
+
 fn place_edges(
     placed: &[PlacedNode],
     frames: &[PlacedGroup],
@@ -1899,12 +1916,6 @@ fn place_edges(
             edges.push(back);
             continue;
         }
-        // Through a skipped column the line runs in a corridor below a box, not through the boxes.
-        let cy = if cb > ca + 1 {
-            corridor(placed, frames, cols[ca + 1], by, &mut used)
-        } else {
-            by
-        };
         let mut points = vec![(a.x + a.w, ay)];
         let mut cur = ay;
         let mut last_lane = (0, ay, by);
@@ -1920,7 +1931,12 @@ fn place_edges(
             let (lx, to) = if g + 1 == cb {
                 (lx.min(b.x - 12), by)
             } else {
-                (lx, cy)
+                // Through a skipped column the line runs in a corridor below a box, not through the boxes.
+                let held = (g > ca).then_some(cur);
+                (
+                    lx,
+                    through(placed, frames, cols[g + 1], held, by, &mut used),
+                )
             };
             points.push((lx, cur));
             points.push((lx, to));

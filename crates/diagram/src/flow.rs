@@ -759,6 +759,44 @@ mod tests {
     }
 
     #[test]
+    fn a_wide_bar_off_to_one_side_is_entered_from_below_the_diamond() {
+        let chart = FlowChart::default();
+        let g = Graph {
+            members: vec![0, 1],
+            shapes: vec![Shape::Decision, Shape::Bar],
+            is_note: vec![false; 2],
+            edges: vec![(0, 1, 0)],
+            anchor: vec![None; 2],
+            port_list: Vec::new(),
+        };
+        let slot = |v, layer, w, x| Item {
+            real: Some(v),
+            layer,
+            w,
+            h: 40,
+            x,
+            lane: 0,
+        };
+        // The bar's centre is well to the right, but it reaches under the diamond.
+        let items = [slot(0, 0, 80, 0), slot(1, 1, 600, 150)];
+        let grid = Grid {
+            chart: &chart,
+            g: &g,
+            sideways: false,
+            items: &items,
+            order: &[vec![0], vec![1]],
+            layer: &[0, 1],
+            children: &[vec![1], Vec::new()],
+            pairs: &[(0, 1)],
+            back: &[false],
+            chains: &[Some(vec![0, 1])],
+            chain_edge: &[0],
+            port_off: &PortOffsets::new(),
+        };
+        assert_eq!(grid.across(0, 1), None);
+    }
+
+    #[test]
     fn arrows_of_different_kinds_that_merge_take_no_kind_and_name_each_in_the_label() {
         let mut chart = loop_chart(Direction::Lr);
         chart.edges = [("release", "tag"), ("follow-up", "timer"), ("", "plain")]

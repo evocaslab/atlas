@@ -363,15 +363,22 @@ pub fn load_at_rev(rev: &str, file: &std::path::Path) -> Result<Model, RenderErr
 /// A token that only one side knows (a box added or removed since) applies to that side only; one that neither side
 /// knows is an error, like in `render`.
 ///
+/// The two are validated here, before narrowing, as in `render`: hiding a source leaves boxes without one.
+///
 /// # Errors
 ///
-/// Returns [`RenderError::UnknownHide`] or [`RenderError::UnknownFold`] for a token neither model has.
+/// Returns [`RenderError::Invalid`] when the merged model has problems, [`RenderError::UnknownHide`] or
+/// [`RenderError::UnknownFold`] for a token neither model has.
 pub fn narrow(
     old: &Model,
     new: &Model,
     hide: &[String],
     fold: &[String],
 ) -> Result<(Model, Model), RenderError> {
+    let problems = validate::validate(&merged(old, new, &diff(old, new)));
+    if !problems.is_empty() {
+        return Err(RenderError::Invalid(problems));
+    }
     let (mut old, mut new) = (old.clone(), new.clone());
     for token in hide {
         let one = std::slice::from_ref(token);
@@ -383,26 +390,24 @@ pub fn narrow(
             }
         }
     }
-    for id in fold {
-        let one = std::slice::from_ref(id);
-        match (fold::fold(&old, one), fold::fold(&new, one)) {
-            (Err(e), Err(_)) => return Err(e),
-            (o, n) => {
-                old = o.unwrap_or(old);
-                new = n.unwrap_or(new);
-            }
-        }
+    // One `fold` call per side: one at a time, a container inside an already folded one would be unknown.
+    let has = |m: &Model, id: &String| m.groups.iter().any(|g| &g.id == id);
+    if let Some(id) = fold.iter().find(|id| !has(&old, id) && !has(&new, id)) {
+        return Err(RenderError::UnknownFold(id.clone()));
     }
-    Ok((old, new))
+    let on = |m: &Model| -> Vec<String> { fold.iter().filter(|id| has(m, id)).cloned().collect() };
+    Ok((fold::fold(&old, &on(&old))?, fold::fold(&new, &on(&new))?))
 }
 
 /// Lay out the new model with the removed parts merged in and put the marks on the boxes and lines.
 ///
 /// Returns the merged model (for the HTML page), the marked layout and the diff.
 ///
+/// The models are not validated here: [`narrow`] does that.
+///
 /// # Errors
 ///
-/// Returns [`RenderError::Invalid`] when the merged model has problems, or [`RenderError::UnknownView`].
+/// Returns [`RenderError::UnknownView`].
 pub fn layout_marked(
     old: &Model,
     new: &Model,
@@ -411,10 +416,6 @@ pub fn layout_marked(
 ) -> Result<(Model, Layout, Diff), RenderError> {
     let d = diff(old, new);
     let model = merged(old, new, &d);
-    let problems = validate::validate(&model);
-    if !problems.is_empty() {
-        return Err(RenderError::Invalid(problems));
-    }
     let mut placed = layout::layout_in(&model, view, Density::Normal, orientation)?;
     let node_marks: BTreeMap<&str, Mark> = d
         .nodes
