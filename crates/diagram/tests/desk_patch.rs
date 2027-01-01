@@ -62,6 +62,8 @@ fn deleting_a_group_takes_the_frames_of_edges_along() {
 fn edits_work_on_a_list_written_at_column_0() {
     let y = concat!(
         "title: \"T\"\n",
+        "groups:\n",
+        "- {id: g, label: \"G\"}\n",
         "nodes:\n",
         "- {id: s, kind: source, label: \"S\", color: \"#E69F00\"}\n",
         "- {id: n1, kind: document, role: collector, label: \"One\", sources: [s]}\n",
@@ -76,7 +78,7 @@ fn edits_work_on_a_list_written_at_column_0() {
         r#"{"op":"set","id":"n3","key":"label","value":"New"}"#,
         r#"{"op":"delete","id":"n2"}"#,
         r#"{"op":"rename","id":"n2","to":"z"}"#,
-        r#"{"op":"move","id":"n2","group":null}"#,
+        r#"{"op":"move","id":"n2","group":"g"}"#,
         r#"{"op":"order","id":"n2","before":"n1"}"#,
         r#"{"op":"edge_set","from":"n1","to":"n2","key":"label","value":"y"}"#,
         r#"{"op":"disconnect","from":"n1","to":"n2"}"#,
