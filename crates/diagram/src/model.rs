@@ -675,12 +675,6 @@ fn load_attachments(list: &mut [Attachment], base: &Path) -> Result<(), RenderEr
             let p = base.join(file);
             let bytes =
                 std::fs::read(&p).map_err(|e| RenderError::Io(p.display().to_string(), e))?;
-            if bytes.len() > MAX_ATTACHMENT {
-                return Err(RenderError::Parse(format!(
-                    "file `{file}` of attachment `{}` is larger than 4 MB; link it by `url`",
-                    a.name
-                )));
-            }
             a.data = Some((attachment_type(file).to_owned(), bytes));
         }
     }
