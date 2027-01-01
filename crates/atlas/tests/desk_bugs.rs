@@ -162,11 +162,11 @@ fn a_lane_of_a_non_member_without_lane_labels_is_a_missing_translation() {
             ),
             (
                 "elements/sort.yaml",
-                "id: sort\nkind: component\nname: Sort\nlane: desk\nlabels: {uk: Сорт}\n",
+                "id: sort\nkind: component\nname: Sort\ntags: [final]\nlane: desk\nlabels: {uk: Сорт}\n",
             ),
             (
                 "views/v.yaml",
-                "id: v\ntitle: V\nlabels: {uk: В}\ninclude: [\"id = sort\"]\nstyle: flow\n",
+                "id: v\ntitle: V\nlabels: {uk: В}\ninclude: [\"tag = final\"]\nstyle: flow\n",
             ),
         ],
     );
