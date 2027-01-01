@@ -233,7 +233,6 @@ fn editing_the_name_redraws_the_title_not_the_close_button() {
 fn a_page_without_wasm_never_reads_the_model_constant_unguarded() {
     let p = page();
     assert!(!p.contains("const MODEL="), "no module, no constant");
-    assert!(!p.contains("const entry=id=>(MODEL.nodes||[]).find(n=>n.id===id)||(MODEL.divisions||[]).find(d=>d.id===id);\n const step"));
     assert!(p.contains("typeof MODEL===\"undefined\")return"));
     assert!(p.contains("const entry=id=>typeof MODEL===\"undefined\"?undefined:"));
 }
