@@ -233,6 +233,63 @@ fn named_inputs_that_exist_keep_the_clean_and_findings_codes() {
 }
 
 #[test]
+fn no_command_writes_output_from_a_workspace_with_errors() {
+    let dir = tempfile::tempdir().unwrap();
+    // Everything a view draws is sound; the one error is a relation to an element that is not there.
+    write(
+        dir.path(),
+        &[
+            ("atlas.yaml", "format: atlas/0\nworkspace: t\n"),
+            ("elements/s.yaml", "id: s\nkind: system\nname: S\n"),
+            (
+                "relations/s--reads--gone.yaml",
+                "id: s--reads--gone\nfrom: s\nto: gone\n",
+            ),
+            (
+                "views/v.yaml",
+                "id: v\ntitle: V\ninclude: [\"kind = system\"]\n",
+            ),
+        ],
+    );
+    let page = dir.path().join("page.md");
+    let text = ["contexts", "relations", "glossary", "failures"]
+        .map(|name| format!("<!-- atlas:{name} begin -->\nold\n<!-- atlas:{name} end -->\n"))
+        .concat();
+    fs::write(&page, &text).unwrap();
+    let page_arg = page.to_str().unwrap();
+    let out = dir.path().join("out");
+    let out_arg = out.to_str().unwrap();
+
+    let commands: [&[&str]; 10] = [
+        &["export", "mermaid"],
+        &["export", "plantuml"],
+        &["export", "likec4"],
+        &["export", "diagram", "v", "--output", out_arg],
+        &["render", "v"],
+        &["render", "v", "--output", out_arg],
+        &["context-map"],
+        &["context-map", "--page", page_arg, "--write"],
+        &["failures"],
+        &["failures", "--page", page_arg, "--write"],
+    ];
+    let mut went_on = Vec::new();
+    for args in commands {
+        let (code, stdout, stderr) = atlas(args, dir.path());
+        let refused = code == Some(1)
+            && stdout.is_empty()
+            && stderr.contains("the workspace has errors")
+            && !out.exists()
+            && fs::read_to_string(&page).unwrap() == text;
+        if !refused {
+            went_on.push(args.join(" "));
+        }
+        fs::remove_file(&out).unwrap_or_default();
+        fs::write(&page, &text).unwrap();
+    }
+    assert_eq!(went_on, Vec::<String>::new());
+}
+
+#[test]
 fn agent_help_and_the_format_page_name_the_json_mode() {
     let help = Command::new(env!("CARGO_BIN_EXE_evocaslab-atlas"))
         .arg("agent-help")

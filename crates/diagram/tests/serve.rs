@@ -446,6 +446,41 @@ fn undo_and_redo_step_through_the_saved_texts() {
 }
 
 #[test]
+fn a_failed_undo_or_redo_keeps_its_history_entry() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = start(dir.path());
+    let path = dir.path().join("model.yaml");
+    let example = dir.path().join("examples/sales-sample.txt");
+    let away = dir.path().join("examples/sales-sample.away");
+    let before = std::fs::read_to_string(&path).unwrap();
+    let (status, why) = call(
+        &s,
+        "POST",
+        "/patch",
+        r#"{"op":"title","value":"Other title"}"#,
+    );
+    assert!(status.contains("200"), "{status} {why}");
+    let changed = std::fs::read_to_string(&path).unwrap();
+    assert_ne!(changed, before);
+
+    for (step, now, then) in [("/undo", &changed, &before), ("/redo", &before, &changed)] {
+        // Both texts name this file, so neither can be written while it is gone.
+        std::fs::rename(&example, &away).unwrap();
+        let (status, why) = call(&s, "POST", step, "");
+        assert!(
+            !status.contains("200") && !status.contains("409"),
+            "{step} with a missing file: {status} {why}"
+        );
+        assert_eq!(&std::fs::read_to_string(&path).unwrap(), now);
+
+        std::fs::rename(&away, &example).unwrap();
+        let (status, why) = call(&s, "POST", step, "");
+        assert!(status.contains("200"), "{step} again: {status} {why}");
+        assert_eq!(&std::fs::read_to_string(&path).unwrap(), then);
+    }
+}
+
+#[test]
 fn a_stalled_connection_does_not_block_other_requests() {
     let dir = tempfile::tempdir().unwrap();
     let s = start(dir.path());
