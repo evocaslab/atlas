@@ -322,7 +322,7 @@ fn point_lists(svg: &str, tag: &str, attr: &str) -> Vec<Vec<(i32, i32)>> {
                 .filter_map(|v| v.parse().ok())
                 .collect();
             let (pairs, _) = numbers.as_chunks::<2>();
-            pairs.iter().map(|&[x, y]| (x, y)).collect()
+            pairs.iter().copied().map(<(i32, i32)>::from).collect()
         })
         .collect()
 }
