@@ -1909,7 +1909,7 @@ mod tests {
     /// Rewriting a multi-line node quotes its nested keys; later ops must still find them.
     #[test]
     fn nested_keys_of_a_multi_line_node_are_found_after_the_rewrite() {
-        let y = "nodes:\n  - id: d\n    kind: document\n    role: collector\n    label: D\n    unknown: true\n    parts:\n      - name: W\n        format: word\n    attachments:\n      - name: f\n        url: https://x.test\n";
+        let y = "title: T\nnodes:\n  - id: d\n    kind: document\n    role: collector\n    label: D\n    unknown: true\n    parts:\n      - name: W\n        format: word\n    attachments:\n      - name: f\n        url: https://x.test\n";
         let out = apply(y, &op(r#"{"op":"attach_delete","id":"d","name":"f"}"#)).unwrap();
         let m = crate::model::Model::parse(&out).unwrap();
         assert!(m.nodes.iter().all(|n| n.attachments.is_empty()), "{out}");
