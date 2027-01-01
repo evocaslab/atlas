@@ -1,5 +1,6 @@
-# On a version tag: create a GitHub release with that version's CHANGELOG.md section as its notes, then add the `evocaslab-atlas` binary archives to it
-# (the org's reusable workflow, evocaslab/.github README "Release kit"). Nothing goes to a registry (`publish = false`).
+# After macOS passes on the tag, create the GitHub release with the version's CHANGELOG.md notes.
+# The shared release kit adds evocaslab-atlas archives for seven targets, SHA256SUMS and provenance attestations.
+# Nothing goes to a registry (`publish = false`).
 name: release
 
 on:

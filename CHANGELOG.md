@@ -104,7 +104,7 @@ Details are in the sections below.
   `docs/examples/from-description/` that a test validates and renders.
 - `evocaslab-atlas --version` names the commit it was built from (`0.1.0 (1a2b3c4d5e)`), so an old installed binary
   shows as old. A build from a source tree without git data prints the version alone.
-- A release carries `evocaslab-atlas` binary archives for Linux, macOS and Windows, with `SHA256SUMS` and build
+- A release carries prebuilt `evocaslab-atlas` archives for Linux, macOS and Windows, with `SHA256SUMS` and provenance
   attestations.
 - A docs site at https://docs.evocaslab.com/atlas/ (install, a first run, tasks, the CLI reference and the existing
   docs as pages), built by `just docs-site` from `docs/site/` and `docs/*.md` and deployed by the `pages.yml` workflow
