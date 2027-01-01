@@ -273,8 +273,12 @@ pub const RESERVED_IDS: [&str; 11] = [
 /// A file-name-safe id: non-empty, only `a-z 0-9 . -`, and not a bool-like or null-like word ([`RESERVED_IDS`]).
 #[must_use]
 pub fn is_valid_id(id: &str) -> bool {
+    has_id_characters(id) && !RESERVED_IDS.contains(&id)
+}
+
+/// Non-empty and only `a-z 0-9 . -`: what a part of a longer id (a relation's verb) has to be.
+pub(crate) fn has_id_characters(id: &str) -> bool {
     !id.is_empty()
-        && !RESERVED_IDS.contains(&id)
         && id
             .chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '-')
