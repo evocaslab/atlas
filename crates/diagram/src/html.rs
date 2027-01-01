@@ -69,7 +69,7 @@ fn attachments_json(list: &[Attachment], allowed: impl Fn(bool) -> bool) -> Vec<
             json!({
                 "name": a.name,
                 "detail": a.detail,
-                "text": a.text,
+                "text": if shown { a.text.as_str() } else { "" },
                 "image": a.data.as_ref().is_some_and(|(m, _)| m.starts_with("image/")),
                 "link": a.url.is_some(),
                 "href": href,
@@ -1103,12 +1103,45 @@ pub fn checksum(text: &str) -> String {
     format!("{h:08x}")
 }
 
+/// What stands for a withheld attachment text in the embedded model: a text-only attachment must keep one.
+const WITHHELD: &str = "not in the export";
+
+/// The model the page embeds for its layout engine, without the contents the policy keeps out of the export.
+fn exported(model: &Model, docs: Documents) -> Model {
+    let mut out = model.clone();
+    let redact = |list: &mut Vec<Attachment>, allowed: &dyn Fn(bool) -> bool| {
+        for a in list.iter_mut().filter(|a| !allowed(a.export)) {
+            if !a.text.is_empty() {
+                WITHHELD.clone_into(&mut a.text);
+            }
+        }
+    };
+    redact(&mut out.attachments, &|e| docs.allows(true, e));
+    for n in &mut out.nodes {
+        let node_export = n.export;
+        if !docs.allows(node_export, true) {
+            n.example.clear();
+        }
+        redact(&mut n.attachments, &|e| docs.allows(node_export, e));
+        for part in &mut n.parts {
+            let part_export = part.export;
+            if !docs.allows(node_export, part_export) {
+                part.example.clear();
+            }
+            redact(&mut part.attachments, &|e| {
+                docs.allows(node_export, part_export && e)
+            });
+        }
+    }
+    out
+}
+
 /// The `const WASM=…` part of the page, empty without a module.
-fn wasm_consts(model: &Model, layout: &Layout, svg: &str) -> String {
+fn wasm_consts(model: &Model, layout: &Layout, svg: &str, docs: Documents) -> String {
     let Some(bytes) = WASM.get().filter(|b| !b.is_empty()) else {
         return String::new();
     };
-    let json = serde_json::to_string(model)
+    let json = serde_json::to_string(&exported(model, docs))
         .unwrap_or_default()
         .replace('<', "\\u003c");
     let view = serde_json::Value::String(layout.view_id.clone())
@@ -1174,7 +1207,8 @@ pub fn page_with(
     let sources = serde_json::Value::Array(sources)
         .to_string()
         .replace('<', "\\u003c");
-    let ex = if model.edits_json.trim().is_empty() {
+    // Pending edits carry document contents as typed, so a restricted export leaves them out.
+    let ex = if docs != Documents::All || model.edits_json.trim().is_empty() {
         "{}".to_owned()
     } else {
         model.edits_json.replace('<', "\\u003c")
@@ -1189,7 +1223,7 @@ pub fn page_with(
         esc(&layout.view),
         info_json(model, layout, docs),
         warn = page_state_consts(layout),
-        wasm = wasm_consts(model, layout, svg),
+        wasm = wasm_consts(model, layout, svg, docs),
         icons = crate::icons::json(),
         fdl = if lineage && has_sources { "" } else { " hidden" },
         ffh = if lineage { "" } else { " hidden" },
