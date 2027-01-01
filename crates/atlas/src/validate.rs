@@ -645,7 +645,6 @@ fn missing_languages(ws: &Workspace, index: &Index<'_>, out: &mut Vec<Finding>) 
             gaps.entry((file.to_owned(), *l)).or_default().insert(what);
         }
     };
-    let element_ids: BTreeSet<&str> = ws.elements.iter().map(|e| e.value.id.as_str()).collect();
     let mut seen_elements: BTreeSet<&str> = BTreeSet::new();
     let mut seen_relations: BTreeSet<&str> = BTreeSet::new();
     for v in &ws.views {
@@ -678,7 +677,7 @@ fn missing_languages(ws: &Workspace, index: &Index<'_>, out: &mut Vec<Finding>) 
             }
             if flow
                 && let Some(lane) = &el.lane
-                && !element_ids.contains(lane.as_str())
+                && !members.contains(lane.as_str())
             {
                 for l in &wanted {
                     if !v
