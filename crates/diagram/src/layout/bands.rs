@@ -543,16 +543,16 @@ pub(super) fn layout(input: Input<'_, '_>, spacing: Spacing) -> Placed {
     let model = input.model;
     let mut input = input;
     let [collectors, outputs, consumers] = std::mem::take(&mut input.roles);
-    // An empty band has no rows, so no heading position: drop its heading too, or the later ones shift.
-    let (heads, bands): (Vec<&'static str>, Vec<_>) = [
-        ("Джерела", source_items(input.sources, model)),
-        ("Вхідні дані", collectors),
-        ("Результати", outputs),
-        ("Споживачі", consumers),
-    ]
-    .into_iter()
-    .filter(|(_, items)| !items.is_empty())
-    .unzip();
+    let mut heads: Vec<&'static str> = vec!["Джерела", "Вхідні дані"];
+    let mut bands = vec![source_items(input.sources, model), collectors];
+    if !outputs.is_empty() {
+        heads.push("Результати");
+        bands.push(outputs);
+    }
+    if !consumers.is_empty() {
+        heads.push("Споживачі");
+        bands.push(consumers);
+    }
     let plan = plan(&input, rows_of(bands));
     let grid = Grid::new(&model.groups, &plan.chans);
     let sheet = place(&plan, &model.groups, &grid, spacing);
