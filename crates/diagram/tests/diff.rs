@@ -4,7 +4,7 @@ use std::path::Path;
 use std::process::Command;
 
 use evocaslab_atlas_diagram::diff::{self, Change};
-use evocaslab_atlas_diagram::layout::Orientation;
+use evocaslab_atlas_diagram::layout::{Mark, Orientation};
 use evocaslab_atlas_diagram::model::Model;
 use evocaslab_atlas_diagram::{render_svg, svg};
 
@@ -163,6 +163,87 @@ edges:
     assert_eq!(svg.matches(r#"class="diff-strike""#).count(), 2 + 1);
 }
 
+/// [`SMALL`] with these lines from `d` to `o`.
+fn with_lines(lines: &[&str]) -> Model {
+    let list = lines.join("}\n  - {from: d, to: o, ");
+    let list = format!("  - {{from: d, to: o, {list}}}\n");
+    parse(&SMALL.replace("  - {from: d, to: o, label: \"x\"}\n", &list))
+}
+
+#[test]
+fn parallel_lines_are_compared_one_by_one() {
+    let two = with_lines(&[r#"label: "x""#, r#"label: "y""#]);
+    let relabeled = with_lines(&[r#"label: "x""#, r#"label: "z""#]);
+    let first_gone = with_lines(&[r#"label: "y""#]);
+    assert!(diff::diff(&two, &two).is_empty());
+    assert_eq!(
+        diff::diff(&two, &relabeled).text(),
+        "~ edge d>o#2: label \"y\" -> \"z\"\n"
+    );
+    // The line that is left is the same line, whichever place it had; the key does not clash with it.
+    assert_eq!(diff::diff(&two, &first_gone).text(), "- edge d>o#2\n");
+    assert_eq!(diff::diff(&first_gone, &two).text(), "+ edge d>o\n");
+}
+
+#[test]
+fn picture_marks_each_parallel_line() {
+    let marks = |old: &Model, new: &Model| -> Vec<(String, Option<Mark>)> {
+        let (_, placed, _) = diff::layout_marked(old, new, "full", Orientation::Columns)
+            .unwrap_or_else(|e| panic!("{e}"));
+        placed
+            .edges
+            .iter()
+            .map(|e| (e.label.clone(), e.mark))
+            .collect()
+    };
+    // Different looks: two drawn lines, only the gone one is marked.
+    let two = with_lines(&[r#"label: "x""#, r#"label: "y", style: dashed"#]);
+    let one = with_lines(&[r#"label: "x""#]);
+    let mut got = marks(&two, &one);
+    got.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(
+        got,
+        [
+            ("x".to_owned(), None),
+            ("y".to_owned(), Some(Mark::Removed))
+        ]
+    );
+    // The same look: one drawn line for both, which changed.
+    let same_look = with_lines(&[r#"label: "x""#, r#"label: "y""#]);
+    assert_eq!(
+        marks(&same_look, &one),
+        [("x, y".to_owned(), Some(Mark::Changed))]
+    );
+}
+
+#[test]
+fn removed_source_of_a_kept_box_is_drawn() {
+    let old = parse(
+        r##"
+title: "T"
+nodes:
+  - {id: a, kind: source, label: "A", color: "#E69F00"}
+  - {id: b, kind: source, label: "B", color: "#009E73"}
+  - {id: d, kind: document, role: collector, label: "D", sources: [a, b]}
+  - {id: o, kind: program, role: output, label: "O"}
+edges:
+  - {from: d, to: o}
+"##,
+    );
+    let new = parse(
+        r##"
+title: "T"
+nodes:
+  - {id: a, kind: source, label: "A", color: "#E69F00"}
+  - {id: d, kind: document, role: collector, label: "D", sources: [a]}
+  - {id: o, kind: program, role: output, label: "O"}
+edges:
+  - {from: d, to: o}
+"##,
+    );
+    assert!(marked_svg(&old, &new).contains(r#"data-id="b""#));
+}
+
 #[test]
 fn narrow_takes_two_valid_models_when_a_source_became_a_box() {
     let old = parse(
@@ -298,6 +379,41 @@ fn cli_git_rev_compares_with_the_committed_file() {
     let (code, out) = run(&["diff", "--git-rev", "HEAD", &file]);
     assert_eq!(code, 1);
     assert_eq!(out, "- edge d>o\n");
+}
+
+#[test]
+fn cli_git_rev_takes_a_revision_whose_files_are_deleted() {
+    let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("tempdir: {e}"));
+    let git = |args: &[&str]| {
+        let mut cmd = Command::new("git");
+        clean_git_env(&mut cmd);
+        let ok = cmd
+            .arg("-C")
+            .arg(dir.path())
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(args)
+            .output()
+            .is_ok_and(|o| o.status.success());
+        assert!(ok, "git {args:?}");
+    };
+    git(&["init", "-q"]);
+    let old = SMALL.replace(
+        r#"label: "D", sources: [a]"#,
+        r#"label: "D", sources: [a], attachments: [{name: "n", file: n.txt}], parts: [{name: "p", format: text, example_file: e.txt, images: [i.png]}]"#,
+    );
+    let file = write(dir.path(), "m.yaml", &old);
+    for name in ["n.txt", "e.txt", "i.png"] {
+        write(dir.path(), name, "text");
+    }
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "m"]);
+    write(dir.path(), "m.yaml", SMALL);
+    for name in ["n.txt", "e.txt", "i.png"] {
+        std::fs::remove_file(dir.path().join(name)).unwrap_or_else(|e| panic!("{e}"));
+    }
+    let (code, out) = run(&["diff", "--git-rev", "HEAD", &file]);
+    assert_eq!(code, 1);
+    assert!(out.starts_with("~ node d: "), "{out}");
 }
 
 #[test]
