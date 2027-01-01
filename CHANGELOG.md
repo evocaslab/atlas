@@ -55,6 +55,7 @@ All notable changes to this project are documented here. The format follows
 - The HTML page has a main landmark and a heading, and screen readers get a name in English or Ukrainian for the undo,
   redo, layout-warnings and canvas-language buttons. Keyboard focus on buttons and fields is an outline, which stays
   visible in forced-colours mode.
+- The link name and link URL inputs in the HTML attachment editor carry accessible names in English and Ukrainian.
 
 ## [0.2.0] - 2026-12-24
 

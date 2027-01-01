@@ -121,6 +121,14 @@ fn the_page_makes_the_svg_root_a_graphics_document() {
 }
 
 #[test]
+fn attachment_link_inputs_have_accessible_names() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_, page) = render_page(dir.path());
+    assert!(page.contains(r#"n.setAttribute("aria-label","Link name")"#));
+    assert!(page.contains(r#"u.setAttribute("aria-label","Link URL")"#));
+}
+
+#[test]
 fn forced_colors_rules_do_not_need_the_contrast_toggle() {
     let dir = tempfile::tempdir().unwrap();
     let (_, page) = render_page(dir.path());
