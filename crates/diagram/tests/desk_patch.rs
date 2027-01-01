@@ -13,7 +13,8 @@ const FRAMES: &str = concat!(
     "groups:\n  - {id: top, label: \"Top\"}\n  - {id: g, label: \"G\", parent: top}\n",
     "  - {id: h, label: \"H\"}\n",
     "nodes:\n",
-    "  - {id: n1, kind: program, role: output, label: \"One\", group: g}\n",
+    "  - {id: s, kind: source, label: \"S\", color: \"#E69F00\"}\n",
+    "  - {id: n1, kind: document, role: collector, label: \"One\", sources: [s], group: g}\n",
     "  - {id: n2, kind: program, role: output, label: \"Two\", group: h}\n",
     "edges:\n  - {from: n1, to: n2, from_frame: g, to_frame: h}\n",
 );
@@ -62,11 +63,13 @@ fn edits_work_on_a_list_written_at_column_0() {
     let y = concat!(
         "title: \"T\"\n",
         "nodes:\n",
-        "- {id: n1, kind: program, role: output, label: \"One\"}\n",
+        "- {id: s, kind: source, label: \"S\", color: \"#E69F00\"}\n",
+        "- {id: n1, kind: document, role: collector, label: \"One\", sources: [s]}\n",
         "- {id: n2, kind: program, role: output, label: \"Two\"}\n",
-        "- id: n3\n  kind: program\n  role: output\n  label: Three\n",
+        "- id: n3\n  kind: document\n  role: collector\n  label: Three\n  sources: [s]\n",
         "edges:\n",
         "- {from: n1, to: n2, label: \"x\"}\n",
+        "- {from: n3, to: n2}\n",
     );
     for json in [
         r#"{"op":"set","id":"n2","key":"label","value":"New"}"#,
@@ -77,8 +80,8 @@ fn edits_work_on_a_list_written_at_column_0() {
         r#"{"op":"order","id":"n2","before":"n1"}"#,
         r#"{"op":"edge_set","from":"n1","to":"n2","key":"label","value":"y"}"#,
         r#"{"op":"disconnect","from":"n1","to":"n2"}"#,
-        r#"{"op":"connect","from":"n2","to":"n3","label":""}"#,
-        r#"{"op":"add","section":"nodes","fields":{"id":"n4","kind":"program","role":"output","label":"Four"}}"#,
+        r#"{"op":"connect","from":"n1","to":"n3","label":""}"#,
+        r#"{"op":"add","section":"nodes","fields":{"id":"n4","kind":"document","role":"collector","label":"Four","unknown":true}}"#,
     ] {
         let out = apply(y, &op(json)).unwrap_or_else(|e| panic!("{json}: {e}"));
         assert_ne!(out, y, "{json}");
