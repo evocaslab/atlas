@@ -1,9 +1,5 @@
 //! Patches of edge frames and of lists written at column 0.
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "integration tests may panic"
-)]
+#![expect(clippy::unwrap_used, reason = "integration tests may panic")]
 
 use evocaslab_atlas_diagram::patch::{Op, apply};
 
