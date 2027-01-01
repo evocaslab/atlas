@@ -13,6 +13,11 @@ All notable changes to this project are documented here. The format follows
 - Diagram pictures: a self-loop label in a left-to-right chart, a long line across several columns, an arrow from a
   decision to a wide bar, and the band headings when a band is empty.
 - Diagram page: editing a name keeps the close button, and a page without the wasm module raises no script error.
+- Diagram: `--documents none` and `marked` now keep withheld examples and attachment texts out of the whole HTML
+  page, including the model embedded for re-layout. Such a page no longer carries unmerged edits.
+- Diagram: editing a model no longer corrupts the YAML when the last entry spans several lines, a section is written
+  `[]`, or the model's `attachments:` is a block list (now refused).
+- Diagram: `members` on a `kind: source` node is an error instead of being dropped.
 
 ### Added
 - Diagram: an opt-in `orientation: by-group` (also `render --orientation by-group`) draws each top-level container

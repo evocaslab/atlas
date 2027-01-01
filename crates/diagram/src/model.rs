@@ -798,6 +798,7 @@ impl Model {
                 || !n.example.is_empty()
                 || n.example_file.is_some()
                 || n.when.is_some()
+                || !n.members.is_empty()
             {
                 return Err(RenderError::Parse(format!(
                     "source `{}` takes only id, label, color, icon, group, views, tags, detail and pos",
