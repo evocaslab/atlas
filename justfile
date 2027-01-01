@@ -59,7 +59,7 @@ q-ommascan:
 wasm-build:
     scripts/wasm.sh build
 
-# Build the pushed branch's layout engine on a GitHub runner and copy it back (needs gh)
+# Build the working tree's layout engine on a GitHub runner and copy it back (needs gh)
 [group('wasm')]
 wasm-hosted:
     scripts/wasm.sh hosted

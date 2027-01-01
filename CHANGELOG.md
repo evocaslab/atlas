@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- `drift` sees every module and name of a Python import line, also `from pkg.mod import x` and `import os, mod`.
+- `validate` accepts a relation verb such as `yes` or `no`, and reports missing translations of timeline step
+  elements and of a relation's `description`.
+- Diagram: folding a container no longer fails validation for a line that named its frame; a glossary edit keeps the
+  list's indent; a comment inside a multi-line entry is named as the reason an edit is refused.
+- Diagram page: Path mode no longer dims the path itself, a one-layout model keeps the layout button hidden, and
+  turning editing on redraws the open model or line panel.
 - Diagram flow charts: a loop-back line no longer runs through a note, neither leaving its box nor entering its
   target, and a narrow self-loop label no longer takes away the room of a wider one on the same box.
 - Diagram: a line label wider than the portrait (`bands`) layout no longer stops the render, and `diff` accepts two
