@@ -10,6 +10,14 @@ on:
         description: Tells the caller's run apart from other runs (scripts/wasm.sh sets it).
         type: string
         required: false
+      base:
+        description: The commit to build from (default, the ref's head).
+        type: string
+        required: false
+      patch:
+        description: The caller's uncommitted source changes on that commit, as `git diff | gzip | base64`.
+        type: string
+        required: false
 
 run-name: wasm ${{ github.ref_name }} ${{ inputs.nonce }}
 
@@ -24,7 +32,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.base || github.sha }}
           persist-credentials: false
+      - name: Apply the caller's source changes
+        env:
+          PATCH: ${{ inputs.patch }}
+        run: |
+          if [ -n "$PATCH" ]; then
+            printf '%s' "$PATCH" | base64 -d | gunzip | git apply
+          fi
       - name: Install binaryen 132
         env:
           SHA256: 195ddc94f9bc89f45abdabb0b9eea86023d727ba90eac8b35b80f2544fc30572
