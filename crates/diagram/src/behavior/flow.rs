@@ -30,6 +30,8 @@ struct Vtx {
     /// Free room kept on the right for a self-loop.
     pad: i32,
     layer: usize,
+    /// A diamond: arrows may leave or enter by its side corners, on a stem outward.
+    corners: bool,
 }
 
 /// One arrow routed from its source to its target.
@@ -50,6 +52,8 @@ const DUMMY_C: i32 = 8;
 const GAP_REAL: i32 = 30;
 const GAP_DUMMY: i32 = 22;
 const SIDE_CLEAR: i32 = 14;
+/// Between two diamonds: room for the two stems that face each other, and some between them.
+const GAP_CORNERS: i32 = 2 * (SIDE_CLEAR + 4) + 4;
 const DOT: i32 = 22;
 
 struct Sized {
@@ -69,6 +73,80 @@ fn size_node(shape: Shape, label: &str) -> Sized {
         Shape::Process | Shape::State => ((tw + 28).max(64), (th + 18).max(36)),
     };
     Sized { w, h, lines: ls }
+}
+
+/// The room along the ranks one self-loop of several takes: its label's extent there, and at least the loop itself.
+fn loop_slot(label: (i32, i32), lr: bool) -> i32 {
+    (if lr { label.0 } else { label.1 }).max(14) + 6
+}
+
+/// Grow a node with several self-loops so they stack along its side.
+fn fit_loops(sized: &mut [Sized], loops: &[(usize, usize)], elabel_box: &[(i32, i32)], lr: bool) {
+    for (a, node) in sized.iter_mut().enumerate() {
+        let mine = loops.iter().filter(|l| l.0 == a);
+        if mine.clone().count() < 2 {
+            continue;
+        }
+        let room = mine.map(|&(_, k)| loop_slot(elabel_box[k], lr)).sum();
+        if lr {
+            node.w = node.w.max(room);
+        } else {
+            node.h = node.h.max(room);
+        }
+    }
+}
+
+/// One self-loop in the abstract frame: its edge, its four points and its place along the ranks.
+struct SelfLoop {
+    edge: usize,
+    points: [(i32, i32); 4],
+    at: i32,
+}
+
+/// Where every self-loop runs: one node's loops stack along its side, each with its own path and label spot.
+fn self_loops(
+    lay: &Lay<'_>,
+    shapes: &[Shape],
+    elabel_box: &[(i32, i32)],
+    loops: &[(usize, usize)],
+) -> Vec<SelfLoop> {
+    let mut used: BTreeMap<usize, i32> = BTreeMap::new();
+    let mut out = Vec::new();
+    for &(a, k) in loops {
+        let (c, r) = lay.center(a);
+        let (half, deep) = (lay.vtx[a].c_ext / 2, (lay.vtx[a].r_ext / 2).max(1));
+        let mine = loops.iter().filter(|l| l.0 == a);
+        let at = if mine.clone().count() < 2 {
+            r
+        } else {
+            let total: i32 = mine.map(|&(_, e)| loop_slot(elabel_box[e], lay.lr)).sum();
+            let slot = loop_slot(elabel_box[k], lay.lr);
+            let before = used.entry(a).or_insert(0);
+            let at = r - total / 2 + *before + slot / 2;
+            *before += slot;
+            at
+        };
+        // A diamond's side slopes in toward its point: the loop starts and ends on it.
+        let side = |along: i32| {
+            if shapes[a] == Shape::Decision {
+                c + half * (deep - (along - r).abs()).max(0) / deep
+            } else {
+                c + half
+            }
+        };
+        let reach = c + half + 22;
+        out.push(SelfLoop {
+            edge: k,
+            points: [
+                (side(at - 7), at - 7),
+                (reach, at - 7),
+                (reach, at + 7),
+                (side(at + 7), at + 7),
+            ],
+            at,
+        });
+    }
+    out
 }
 
 /// Edges to reverse so the rest has no cycle: the ones that close a path in a depth-first walk.
@@ -212,7 +290,9 @@ fn order_layers(layers: &mut Vec<Vec<usize>>, links: &[(usize, usize)], count: u
 }
 
 fn sep(a: &Vtx, b: &Vtx) -> i32 {
-    let gap = if a.real.is_some() && b.real.is_some() {
+    let gap = if a.corners && b.corners {
+        GAP_CORNERS
+    } else if a.real.is_some() && b.real.is_some() {
         GAP_REAL
     } else {
         GAP_DUMMY
@@ -412,7 +492,7 @@ pub(super) fn render(b: &Behavior) -> String {
         .map(|(i, nd)| (nd.id.as_str(), i))
         .collect();
     let shapes: Vec<Shape> = b.nodes.iter().map(|nd| b.shape_of(nd)).collect();
-    let sized: Vec<Sized> = b
+    let mut sized: Vec<Sized> = b
         .nodes
         .iter()
         .zip(&shapes)
@@ -423,6 +503,7 @@ pub(super) fn render(b: &Behavior) -> String {
 
     // arrows: self-loops apart
     let (plain, loops) = split_edges(b, &index);
+    fit_loops(&mut sized, &loops, &elabel_box, lr);
     let back = back_edges(count, &plain);
     let eff: Vec<(usize, usize)> = plain
         .iter()
@@ -445,6 +526,7 @@ pub(super) fn render(b: &Behavior) -> String {
                 r_ext,
                 pad: 0,
                 layer: rank[i],
+                corners: shapes[i] == Shape::Decision,
             }
         })
         .collect();
@@ -464,6 +546,7 @@ pub(super) fn render(b: &Behavior) -> String {
                 r_ext: 0,
                 pad: 0,
                 layer,
+                corners: false,
             });
             chain.push(vtx.len() - 1);
         }
@@ -889,16 +972,13 @@ fn draw(
             &mut bounds,
         );
     }
-    for &(a, k) in loops {
-        let (c, r) = lay.center(a);
-        let half = vtx[a].c_ext / 2;
-        let pts = [
-            (c + half, r - 7),
-            (c + half + 22, r - 7),
-            (c + half + 22, r + 7),
-            (c + half, r + 7),
-        ];
-        let phys: Vec<(i32, i32)> = pts.iter().map(|&p| lay.xy(p)).collect();
+    for SelfLoop {
+        edge: k,
+        points,
+        at,
+    } in self_loops(lay, shapes, elabel_box, loops)
+    {
+        let phys: Vec<(i32, i32)> = points.iter().map(|&p| lay.xy(p)).collect();
         let d = path_d(&phys);
         emit!(
             edges_svg,
@@ -911,7 +991,7 @@ fn draw(
         if bw > 0 {
             // The label's extent across the ranks: its height left to right, else its width.
             let across = if lr { bh } else { bw };
-            let (cx, cy) = lay.xy((c + half + 22 + 6 + across / 2, r));
+            let (cx, cy) = lay.xy((points[1].0 + 6 + across / 2, at));
             obstacles.push((cx, cy, bw, bh));
             label_at(
                 cx,

@@ -272,3 +272,35 @@ fn the_page_starts_in_the_orientation_it_was_rendered_in() {
         assert!(page.contains(&format!("const ORI0=\"{name}\";const WARN0=[];")));
     }
 }
+
+/// One source of four collectors: the fourth wraps onto a second row of the same band.
+const WRAPPED: &str = r##"
+title: "T"
+groups:
+  - {id: g, label: "Billing"}
+nodes:
+  - {id: a, kind: source, label: "A", color: "#E69F00"}
+  - {id: d1, kind: document, role: collector, label: "D1", sources: [a], group: g}
+  - {id: d2, kind: document, role: collector, label: "D2", sources: [a], group: g}
+  - {id: d3, kind: document, role: collector, label: "D3", sources: [a], group: g}
+  - {id: d4, kind: document, role: collector, label: "D4", sources: [a], group: g}
+edges: []
+"##;
+
+#[test]
+#[expect(clippy::unwrap_used, reason = "test")]
+fn a_line_into_a_wrapped_row_keeps_room_for_its_head() {
+    let l = bands(&Model::parse(WRAPPED).unwrap(), Density::Compact);
+    for (name, _, pts) in lines(&l) {
+        let (p, q) = (pts[pts.len() - 2], pts[pts.len() - 1]);
+        assert!((q.1 - p.1).abs() >= 9, "{name}: {pts:?}");
+    }
+}
+
+#[test]
+#[expect(clippy::unwrap_used, reason = "test")]
+fn a_container_without_an_icon_draws_the_folder() {
+    let l = bands(&Model::parse(WRAPPED).unwrap(), Density::Compact);
+    assert_ne!(l.groups.len(), 0);
+    assert!(l.groups.iter().all(|g| g.icon.as_deref() == Some("📁")));
+}

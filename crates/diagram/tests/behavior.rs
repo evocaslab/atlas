@@ -301,3 +301,109 @@ fn committed_schema_is_current() {
         "schemas/behavior.schema.json is stale: run `cargo run -p evocaslab-atlas-diagram -- schema --behavior -o crates/diagram/schemas/behavior.schema.json`"
     );
 }
+
+#[expect(clippy::panic, reason = "test helper")]
+fn drawn(text: &str) -> String {
+    assert_eq!(problems(text), Vec::<String>::new());
+    Behavior::parse(text)
+        .ok()
+        .and_then(|b| behavior::render_svg(&b).ok())
+        .unwrap_or_else(|| panic!("no picture: {text}"))
+}
+
+/// The points of every `attr="..."` value that follows `tag`.
+fn point_lists(svg: &str, tag: &str, attr: &str) -> Vec<Vec<(i32, i32)>> {
+    svg.split(tag)
+        .skip(1)
+        .filter_map(|s| s.split_once(attr)?.1.split('"').next())
+        .map(|list| {
+            let numbers: Vec<i32> = list
+                .split(|c: char| !(c.is_ascii_digit() || c == '-'))
+                .filter_map(|v| v.parse().ok())
+                .collect();
+            numbers.chunks_exact(2).map(|p| (p[0], p[1])).collect()
+        })
+        .collect()
+}
+
+#[test]
+fn two_self_loops_of_one_node_run_apart() {
+    let svg = drawn(
+        r#"
+kind: state
+title: "T"
+nodes:
+  - {id: a, label: "A"}
+edges:
+  - {from: a, to: a, label: "one"}
+  - {from: a, to: a, label: "two"}
+"#,
+    );
+    let paths = point_lists(&svg, "<path d=", "\"");
+    let loops: Vec<&Vec<(i32, i32)>> = paths.iter().filter(|p| p.len() == 4).collect();
+    assert_eq!(loops.len(), 2, "{svg}");
+    let (first, second) = (loops[0], loops[1]);
+    assert!(
+        first[0].1.max(first[3].1) < second[0].1.min(second[3].1),
+        "{first:?} {second:?}"
+    );
+}
+
+#[test]
+fn a_decisions_self_loop_touches_the_diamond() {
+    let svg = drawn(
+        r#"
+kind: flowchart
+title: "T"
+nodes:
+  - {id: ready, label: "Ready yet?", shape: decision}
+  - {id: done, label: "Done", shape: terminal}
+edges:
+  - {from: ready, to: ready, label: "no"}
+  - {from: ready, to: done, label: "yes"}
+"#,
+    );
+    let diamond = point_lists(&svg, "<polygon", "points=\"").remove(0);
+    let right = diamond[1].0;
+    let paths = point_lists(&svg, "<path d=", "\"");
+    let own = paths.iter().find(|p| p.len() == 4);
+    assert!(
+        own.is_some_and(|p| p[0].0 < right && p[3].0 < right),
+        "{own:?} {right}"
+    );
+}
+
+#[test]
+fn neighbouring_decisions_leave_room_for_their_side_stems() {
+    let svg = drawn(
+        r#"
+kind: flowchart
+title: "T"
+nodes:
+  - {id: r, label: "R", shape: decision}
+  - {id: d1, label: "D1", shape: decision}
+  - {id: d2, label: "D2", shape: decision}
+  - {id: a, label: "A"}
+  - {id: b, label: "B"}
+  - {id: c, label: "C"}
+edges:
+  - {from: r, to: d1, label: "no"}
+  - {from: r, to: d2, label: "yes"}
+  - {from: d1, to: a, label: "no"}
+  - {from: d1, to: b, label: "yes"}
+  - {from: d2, to: b, label: "no"}
+  - {from: d2, to: c, label: "yes"}
+"#,
+    );
+    let diamonds: Vec<Vec<(i32, i32)>> = point_lists(&svg, "<polygon", "points=\"")
+        .into_iter()
+        .filter(|p| p.len() == 4)
+        .collect();
+    let (left, right) = (&diamonds[1], &diamonds[2]);
+    let (left, right) = if left[1].0 < right[1].0 {
+        (left, right)
+    } else {
+        (right, left)
+    };
+    assert!(right[3].0 - left[1].0 >= 36, "{diamonds:?}");
+}

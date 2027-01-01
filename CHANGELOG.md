@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- `walk` refuses a workspace with errors, and `init` on a file or an unreadable folder exits 2.
+- `drift` and `check-tags` accept a `paths:` entry that starts with `./`, and see a file name that one context uses twice.
+- Diagram flow and state charts: self-loops of one box are drawn apart and touch a decision's edge; stems of
+  neighbouring decisions no longer overlap; label numbers do not repeat across composite boxes; folding keeps the
+  parallel arrows elsewhere; no empty label box between wrapped rows; loops to different targets, and arrows from one
+  point, no longer run on top of other lines.
+- Diagram `bands` layout: room for the arrow head above a wrapped row, and the folder icon on a container without one.
+- Diagram page: the panel lists members once, and the keyboard follows a trunk with several targets.
 - `query` and `summary` refuse a workspace with errors and print them, instead of answering from a partly loaded model.
 - Diagram: folding a container with a collector box inside keeps the source lines.
 - `docs/format.md` says that flow arrows of a kind without a meaning are grey.

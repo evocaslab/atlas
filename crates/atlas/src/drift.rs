@@ -137,7 +137,8 @@ pub fn base_dir(pat: &str) -> &str {
 
 /// Files under a `paths:` entry, relative to the root with `/` separators.
 pub(crate) fn expand(root: &Path, pattern: &str) -> Vec<String> {
-    let pat = pattern.trim_end_matches('/');
+    // Collected paths never start with `./`.
+    let pat = pattern.trim_start_matches("./").trim_end_matches('/');
     let base = if pat.contains('*') || root.join(pat).is_dir() {
         base_dir(pat)
     } else {
@@ -307,14 +308,17 @@ fn file_refs(
             .is_some_and(|e| matches!(e, "py" | "rs" | "sh"))
     };
     let base = |f: &str| f.rsplit('/').next().unwrap_or(f).to_owned();
-    // Unique base names among the owned code files; two owners of one name would be a guess.
+    // Base names of the owned code files that name one owner; two owners of one name would be a guess.
     let mut names: BTreeMap<String, Option<usize>> = BTreeMap::new();
     for (f, &o) in owner.iter().filter(|(f, _)| code(f)) {
         let b = base(f);
         if GENERIC.contains(&b.as_str()) || b.starts_with("test_") || b.len() < 8 {
             continue;
         }
-        names.entry(b).and_modify(|v| *v = None).or_insert(Some(o));
+        names
+            .entry(b)
+            .and_modify(|v| *v = v.filter(|&first| first == o))
+            .or_insert(Some(o));
     }
     let names: BTreeMap<String, usize> = names
         .into_iter()
@@ -577,5 +581,48 @@ mod tests {
         let found = scan(&ws, dir.path());
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0].total, 3, "{found:?}");
+    }
+
+    #[expect(clippy::unwrap_used, reason = "test")]
+    fn tree(files: &[(&str, &str)]) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        for (name, text) in files {
+            let path = dir.path().join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        }
+        dir
+    }
+
+    #[test]
+    fn a_path_that_starts_with_dot_slash_matches_like_one_without() {
+        let dir = tree(&[("a/helper_beta.py", "")]);
+        for pattern in ["./a/*.py", "./a", "./a/helper_beta.py"] {
+            assert_eq!(
+                expand(dir.path(), pattern),
+                ["a/helper_beta.py"],
+                "{pattern}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_name_one_owner_has_twice_still_points_at_that_owner() {
+        let dir = tree(&[
+            ("b/src/invoice.rs", ""),
+            ("b/tests/invoice.rs", ""),
+            ("a/caller.rs", "include!(\"../b/src/invoice.rs\");\n"),
+        ]);
+        let owner: BTreeMap<String, usize> = [
+            ("b/src/invoice.rs", 0),
+            ("b/tests/invoice.rs", 0),
+            ("a/caller.rs", 1),
+        ]
+        .into_iter()
+        .map(|(f, o)| (f.to_owned(), o))
+        .collect();
+        let mut found = BTreeMap::new();
+        file_refs(dir.path(), &owner, &mut found);
+        assert!(found.contains_key(&(1, 0)), "{found:?}");
     }
 }

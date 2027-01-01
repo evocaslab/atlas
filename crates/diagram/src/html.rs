@@ -421,14 +421,14 @@ function show(k){const i=I[k];if(!i)return;P.classList.remove("min");P.textConte
  if(i.sources&&i.sources.length){const r=el("div",undefined,"row");r.append(el("span","Sources","rl"));
   i.sources.forEach(s=>{const b=el("button","● "+s.label,"chip src");b.type="button";b.style.color=s.color;b.onclick=()=>go(s.id);r.append(b)});P.append(r)}
  if(i.detail){const d=el("p",undefined,"detail");d.append(md(i.detail));P.append(d)}
- if(i.members&&i.members.length)P.append(el("pre",i.members.join("\n"),"detail"));
+ if(i.kind!=="Container"&&i.members&&i.members.length)P.append(el("pre",i.members.join("\n"),"detail"));
  {const g=glos([i.label,i.detail,...(i.parts||[]).map(p=>p.name+" "+(p.detail||""))].join("\n"));if(g.length&&k!=="_model")P.append(row("Abbreviations",g.map(e=>el("span",e.term+" — "+e.full+(e.detail?". "+e.detail:""),"gl"))))}
  if(k==="_model"&&ED&&SERVER)P.append(kindsPanel());
  if(k==="_model"){const L=(I._model.glossary||[]);const em=ED&&SERVER;if(L.length||em){const d=el("div",undefined,"links");d.append(el("b","Glossary ("+L.length+")"));[...L].sort((a,b)=>a.term.localeCompare(b.term,"uk")).forEach(e=>{const r=el("div",undefined,"glr");r.append(el("b",e.term)," — "+e.full);if(e.detail)r.append(el("div",e.detail,"detail"));
    if(em){const eb=el("button","✎","lnk");eb.type="button";eb.title="Edit the term";eb.setAttribute("aria-label",eb.title);eb.onclick=()=>termForm(e);const db=el("button","✕","lnk danger");db.type="button";db.title="Delete the term from the YAML";db.setAttribute("aria-label",db.title);db.onclick=async()=>{if(await ask("Delete «"+e.term+"» from the glossary in the YAML?","Delete"))patch({op:"glossary_delete",term:e.term})};r.append(" ",eb," ",db)}
    d.append(r)});
    if(em){const ab=el("button","+ Term","lnk");ab.type="button";ab.onclick=()=>termForm();d.append(ab)}P.append(d)}}
- if(i.members&&i.members.length)P.append(row("What is inside",[el("span",i.members.join(", "))]));
+ if(i.kind==="Container"&&i.members&&i.members.length)P.append(row("What is inside",[el("span",i.members.join(", "))]));
  [linkList("Receives from",i.in,ED),linkList(i.kind==="Source"?"Gives":"Passes to",i.out,ED&&i.kind!=="Source")].forEach(x=>{if(x)P.append(x)});
  if(i.example){P.append(el("pre",i.example))}
  else if(i.withheld)P.append(el("div","The example is not in the export.","note"));
@@ -729,7 +729,7 @@ function rove(){const ns=[...V.querySelectorAll("g.node")];if(!ns.length)return;
    return}
   const g=t.closest("g.node");if(!g||!V.contains(g)||g!==t)return;const id=g.dataset.id;
   if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key==="l"||e.key==="L")){
-   const all=[...V.querySelectorAll("g.edge,g.trunk")],fr=x=>x.dataset.from||x.dataset.source,ls=[...all.filter(x=>fr(x)===id),...all.filter(x=>x.dataset.to===id&&fr(x)!==id)];
+   const all=[...V.querySelectorAll("g.edge,g.trunk")],fr=x=>x.dataset.from||x.dataset.source,ls=[...all.filter(x=>fr(x)===id),...all.filter(x=>(x.dataset.to||"").split(" ").includes(id)&&fr(x)!==id)];
    if(!ls.length){live("No lines");return}e.preventDefault();
    cyc=cyc.id===id?cyc:{id,i:-1};cyc.i=(cyc.i+(e.key==="L"?-1:1)+ls.length)%ls.length;ls[cyc.i].focus();return}
   if(!(ED&&SERVER)||id==="unknown"||id.startsWith("fold-")||!I[id])return;
