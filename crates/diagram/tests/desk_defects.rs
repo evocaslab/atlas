@@ -276,7 +276,8 @@ fn share_refuses_an_https_port_already_served_and_leaves_it_on() {
     std::fs::write(
         &fake,
         format!(
-            "#!/bin/sh\necho \"$*\" >> '{}'\necho '{{\"Web\":{{\"host.example.ts.net:8443\":{{}}}}}}'\n",
+            // Anything but `status` fails, so that a missing check ends the run instead of serving for ever.
+            "#!/bin/sh\necho \"$*\" >> '{}'\n[ \"$2\" = status ] || exit 1\necho '{{\"Web\":{{\"host.example.ts.net:8443\":{{}}}}}}'\n",
             calls.display()
         ),
     )
