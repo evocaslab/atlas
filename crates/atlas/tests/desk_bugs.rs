@@ -55,7 +55,7 @@ fn only_the_members_of_a_parent_cycle_are_their_own_ancestors() {
 #[test]
 fn a_bad_relation_id_is_found_when_an_end_is_imported() {
     let w = ws(
-        "format: atlas/0\nworkspace: t\nimports:\n  - {alias: ext, repo: o/r, path: m}\n",
+        "format: atlas/0\nworkspace: t\nimports:\n  - {as: ext, repo: o/r, path: m}\n",
         &[
             ("elements/api.yaml", "id: api\nkind: component\nname: Api\n"),
             (
@@ -113,17 +113,18 @@ fn an_element_that_only_names_a_lane_is_not_drawn_as_a_step() {
     let w = ws(
         MANIFEST,
         &[
+            ("elements/f.yaml", "id: f\nkind: component\nname: F\n"),
             (
                 "elements/desk.yaml",
-                "id: desk\nkind: component\nname: Desk\n",
+                "id: desk\nkind: component\nname: Desk\nparent: f\n",
             ),
             (
                 "elements/sort.yaml",
-                "id: sort\nkind: component\nname: Sort\nlane: desk\n",
+                "id: sort\nkind: component\nname: Sort\nlane: desk\nparent: f\n",
             ),
             (
                 "views/v.yaml",
-                "id: v\ntitle: V\ninclude: [\"id = desk\", \"id = sort\"]\nstyle: flow\n",
+                "id: v\ntitle: V\ninclude: [\"parent = f\"]\nstyle: flow\n",
             ),
         ],
     );
