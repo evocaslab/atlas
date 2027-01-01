@@ -235,4 +235,24 @@ mod tests {
         assert_eq!(folded.edges[0].to_frame.as_deref(), Some("h"));
         assert_eq!(crate::validate::validate(&folded).len(), 0);
     }
+
+    /// Source lines end at collector boxes: a folded box with a collector inside has to stay one.
+    #[test]
+    fn a_folded_box_with_a_collector_stays_a_collector() {
+        let model = Model::parse(concat!(
+            "title: \"T\"\n",
+            "groups:\n  - {id: g, label: \"G\"}\n",
+            "nodes:\n",
+            "  - {id: s, kind: source, label: \"S\", color: \"#E69F00\"}\n",
+            "  - {id: b, kind: program, role: output, label: \"B\", group: g}\n",
+            "  - {id: a, kind: document, role: collector, label: \"A\", sources: [s], group: g}\n",
+            "edges:\n  - {from: a, to: b}\n",
+        ))
+        .expect("parses");
+        let folded = fold(&model, &["g".to_owned()]).expect("folds");
+        let node = folded.nodes.iter().find(|n| n.id == "fold-g").expect("box");
+        assert_eq!(node.role, crate::model::Role::Collector);
+        assert_eq!(node.sources, ["s"]);
+        assert_eq!(crate::validate::validate(&folded).len(), 0);
+    }
 }

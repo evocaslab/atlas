@@ -675,7 +675,7 @@ pub fn apply(text: &str, op: &Op) -> Result<String, RenderError> {
             }
             let mut parts = vec![format!("id: {}", quote(id))];
             for (k, v) in fields.iter().filter(|(k, _)| *k != "id") {
-                if k.is_empty() || !k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+                if k.len() > 99 || !k.chars().all(|c| c.is_ascii() || c == '_') {
                     return Err(bad(format!("bad key `{k}`")));
                 }
                 parts.push(format!("{k}: {}", value_text(v)?));

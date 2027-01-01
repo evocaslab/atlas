@@ -1481,8 +1481,13 @@ mod tests {
         chart.nodes[2].calls = true;
         chart.nodes[2].tip = Some("see flow-hit".into());
         let svg = render(&chart);
-        assert!(svg.contains("<path d=\"M"), "the rake");
-        assert!(svg.contains("<title>Text work (see flow-hit)</title>"));
+        // Every arrow is a path too: the rake is the one inside the calling box's own group.
+        let group = svg
+            .split_once("<title>Text work (see flow-hit)</title>")
+            .and_then(|(_, rest)| rest.split_once("</g>"))
+            .expect("the box has its title")
+            .0;
+        assert!(group.contains("<path d=\"M"), "the rake: {group}");
     }
 
     #[test]

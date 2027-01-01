@@ -545,7 +545,12 @@ fn draw_boxes(out: &mut String, chart: &FlowChart, d: &Drawing, (dx, dy): (i32, 
             box_text(out, node, &b.lines, (x, y), theme);
         }
         if node.calls {
-            rake(out, x + b.w / 2 - 12, y + b.h / 2 - 11, theme);
+            rake(
+                &mut String::new(),
+                x + b.w / 2 - 12,
+                y + b.h / 2 - 11,
+                theme,
+            );
         }
         out.push_str("</g>");
     }
