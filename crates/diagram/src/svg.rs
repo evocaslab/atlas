@@ -1160,10 +1160,11 @@ fn count_spot(e: &PlacedEdge) -> (i32, i32) {
     }
     let (lx, ly) = e.label_at;
     let past = i32::midpoint(metrics::width(&e.label, 11, false), 12) + 9;
-    if e.label_turn == crate::layout::LabelTurn::Flat {
-        (lx + past, ly - 4)
-    } else {
-        (lx - 4, ly - past)
+    match e.label_turn {
+        crate::layout::LabelTurn::Flat => (lx + past, ly - 4),
+        // A pill is level too, and centred on `label_at`.
+        crate::layout::LabelTurn::Pill => (lx + past, ly),
+        crate::layout::LabelTurn::Up => (lx - 4, ly - past),
     }
 }
 
@@ -1213,7 +1214,21 @@ fn edge(e: &PlacedEdge, vs: &[Vertical<'_>]) -> String {
     };
     parts.push(head(e.arrow, dir, ex, ey, c));
     parts.push(cardinalities(e, dir));
-    if !e.label.is_empty() {
+    if !e.label.is_empty() && e.label_turn == crate::layout::LabelTurn::Pill {
+        // Centred on `label_at`, the theme's padding on every side of the 11 px text.
+        let (lx, ly) = e.label_at;
+        let pad = crate::layout::FrameTheme::DEFAULT.label_pad;
+        let tall = crate::layout::FrameTheme::DEFAULT.pill_h();
+        let wide = metrics::width(&e.label, 11, false) + 2 * pad;
+        parts.push(format!(
+            r##"<g class="pill"><rect x="{x}" y="{y}" width="{wide}" height="{tall}" rx="{r}" fill="#FFFFFF" stroke="{c}" stroke-width="1.2"{d}/>{t}</g>"##,
+            x = lx - wide / 2,
+            y = ly - tall / 2,
+            r = tall / 2,
+            d = dash(dotted),
+            t = text(lx, ly + 4, 11, "400", &e.label, r##" text-anchor="middle" fill="#24292F""##),
+        ));
+    } else if !e.label.is_empty() {
         let (lx, ly) = e.label_at;
         let w = metrics::width(&e.label, 11, false) + 12;
         let turn = if e.label_turn == crate::layout::LabelTurn::Flat {

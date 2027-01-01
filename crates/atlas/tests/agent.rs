@@ -377,6 +377,24 @@ fn cli_diff_prints_json_and_renders_only_changed_views() {
     assert!(String::from_utf8_lossy(&bad.stderr).contains("`nope` is not a commit"));
 }
 
+#[test]
+fn diff_load_rev_fails_when_revision_lacks_workspace() {
+    let repo = tempfile::tempdir().unwrap();
+    git(repo.path(), &["init", "-q"]);
+    fs::write(repo.path().join("README.md"), "hello\n").unwrap();
+    git(repo.path(), &["add", "-A"]);
+    git(repo.path(), &["commit", "-q", "-m", "empty"]);
+    git(repo.path(), &["tag", "empty"]);
+
+    let dir = repo.path().join("docs/atlas");
+    fs::create_dir_all(&dir).unwrap();
+    let err = diff::load_rev(&dir, "empty").unwrap_err();
+    assert!(
+        err.contains("has no atlas workspace at revision `empty`"),
+        "{err}"
+    );
+}
+
 /// Two contexts: `core` owns `src` and `scripts/*.py`, `web` owns `src/web` and the crate `crates/web-core`;
 /// `web` is downstream of `core`.
 const CONTEXT_FILES: [(&str, &str); 5] = [

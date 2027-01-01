@@ -57,8 +57,8 @@ and `CREATE TABLE` statements; a repo with none of these needs a model written b
 
 ```bash
 evocaslab-atlas init                             # writes docs/atlas
-evocaslab-atlas check                            # exit 1 when the model and the code disagree
-evocaslab-atlas render overview -o overview.svg  # draws the view docs/atlas/views/overview.yaml
+evocaslab-atlas check                            # exit 1: model and code disagree; 2: could not check
+evocaslab-atlas render overview --format svg -o overview.svg  # draws the view docs/atlas/views/overview.yaml
 ```
 
 For a Compose file with the services `api` and `db`, `check` prints:
@@ -80,6 +80,7 @@ a slide or `--wrap 9:16` for a phone.
 
 + [Format](docs/format.md): the `atlas/0` model and the CLI (`validate`, `check-tags`, `check`, `init`, `query`, `summary`, `diff`, `render`, `export mermaid|plantuml|likec4|diagram`, `agent-help`).
 + [Words: model vs renderer](docs/boundaries.md): what each shared word means in each context.
++ [Why atlas](WHY.md): other tools and when to pick one instead.
 + [Architecture](docs/architecture.md) and [user stories](docs/user-stories.md): the parts and who uses them.
 + [Branding](branding/README.md): node-map mark, animated mark, colours, type; [brand book](docs/brand.md) and [brand.yaml](branding/brand.yaml).
 + [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md). CI runs the gate on every pull request:
@@ -141,6 +142,7 @@ or renamed key raises it). The three checks list their findings in it as `diagno
 | Check a rendered page's accessibility without a browser (language, headings, ids, names of controls) | `scripts/page_a11y.py view.html` | `uv` |
 | Tag a release (`push` publishes it) | `just release <version> [push]` | `just`, `git`, the gate's tools |
 | Rebuild the page's layout engine after a change in `crates/diagram-wasm` | `just wasm-build` | `wasm-opt` (binaryen) |
+| The same on a machine that may not compile this repo: a GitHub runner builds the pushed branch | `just wasm-hosted`, then commit the two files | `gh` |
 | Count the layout's instructions ([crates/speed](crates/speed/README.md)) | `cargo bench -p evocaslab-atlas-speed --bench layout` | `valgrind`, `gungraun-runner` |
 
 The `diagrams` hook redraws the timeline SVG when its model changes; after a renderer change, `cargo test` fails until

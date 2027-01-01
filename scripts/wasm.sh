@@ -4,6 +4,8 @@
 # Usage:
 #   scripts/wasm.sh build         build the module (profile `wasm`), run wasm-opt when it is on PATH, copy it to
 #                                 the assets folder and rewrite the fingerprint beside it
+#   scripts/wasm.sh hosted        build the pushed branch on a GitHub runner (.github/workflows/wasm.yml) and copy the
+#                                 module and its fingerprint back; needs `gh`, commits nothing
 #   scripts/wasm.sh check         fast gate: compare the fingerprint of the sources with the recorded one (exit 1 when stale)
 #   scripts/wasm.sh fingerprint   print the fingerprint of the sources
 #   scripts/wasm.sh inputs        list the files the fingerprint covers
@@ -107,6 +109,35 @@ build)
     write_stamp
     echo "wasm.sh: ${asset} $(wc -c <"${asset}" | tr -d ' ') bytes, fingerprint $(recorded)"
     ;;
+hosted)
+    branch="$(git branch --show-current)"
+    head="$(git rev-parse HEAD)"
+    if [[ -z "${branch}" || "$(git ls-remote origin "refs/heads/${branch}" | cut -f1)" != "${head}" ]]; then
+        echo "wasm.sh: push the branch first: the runner builds origin's copy of it" >&2
+        exit 1
+    fi
+    nonce="$$-$(date +%s)"
+    gh workflow run wasm.yml --ref "${branch}" -f "nonce=${nonce}"
+    run=""
+    for _ in $(seq 20); do
+        run="$(gh run list --workflow wasm.yml --branch "${branch}" --limit 10 --json databaseId,displayTitle \
+            --jq "map(select(.displayTitle | endswith(\"${nonce}\"))) | .[0].databaseId // empty")"
+        [[ -n "${run}" ]] && break
+        sleep 3
+    done
+    if [[ -z "${run}" ]]; then
+        echo "wasm.sh: the dispatched run did not show up; see: gh run list --workflow wasm.yml" >&2
+        exit 1
+    fi
+    gh run watch "${run}" --exit-status >/dev/null
+    out="$(mktemp -d)"
+    trap 'rm -rf "${out}"' EXIT
+    gh run download "${run}" --name diagram-wasm --dir "${out}"
+    cp "${out}/diagram.wasm" "${asset}"
+    cp "${out}/diagram.fingerprint" "${stamp}"
+    "$0" check
+    echo "wasm.sh: ${asset} from run ${run}, fingerprint $(recorded); commit both files"
+    ;;
 check)
     now="$(fingerprint)"
     if [[ "$(recorded)" != "${now}" ]]; then
@@ -118,7 +149,7 @@ fingerprint) fingerprint ;;
 inputs) inputs ;;
 write) write_stamp ;;
 *)
-    sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
     ;;
 esac

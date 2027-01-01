@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Diagram: an opt-in `orientation: by-group` (also `render --orientation by-group`) draws each top-level container
+  as one frame, the frames left to right in the order of their lines. Every line is routed around the boxes, return
+  lines run on nested lanes under the frames, labels lie level on pills with 6 px padding that touch no box, and the
+  spacing is set in one place, `layout::FrameTheme`. `Orientation::ByGroup` and `LabelTurn::Pill` are new. It is a
+  separate picture from the model key `layout: by-group`, and other layouts are unchanged.
 - A composite GitHub action (`uses: evocaslab/atlas@<sha>`): downloads the release binary, verifies its attestation and
   runs `check`.
 - An `atlas-check` hook for prek and pre-commit (`.pre-commit-hooks.yaml`): runs the installed `evocaslab-atlas check`.
@@ -15,6 +20,9 @@ All notable changes to this project are documented here. The format follows
   `Model::auto_colours` are new; code that builds a `Model` by hand sets the new field.
 
 ### Changed
+- `evocaslab-atlas` exits 2, not 1, when it could not check: `atlas.yaml`, a `--repo-root`, `--services` or `--page`
+  file or the `init` repo is missing or unreadable. Findings stay 1. A `--repo-root` or `--services` that does not
+  exist is now refused, where `check` judged without it.
 - YAML parse errors are worded by the new parser version (`serde-saphyr` 3.1): for example, the list of expected fields
   now puts each name in backticks.
 - `check` and `check-tags` report `dangling-path` for a `paths:` glob that matches no file, not only for a missing
@@ -26,7 +34,8 @@ All notable changes to this project are documented here. The format follows
 - Library: `layout::Layout` has a `view_id` field.
 
 ### Fixed
-- The messages of `init`, `validate` and the exports name the command as it is installed, `evocaslab-atlas`.
+- The messages of `init`, `validate`, `context-map`, `failures` and the exports name the command as it is installed,
+  `evocaslab-atlas`.
 - `context-map --write` and `failures --write` replace the page in one step, so a crash or a full disk no longer
   leaves a hand-written page half written. A read-only page is refused.
 - A missing `atlas.yaml` says to run `evocaslab-atlas init`; `--help` ends with an example.
@@ -46,6 +55,7 @@ All notable changes to this project are documented here. The format follows
 - The HTML page has a main landmark and a heading, and screen readers get a name in English or Ukrainian for the undo,
   redo, layout-warnings and canvas-language buttons. Keyboard focus on buttons and fields is an outline, which stays
   visible in forced-colours mode.
+- The link name and link URL inputs in the HTML attachment editor carry accessible names in English and Ukrainian.
 
 ## [0.2.0] - 2026-12-24
 

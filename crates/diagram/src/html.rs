@@ -376,7 +376,7 @@ function editor(k,i){const bucket=i.kind==="Container"?"groups":i.kind==="Source
  if(bucket==="nodes"){const at=el("div",undefined,"fld");at.append(el("span","Attachments"));
   const f=el("input");f.type="file";f.multiple=true;f.setAttribute("aria-label","Add a file");
   f.onchange=()=>[...f.files].forEach(file=>attachFile(bucket,k,i,file,TA?TA.value:""));
-  const n=el("input");n.type="text";n.placeholder="link name";const u=el("input");u.type="url";u.placeholder="https://…";
+  const n=el("input");n.type="text";n.placeholder="link name";n.setAttribute("aria-label","Link name");const u=el("input");u.type="url";u.placeholder="https://…";u.setAttribute("aria-label","Link URL");
   const ab=el("button","Add a link");ab.type="button";ab.onclick=()=>{if(!n.value||!/^https?:\/\//.test(u.value)){note("A name and an http(s) address are required");return}
    addAtt(bucket,k,{name:n.value,url:u.value,detail:""});(i.attachments=i.attachments||[]).push({name:n.value,href:u.value,link:true});show(k)};
   const ta=el("textarea");ta.rows=4;ta.placeholder="long text (alone, or a caption for a file or an image)";ta.setAttribute("aria-label","Long attachment text");
@@ -1127,6 +1127,7 @@ fn page_state_consts(layout: &Layout) -> String {
         crate::layout::Orientation::Bands => "bands",
         crate::layout::Orientation::Columns => "columns",
         crate::layout::Orientation::Layers => "layers",
+        crate::layout::Orientation::ByGroup => "by-group",
     };
     let warn = serde_json::to_string(&layout.warnings)
         .unwrap_or_else(|_| "[]".to_owned())

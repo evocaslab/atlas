@@ -39,7 +39,13 @@ fn table_lists_failure_elements_in_id_order() {
 #[test]
 fn write_replaces_the_block_and_check_notices_drift() {
     let w = ws();
-    assert_eq!(failures::check_doc(&w, "p.md", PAGE).len(), 1);
+    let drift = failures::check_doc(&w, "p.md", PAGE);
+    assert_eq!(drift.len(), 1);
+    let message = &drift[0].message;
+    assert!(
+        message.contains("`evocaslab-atlas failures <workspace> --page <file> --write`"),
+        "{message}"
+    );
     let fresh = failures::write_doc(&w, PAGE).unwrap();
     assert!(fresh.starts_with("intro\n<!-- atlas:failures begin -->\n\n| Where"));
     assert!(fresh.ends_with("<!-- atlas:failures end -->\noutro\n"));

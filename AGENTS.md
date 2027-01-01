@@ -8,6 +8,8 @@ Seed repo for the architecture-model tool (name `atlas` for now, R-2611251529-8a
   `expect` outside tests, `#[expect]` with a reason instead of `#[allow]`, every public item documented.
 - Gate: `just q-check` (prek: fmt, clippy `-D warnings`, test, doc, wasm fingerprint, needs). A change to the wasm
   crate's sources needs `just wasm-build` and the new `crates/diagram/assets/diagram.wasm` in the same commit.
+  Where a local build is refused: commit and push the sources with `just repos-commit` in HQ, then `just wasm-hosted`
+  (`wasm.yml` builds them on a runner) and commit the two files it brings back.
 - Test fixtures are synthetic (a made-up library, bookshop and shop); never copy a real project's model, schema or
   names into `tests/`.
 - Recipes: `<prefix>-<action>` with a group and one comment line ([HQ just-task-runner](https://hq.evocaslab.com/id/P-wndaf/just-task-runner)).

@@ -83,7 +83,7 @@
 "The source of this data is not known yet. It needs to be found out.":"Для цих даних джерело поки невідоме. Потрібно з'ясувати.",
 "normal":"звичайна","solid":"суцільна","dashed":"штрихова","dotted":"крапкова","Could not compare: no picture":"Не вдалося порівняти: немає малюнка",
 "Could not redraw; the offset appears once the edits are saved.":"Перемалювати не вдалося; зсув з’явиться після збереження правок.",
-"Normal view":"Звичайний вигляд","Turn editing off first":"Спершу вимкніть редагування"};
+"Normal view":"Звичайний вигляд","Turn editing off first":"Спершу вимкніть редагування","Link name":"Назва посилання","Link URL":"Адреса посилання"};
 /* pieces glued to names, numbers and file names; replaced inside a longer text (longest first) */
 const UKF=[
 /* written in English since the source flip */

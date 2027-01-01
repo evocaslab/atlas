@@ -476,8 +476,8 @@ fn the_cli_checks_and_writes_the_page() {
         String::from_utf8_lossy(&stale.stderr)
     );
     assert!(
-        said.contains("--page <file> --write"),
-        "hint must name --page and --write: {said}"
+        said.contains("`evocaslab-atlas context-map <workspace> --page <file> --write`"),
+        "hint must name the installed program and flags: {said}"
     );
     assert!(
         atlas(&["context-map", m, "--page", p, "--write"])
