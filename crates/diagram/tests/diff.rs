@@ -165,10 +165,8 @@ edges:
 
 /// [`SMALL`] with these lines from `d` to `o`.
 fn with_lines(lines: &[&str]) -> Model {
-    let list: String = lines
-        .iter()
-        .map(|l| format!("  - {{from: d, to: o, {l}}}\n"))
-        .collect();
+    let list = lines.join("}\n  - {from: d, to: o, ");
+    let list = format!("  - {{from: d, to: o, {list}}}\n");
     parse(&SMALL.replace("  - {from: d, to: o, label: \"x\"}\n", &list))
 }
 
