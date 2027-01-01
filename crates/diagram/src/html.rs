@@ -782,7 +782,7 @@ const save=(blob,name)=>{const a=document.createElement("a");a.href=URL.createOb
 const base=()=>(document.title||"diagram").replace(/[^\w\u0400-\u04FF-]+/g,"_");
 $("xs").onclick=()=>save(new Blob([svgText()],{type:"image/svg+xml"}),base()+".svg");
 $("xp").onclick=()=>{const img=new Image(),k=Math.min(+$("xk").value||2,16000/Math.max(vb().width,vb().height));img.onload=()=>{const c=document.createElement("canvas");c.width=Math.round(vb().width*k);c.height=Math.round(vb().height*k);window.pngSize=[c.width,c.height];c.getContext("2d").drawImage(img,0,0,c.width,c.height);c.toBlob(b=>save(b,base()+".png"))};img.setAttribute("src","data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svgText()))};
-const mp=document.createElement("div");mp.id="mp";mp.hidden=true;const mi=new Image(),mv=document.createElement("div");mp.append(mi,mv);document.body.append(mp);
+const mp=document.createElement("div");mp.id="mp";mp.hidden=true;const mi=new Image();mi.alt="Diagram minimap";const mv=document.createElement("div");mp.append(mi,mv);document.body.append(mp);
 const mapDraw=()=>{if(mp.hidden)return;const ar=vb().width/vb().height,h=Math.min(innerHeight*.5,220/ar);mp.style.height=h+"px";mp.style.width=h*ar+"px";mi.setAttribute("src","data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svgText()));mapView()};
 const mapView=()=>{if(mp.hidden)return;const w=mp.clientWidth,k=w/(vb().width*Z),r=V.getBoundingClientRect(),dr=d.getBoundingClientRect();
  mv.style.left=Math.max(0,(dr.left-r.left)*k)+"px";mv.style.top=Math.max(0,(dr.top-r.top)*k)+"px";mv.style.width=Math.min(w,dr.width*k)+"px";mv.style.height=Math.min(mp.clientHeight,dr.height*k)+"px"};
