@@ -59,7 +59,7 @@ pub(crate) fn chart(
 /// The picture in a page of its own that scales to a narrow screen.
 pub(crate) fn page(title: &str, svg: &str) -> String {
     format!(
-        "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{}</title><style>body{{margin:0}}svg{{max-width:100%;height:auto}}</style></head><body>\n{svg}</body></html>\n",
+        "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{}</title><style>body{{margin:0}}svg{{max-width:100%;height:auto}}</style></head><body>\n{svg}</body></html>\n",
         esc(title)
     )
 }

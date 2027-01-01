@@ -261,7 +261,7 @@ function show(k){const i=I[k];if(!i)return;P.classList.remove("min");P.textConte
  {const g=glos([i.label,i.detail,...(i.parts||[]).map(p=>p.name+" "+(p.detail||""))].join("\n"));if(g.length&&k!=="_model")P.append(row("Abbreviations",g.map(e=>el("span",e.term+" — "+e.full+(e.detail?". "+e.detail:""),"gl"))))}
  if(k==="_model"&&ED&&SERVER)P.append(kindsPanel());
  if(k==="_model"){const L=(I._model.glossary||[]);const em=ED&&SERVER;if(L.length||em){const d=el("div",undefined,"links");d.append(el("b","Glossary ("+L.length+")"));[...L].sort((a,b)=>a.term.localeCompare(b.term,"uk")).forEach(e=>{const r=el("div",undefined,"glr");r.append(el("b",e.term)," — "+e.full);if(e.detail)r.append(el("div",e.detail,"detail"));
-   if(em){const eb=el("button","✎","lnk");eb.type="button";eb.title="Edit the term";eb.onclick=()=>termForm(e);const db=el("button","✕","lnk danger");db.type="button";db.title="Delete the term from the YAML";db.onclick=async()=>{if(await ask("Delete «"+e.term+"» from the glossary in the YAML?","Delete"))patch({op:"glossary_delete",term:e.term})};r.append(" ",eb," ",db)}
+   if(em){const eb=el("button","✎","lnk");eb.type="button";eb.title="Edit the term";eb.setAttribute("aria-label",eb.title);eb.onclick=()=>termForm(e);const db=el("button","✕","lnk danger");db.type="button";db.title="Delete the term from the YAML";db.setAttribute("aria-label",db.title);db.onclick=async()=>{if(await ask("Delete «"+e.term+"» from the glossary in the YAML?","Delete"))patch({op:"glossary_delete",term:e.term})};r.append(" ",eb," ",db)}
    d.append(r)});
    if(em){const ab=el("button","+ Term","lnk");ab.type="button";ab.onclick=()=>termForm();d.append(ab)}P.append(d)}}
  if(i.members&&i.members.length)P.append(row("What is inside",[el("span",i.members.join(", "))]));
@@ -618,7 +618,7 @@ const save=(blob,name)=>{const a=document.createElement("a");a.href=URL.createOb
 const base=()=>(document.title||"diagram").replace(/[^\w\u0400-\u04FF-]+/g,"_");
 $("xs").onclick=()=>save(new Blob([svgText()],{type:"image/svg+xml"}),base()+".svg");
 $("xp").onclick=()=>{const img=new Image(),k=Math.min(+$("xk").value||2,16000/Math.max(vb().width,vb().height));img.onload=()=>{const c=document.createElement("canvas");c.width=Math.round(vb().width*k);c.height=Math.round(vb().height*k);window.pngSize=[c.width,c.height];c.getContext("2d").drawImage(img,0,0,c.width,c.height);c.toBlob(b=>save(b,base()+".png"))};img.setAttribute("src","data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svgText()))};
-const mp=document.createElement("div");mp.id="mp";mp.hidden=true;const mi=new Image(),mv=document.createElement("div");mp.append(mi,mv);document.body.append(mp);
+const mp=document.createElement("div");mp.id="mp";mp.hidden=true;const mi=new Image(),mv=document.createElement("div");mi.alt="Diagram minimap";mp.append(mi,mv);document.body.append(mp);
 const mapDraw=()=>{if(mp.hidden)return;const ar=vb().width/vb().height,h=Math.min(innerHeight*.5,220/ar);mp.style.height=h+"px";mp.style.width=h*ar+"px";mi.setAttribute("src","data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svgText()));mapView()};
 const mapView=()=>{if(mp.hidden)return;const w=mp.clientWidth,k=w/(vb().width*Z),r=V.getBoundingClientRect(),dr=d.getBoundingClientRect();
  mv.style.left=Math.max(0,(dr.left-r.left)*k)+"px";mv.style.top=Math.max(0,(dr.top-r.top)*k)+"px";mv.style.width=Math.min(w,dr.width*k)+"px";mv.style.height=Math.min(mp.clientHeight,dr.height*k)+"px"};
