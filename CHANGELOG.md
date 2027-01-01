@@ -17,6 +17,8 @@ All notable changes to this project are documented here. The format follows
   page, including the model embedded for re-layout. Such a page no longer carries unmerged edits.
 - Diagram: editing a model no longer corrupts the YAML when the last entry spans several lines, a section is written
   `[]`, or the model's `attachments:` is a block list (now refused).
+- Diagram: removing an attachment or changing a part of a node written over several lines now works; a `file:`
+  attachment over 4 MB is refused at load; after a redraw the fold button keeps its label.
 - Diagram: `members` on a `kind: source` node is an error instead of being dropped.
 - `validate` reports a parent cycle only at its members, and a bad relation id also when an end is imported.
 - `walk --answers` prefers the answer given for the whole id; flow views no longer draw a lane's element as a box;

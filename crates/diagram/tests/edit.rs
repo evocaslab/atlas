@@ -177,6 +177,24 @@ fn a_moved_box_is_saved_into_the_yaml_and_moving_it_back_removes_it() {
     assert_eq!(std::fs::read_to_string(&path).unwrap(), M);
 }
 
+/// A `file:` attachment over the 4 MB limit is refused at load, not embedded in the page.
+#[test]
+fn an_attached_file_over_the_limit_is_refused_at_load() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("m.yaml");
+    let yaml = "title: \"T\"\nnodes:\n  - {id: p, kind: program, role: output, label: \"P\", attachments: [{name: \"big\", file: \"big.bin\"}]}\n";
+    std::fs::write(&path, yaml).unwrap();
+    let limit = evocaslab_atlas_diagram::model::MAX_ATTACHMENT;
+    std::fs::write(dir.path().join("big.bin"), vec![0_u8; limit]).unwrap();
+    Model::load(&path).unwrap();
+    std::fs::write(dir.path().join("big.bin"), vec![0_u8; limit + 1]).unwrap();
+    let err = Model::load(&path).unwrap_err().to_string();
+    assert!(
+        err.contains("larger than 4 MB") && err.contains("`url`"),
+        "{err}"
+    );
+}
+
 /// A model with an old edits file renders the same after `merge_legacy` as before it.
 #[test]
 fn merging_a_legacy_edits_file_keeps_the_render_identical() {
