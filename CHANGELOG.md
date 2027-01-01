@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format follows
   point, no longer run on top of other lines.
 - Diagram `bands` layout: room for the arrow head above a wrapped row, and the folder icon on a container without one.
 - Diagram page: the panel lists members once, and the keyboard follows a trunk with several targets.
+- Diagram `diff`: several lines between the same two boxes are compared one by one (`a>b`, `a>b#2`), a removed source
+  of a box that stays is drawn, and `--git-rev` no longer fails when a file the old model used has been deleted.
 - `query` and `summary` refuse a workspace with errors and print them, instead of answering from a partly loaded model.
 - Diagram: folding a container with a collector box inside keeps the source lines.
 - `docs/format.md` says that flow arrows of a kind without a meaning are grey.
