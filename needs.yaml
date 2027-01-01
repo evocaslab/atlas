@@ -21,7 +21,10 @@ needs:
      why: "licence, advisory and source checks of the dependencies", check: command, fix: "cargo install --locked cargo-deny"}
   - {kind: tool, name: valgrind, contexts: [develop, ci], level: optional, fallback: "run crates/speed/run-in-container.sh in a container",
      why: "counts instructions for the benchmarks in crates/speed", check: command, fix: install valgrind}
-  - {kind: tool, name: gungraun-runner, contexts: [develop, ci], level: optional, fallback: "run crates/speed/run-in-container.sh in a container",
+  - {kind: package, apt: [valgrind, libc6-dbg],contexts: [develop, ci], os: [linux], level: optional,
+     fallback: "run crates/speed/run-in-container.sh in a container",
+     why: "valgrind reads the C library's debug symbols in the benchmarks in crates/speed", check: package}
+  - {kind: tool, name: gungraun-runner,contexts: [develop, ci], level: optional, fallback: "run crates/speed/run-in-container.sh in a container",
      why: "runs the benchmarks in crates/speed; same version as gungraun", check: command, pinned_by: Cargo.lock,
      fix: "cargo install --locked --version 0.20.1 gungraun-runner"}
   - {kind: tool, name: gh, contexts: [develop], level: optional, fallback: "use the GitHub web UI",

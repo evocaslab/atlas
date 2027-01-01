@@ -163,6 +163,7 @@ Generated from `needs.yaml` (`needs render`).
 | `wasm-opt` (tool) | develop | optional | shrinks the layout engine in just wasm-build (binaryen) |
 | `cargo-deny` (tool) | develop, ci | optional | licence, advisory and source checks of the dependencies |
 | `valgrind` (tool) | develop, ci | optional | counts instructions for the benchmarks in crates/speed |
+| `valgrind,libc6-dbg` (package) | develop, ci [linux] | optional | valgrind reads the C library's debug symbols in the benchmarks in crates/speed |
 | `gungraun-runner` (tool) | develop, ci | optional | runs the benchmarks in crates/speed; same version as gungraun |
 | `gh` (tool) | develop | optional | issues and pull requests |
 | `claude` (tool) | develop | optional | Claude Code is the agent that works in this repo |
