@@ -627,7 +627,8 @@ fn merged(group: &[&FlowEdge]) -> Option<FlowEdge> {
 
 /// The whole chart, in one row or cut into several.
 fn layout_chart(chart: &FlowChart, t: &Tree) -> Drawing {
-    let mut drawing = arrange(chart, t);
+    let drawing = arrange(chart, t);
+    let _ = Drawing::renumber;
     drawing
 }
 

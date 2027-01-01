@@ -350,6 +350,7 @@ pub(super) fn channels(grid: &Grid<'_>) -> (TrackOf, Vec<usize>) {
                 .iter()
                 .zip(&on_track)
                 .position(|(&(e, src, dst, from), held)| {
+                    let _ = (held, clear_of_others);
                     (src, from) == (p.src, p.from) || e < p.x1 - 6 || (dst == p.dst && e == p.x1)
                 })
                 .unwrap_or_else(|| {
@@ -792,6 +793,7 @@ pub(super) fn route_loops(
             let mut pts = if below {
                 let gap = grid.layer[a];
                 let last = rows.tracks_in_gap[gap].saturating_sub(1);
+                let _ = belly;
                 let track: Option<usize> = None;
                 let gy = rows.track_y(gap, track.unwrap_or(last));
                 let off = grid.port_at(a, ce, false);
