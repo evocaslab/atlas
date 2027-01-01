@@ -358,3 +358,39 @@ console.log([move,ag].map(s=>s.kids.map(o=>o.value).join(",")).join("|"))"#
     };
     assert_eq!(out, ",-,g|,g");
 }
+
+/// Both rules have the same specificity: the one that keeps a path lit has to come after the one that dims.
+#[test]
+fn path_mode_keeps_the_path_lit() {
+    let p = page(STRUCTURE);
+    let dim = p.find("svg.sq .group{opacity:.15}").unwrap();
+    let lit = p.find("svg.sq .sqk{opacity:1}").unwrap();
+    assert!(lit > dim);
+}
+
+#[test]
+fn the_wasm_load_keeps_the_layout_button_of_a_one_layout_model_hidden() {
+    let p = page(STRUCTURE);
+    assert!(p.contains(r#"$("ob").hidden=!!(I._model&&I._model.oneLayout);"#));
+    assert!(!p.contains(r#"$("ob").hidden=false"#));
+}
+
+/// Turning editing on redraws what the panel shows: an element, the model or a line.
+#[test]
+fn the_edit_button_redraws_the_open_panel() {
+    let p = page(STRUCTURE);
+    let click = between(&p, r#"$("fe").onclick="#, "function saved(){");
+    let script = format!(
+        r#"const fields={{}},$=k=>fields[k]||(fields[k]={{setAttribute(){{}}}}),V={{classList:{{toggle(){{}}}}}},I={{t:1,_model:1}};
+const out=[],show=k=>out.push("show "+k),showEdge=e=>out.push("line "+e),P={{dataset:{{}}}};let ED=false,HID="t",EP=null;
+{click}
+P.dataset.k="_model";fields.fe.onclick();
+delete P.dataset.k;EP="a-b";fields.fe.onclick();
+EP=null;fields.fe.onclick();
+console.log(out.join("|"))"#
+    );
+    let Some(out) = node_eval(&script) else {
+        return;
+    };
+    assert_eq!(out, "show _model|line a-b");
+}

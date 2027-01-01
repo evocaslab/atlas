@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::load::{Code, Doc, Finding, Workspace};
 use crate::model::{Direction, FORMAT, MAX_CORNER_RADIUS, Pick, View, ViewStyle};
-use crate::query::{Index, Predicate, is_valid_id};
+use crate::query::{Index, Predicate, has_id_characters, is_valid_id};
 
 /// The `<name>` of `elements/<name>.yaml`, from a path like `elements/x.yaml`.
 fn stem(file: &str) -> &str {
@@ -251,7 +251,7 @@ fn relations(ws: &Workspace, end: &RefCheck<'_>, out: &mut Vec<Finding>) {
             let verb =
                 v.id.strip_prefix(&format!("{}--", v.from))
                     .and_then(|rest| rest.strip_suffix(&format!("--{}", v.to)));
-            if verb.is_none_or(|x| !is_valid_id(x)) {
+            if verb.is_none_or(|x| !has_id_characters(x)) {
                 out.push(Finding::error(
                     Code::RelationId,
                     &r.file,
@@ -662,7 +662,10 @@ fn missing_languages(ws: &Workspace, index: &Index<'_>, out: &mut Vec<Finding>) 
         let members = index.view_members(&v.value.include, &v.value.exclude);
         for e in &ws.elements {
             let el = &e.value;
-            if !members.contains(el.id.as_str()) {
+            // a timeline also draws the elements its steps name
+            if !members.contains(el.id.as_str())
+                && !v.value.steps.iter().any(|s| s.element == el.id)
+            {
                 continue;
             }
             if seen_elements.insert(el.id.as_str()) {
@@ -708,6 +711,9 @@ fn missing_languages(ws: &Workspace, index: &Index<'_>, out: &mut Vec<Finding>) 
                 }
                 if rel.action.is_some() && !rel.action_labels.contains_key(*l) {
                     note(&r.file, l, "action".to_owned());
+                }
+                if rel.description.is_some() && !rel.description_labels.contains_key(*l) {
+                    note(&r.file, l, "description".to_owned());
                 }
             }
         }

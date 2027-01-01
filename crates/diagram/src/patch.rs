@@ -876,7 +876,9 @@ fn flatten(
             let indent = *entry_indent.get_or_insert_with(|| indent_of(line));
             let mut end = at + 1;
             while end < lines.len()
-                && (lines[end].trim().is_empty() || indent_of(&lines[end]) > indent)
+                && (lines[end].trim().is_empty()
+                    || lines[end].trim_start().starts_with('#')
+                    || indent_of(&lines[end]) > indent)
             {
                 end += 1;
             }
@@ -983,7 +985,8 @@ fn glossary_op(lines: &mut Vec<String>, op: &Op) -> Result<(), RenderError> {
             if new_term != term && find_term(lines, new_term).is_some() {
                 return Err(bad(format!("`{new_term}` is already in the glossary")));
             }
-            lines[i] = glossary_line(new_term, full, detail)?;
+            let entry = glossary_line(new_term, full, detail)?;
+            lines[i] = format!("{}{}", " ".repeat(indent_of(&lines[i])), entry.trim_start());
         }
         Op::GlossaryDelete { term } => {
             let i = find_term(lines, term)

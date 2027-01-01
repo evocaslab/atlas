@@ -345,17 +345,7 @@ fn file_refs(
                     hits.insert(o);
                 }
             }
-            let t = line.trim_start();
-            let module = t
-                .strip_prefix("import ")
-                .or_else(|| t.strip_prefix("from "))
-                .and_then(|r| {
-                    r.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-                        .next()
-                });
-            if let Some(&o) = module.and_then(|m| stems.get(m)) {
-                hits.insert(o);
-            }
+            hits.extend(imported(line).filter_map(|m| stems.get(m)));
             for o in hits.into_iter().filter(|&o| o != mine) {
                 found
                     .entry((mine, o))
@@ -364,6 +354,28 @@ fn file_refs(
             }
         }
     }
+}
+
+/// The names a Python import line refers to: each dotted segment of the module and of each listed name.
+fn imported(line: &str) -> impl Iterator<Item = &str> {
+    let t = line.trim_start();
+    let (module, list) = if let Some(rest) = t.strip_prefix("import ") {
+        ("", rest)
+    } else if let Some(rest) = t.strip_prefix("from ") {
+        rest.split_once(" import ")
+            .unwrap_or_else(|| (rest.split_whitespace().next().unwrap_or(""), ""))
+    } else {
+        ("", "")
+    };
+    let list = list.split('#').next().unwrap_or("");
+    std::iter::once(module.trim())
+        .chain(list.split(',').filter_map(|name| {
+            // `as` and what follows it is the local name.
+            name.trim_start_matches([' ', '('])
+                .split([' ', ')', ';'])
+                .next()
+        }))
+        .flat_map(|name| name.split('.'))
 }
 
 /// Runs of `[A-Za-z0-9_.-]` in a line with their byte offsets.
@@ -532,5 +544,38 @@ mod tests {
         assert_eq!(inside(root, "../other/Cargo.toml"), None);
         assert_eq!(inside(root, "crates/../../etc/passwd"), None);
         assert_eq!(inside(root, "/etc/passwd"), None);
+    }
+
+    #[test]
+    fn every_imported_module_and_name_is_a_reference() {
+        let dir = tempfile::tempdir().unwrap();
+        let put = |name: &str, text: &str| {
+            let path = dir.path().join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        put("till/ledger_store.py", "");
+        put(
+            "shop/report.py",
+            "from pkg.ledger_store import total\nimport os, ledger_store as ls\nfrom pkg import (os, ledger_store)\n",
+        );
+        let element = |id: &str| {
+            (
+                format!("elements/{id}.yaml"),
+                format!("id: {id}\nkind: container\nname: {id}\ntags: [context]\npaths: [{id}]\n"),
+            )
+        };
+        let files = [
+            (
+                "atlas.yaml".to_owned(),
+                "format: atlas/0\nworkspace: w\ntitle: W\n".to_owned(),
+            ),
+            element("shop"),
+            element("till"),
+        ];
+        let (ws, _) = crate::load::load_texts(&files).unwrap();
+        let found = scan(&ws, dir.path());
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].total, 3, "{found:?}");
     }
 }
