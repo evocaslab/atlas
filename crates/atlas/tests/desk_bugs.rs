@@ -149,3 +149,30 @@ fn a_changed_workspace_line_style_changes_the_views_that_follow_it() {
         assert_eq!(diff::diff(&old, &new).changed_views, ["v"], "{changed}");
     }
 }
+
+/// A `lane:` may name an element the view does not include: the flow chart then needs a `lane-labels` text for it.
+#[test]
+fn a_lane_of_a_non_member_without_lane_labels_is_a_missing_translation() {
+    let w = ws(
+        "format: atlas/0\nworkspace: t\nlanguages: [en, uk]\n",
+        &[
+            (
+                "elements/desk.yaml",
+                "id: desk\nkind: component\nname: Desk\n",
+            ),
+            (
+                "elements/sort.yaml",
+                "id: sort\nkind: component\nname: Sort\nlane: desk\nlabels: {uk: Сорт}\n",
+            ),
+            (
+                "views/v.yaml",
+                "id: v\ntitle: V\nlabels: {uk: В}\ninclude: [\"id = sort\"]\nstyle: flow\n",
+            ),
+        ],
+    );
+    let messages = found(&w, Code::MissingTranslation);
+    assert!(
+        messages.iter().any(|m| m.contains("lane `desk`")),
+        "{messages:?}"
+    );
+}
