@@ -21,7 +21,7 @@ use crate::{RenderError, diff, edits, fold, layout, patch, select, svg, validate
 /// The largest request body the server reads (YAML or edits with embedded files).
 const MAX_BODY: usize = 24 * 1024 * 1024;
 /// The largest request head.
-const MAX_HEAD: usize = 64 * 1024;
+const MAX_HEAD: usize = 128 * 1024;
 
 /// What to serve.
 #[derive(Debug, Clone)]

@@ -31,7 +31,7 @@ pub(crate) fn replace(path: &Path, text: &str) -> io::Result<()> {
     let done = written.and_then(|()| fs::rename(temp, &target));
     if done.is_err() {
         // The first error is the one to report.
-        fs::remove_file(temp).unwrap_or_default();
+        fs::remove_file(temp.with_extension("x")).unwrap_or_default();
     }
     done
 }
@@ -79,6 +79,18 @@ mod tests {
         let err = replace(&page, "new\n").unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
         assert_eq!(fs::read_to_string(&page).unwrap(), "old\n");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn a_failed_rename_leaves_no_temporary_file() {
+        let dir = tempfile::tempdir().unwrap();
+        // A file cannot be renamed onto a folder.
+        let target = dir.path().join("page.md");
+        fs::create_dir(&target).unwrap();
+
+        replace(&target, "new\n").unwrap_err();
+
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
     }
 }

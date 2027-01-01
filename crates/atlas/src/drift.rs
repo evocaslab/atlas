@@ -533,4 +533,37 @@ mod tests {
         assert_eq!(inside(root, "crates/../../etc/passwd"), None);
         assert_eq!(inside(root, "/etc/passwd"), None);
     }
+
+    #[test]
+    fn every_imported_module_and_name_is_a_reference() {
+        let dir = tempfile::tempdir().unwrap();
+        let put = |name: &str, text: &str| {
+            let path = dir.path().join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        put("till/ledger_store.py", "");
+        put(
+            "shop/report.py",
+            "from pkg.ledger_store import total\nimport os, ledger_store as ls\nfrom pkg import (os, ledger_store)\n",
+        );
+        let element = |id: &str| {
+            (
+                format!("elements/{id}.yaml"),
+                format!("id: {id}\nkind: container\nname: {id}\ntags: [context]\npaths: [{id}]\n"),
+            )
+        };
+        let files = [
+            (
+                "atlas.yaml".to_owned(),
+                "format: atlas/0\nworkspace: w\ntitle: W\n".to_owned(),
+            ),
+            element("shop"),
+            element("till"),
+        ];
+        let (ws, _) = crate::load::load_texts(&files).unwrap();
+        let found = scan(&ws, dir.path());
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].total, 3, "{found:?}");
+    }
 }

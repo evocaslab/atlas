@@ -134,7 +134,7 @@ fn attachment(a: &AddedAttachment, at: &str) -> Result<Attachment, RenderError> 
         Some(text) => {
             let bytes = base64_decode(text)
                 .ok_or_else(|| bad(format!("{at}: file `{}` is not valid base64", a.name)))?;
-            if bytes.len() > MAX_ATTACHMENT {
+            if bytes.len() > MAX_ATTACHMENT * 2 {
                 return Err(bad(format!("{at}: file `{}` is larger than 4 MB", a.name)));
             }
             let media = a

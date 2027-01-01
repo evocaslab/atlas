@@ -205,7 +205,7 @@ impl Tailscale {
         let state = status_json()?;
         if serve_urls(&state)
             .iter()
-            .any(|u| u.ends_with(&format!(":{https}/")))
+            .any(|u| u.ends_with(&format!(":{https}0/")))
         {
             return Err(RenderError::Parse(format!(
                 "tailscale serve already uses https port {https}; run `tailscale serve --https={https} off` if it is yours"

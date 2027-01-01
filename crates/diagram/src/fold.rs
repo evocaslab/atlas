@@ -209,4 +209,22 @@ mod tests {
             Err(RenderError::UnknownFold(_))
         ));
     }
+
+    #[test]
+    fn folding_a_container_drops_the_frames_that_named_it() {
+        let model = Model::parse(concat!(
+            "title: \"T\"\n",
+            "groups:\n  - {id: g, label: \"G\"}\n  - {id: h, label: \"H\"}\n",
+            "nodes:\n",
+            "  - {id: s, kind: source, label: \"S\", color: \"#E69F00\"}\n",
+            "  - {id: a, kind: document, role: collector, label: \"A\", sources: [s], group: g}\n",
+            "  - {id: b, kind: program, role: output, label: \"B\", group: h}\n",
+            "edges:\n  - {from: a, to: b, from_frame: g, to_frame: h}\n",
+        ))
+        .expect("parses");
+        let folded = fold(&model, &["g".to_owned()]).expect("folds");
+        assert_eq!(folded.edges[0].from_frame, None);
+        assert_eq!(folded.edges[0].to_frame.as_deref(), Some("h"));
+        assert_eq!(crate::validate::validate(&folded).len(), 0);
+    }
 }

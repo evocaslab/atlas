@@ -248,3 +248,19 @@ fn edits_set_and_clear_the_arrow() {
             .is_err()
     );
 }
+
+/// A file sent by the page has the same 4 MB limit as one read from disk.
+#[test]
+fn an_uploaded_file_over_the_limit_is_refused() {
+    let add = |tail: &str| {
+        let data = format!("{}{tail}", "AAAA".repeat(1_398_101));
+        let json = format!(
+            r#"{{"nodes":{{"d":{{"add_attachments":[{{"name":"big.bin","data":"{data}"}}]}}}}}}"#
+        );
+        Edits::parse(&json).unwrap().apply(&mut model())
+    };
+    // 1 398 101 groups are one byte short of 4 MiB.
+    add("AA==").unwrap();
+    let err = add("AAA=").unwrap_err().to_string();
+    assert!(err.contains("larger than 4 MB"), "{err}");
+}
