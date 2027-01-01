@@ -26,6 +26,32 @@ fn found(ws: &Workspace, code: Code) -> Vec<String> {
 }
 
 #[test]
+fn an_element_file_that_cannot_be_read_is_an_error_and_the_rest_still_loads() {
+    let dir = tempfile::tempdir().unwrap();
+    let elements = dir.path().join("elements");
+    std::fs::create_dir(&elements).unwrap();
+    std::fs::write(dir.path().join("atlas.yaml"), MANIFEST).unwrap();
+    // Not UTF-8, so reading it as text fails.
+    std::fs::write(elements.join("bad.yaml"), [0xff, 0xfe]).unwrap();
+    std::fs::write(
+        elements.join("good.yaml"),
+        "id: good\nkind: component\nname: Good\n",
+    )
+    .unwrap();
+
+    let (w, findings) = load::load(dir.path()).unwrap();
+
+    let unreadable: Vec<&str> = findings
+        .iter()
+        .filter(|f| f.code == Code::UnreadableFile)
+        .map(|f| f.file.as_str())
+        .collect();
+    assert_eq!(unreadable, ["elements/bad.yaml"], "{findings:?}");
+    let loaded: Vec<&str> = w.elements.iter().map(|d| d.file.as_str()).collect();
+    assert_eq!(loaded, ["elements/good.yaml"]);
+}
+
+#[test]
 fn only_the_members_of_a_parent_cycle_are_their_own_ancestors() {
     let w = ws(
         MANIFEST,
