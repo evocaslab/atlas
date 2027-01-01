@@ -96,7 +96,7 @@ fn edits_work_on_a_list_written_at_column_0() {
 fn a_glossary_edit_keeps_the_indent_of_its_list() {
     for pad in ["", "    "] {
         let y = format!(
-            "title: \"T\"\nnodes:\n  - {{id: a, kind: program, role: output, label: \"A\"}}\nglossary:\n{pad}- {{term: AB, full: \"Old\"}}\n{pad}- {{term: CD, full: \"Other\"}}\n"
+            "title: \"T\"\nnodes:\n  - {{id: s, kind: source, label: \"S\", color: \"#E69F00\"}}\n  - {{id: a, kind: document, role: collector, label: \"A\", sources: [s]}}\nglossary:\n{pad}- {{term: AB, full: \"Old\"}}\n{pad}- {{term: CD, full: \"Other\"}}\n"
         );
         let json = r#"{"op":"glossary_set","term":"AB","new_term":"AB","full":"New"}"#;
         let out = apply(&y, &op(json)).unwrap();
