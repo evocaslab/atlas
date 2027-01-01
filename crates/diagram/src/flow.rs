@@ -759,42 +759,41 @@ mod tests {
     }
 
     #[test]
-    fn an_arrow_to_a_wide_bar_does_not_go_back_through_its_diamond() {
-        // A join: the bar sits under the middle of its three sources, the diamond is the first of them.
-        let mut chart = FlowChart {
-            nodes: vec![
-                node("d", Shape::Decision),
-                node("a", Shape::Step),
-                node("b", Shape::Step),
-                node("f", Shape::Bar),
-            ],
-            edges: vec![
-                edge("d", "f", "yes"),
-                edge("a", "f", ""),
-                edge("b", "f", ""),
-            ],
-            ..FlowChart::default()
+    fn a_wide_bar_off_to_one_side_is_entered_from_below_the_diamond() {
+        let chart = FlowChart::default();
+        let g = Graph {
+            members: vec![0, 1],
+            shapes: vec![Shape::Decision, Shape::Bar],
+            is_note: vec![false; 2],
+            edges: vec![(0, 1, 0)],
+            anchor: vec![None; 2],
+            port_list: Vec::new(),
         };
-        // Ten branches make the bar reach far past the diamond.
-        for i in 0..10 {
-            let id = format!("s{i}");
-            chart.nodes.push(node(&id, Shape::Step));
-            chart.edges.push(edge("f", &id, ""));
-        }
-        let drawing = layout_chart(&chart, &tree(&chart));
-        let diamond = drawing.boxes.iter().find(|b| b.node == 0).expect("placed");
-        let (_, points) = drawing
-            .routes
-            .iter()
-            .zip(&drawing.route_edge)
-            .find_map(|(r, e)| (*e == Some(0)).then_some(r))
-            .expect("routed");
-        for &(x, y) in points {
-            assert!(
-                2 * (x - diamond.x).abs() >= diamond.w || 2 * (y - diamond.y).abs() >= diamond.h,
-                "({x},{y}) is inside the diamond: {points:?}"
-            );
-        }
+        let slot = |v, layer, w, x| Item {
+            real: Some(v),
+            layer,
+            w,
+            h: 40,
+            x,
+            lane: 0,
+        };
+        // The bar's centre is well to the right, but it reaches under the diamond.
+        let items = [slot(0, 0, 80, 0), slot(1, 1, 600, 150)];
+        let grid = Grid {
+            chart: &chart,
+            g: &g,
+            sideways: false,
+            items: &items,
+            order: &[vec![0], vec![1]],
+            layer: &[0, 1],
+            children: &[vec![1], Vec::new()],
+            pairs: &[(0, 1)],
+            back: &[false],
+            chains: &[Some(vec![0, 1])],
+            chain_edge: &[0],
+            port_off: &PortOffsets::new(),
+        };
+        assert_eq!(grid.across(0, 1), None);
     }
 
     #[test]

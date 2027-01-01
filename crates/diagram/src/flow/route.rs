@@ -156,7 +156,7 @@ impl Grid<'_> {
 
     /// The side corner a diamond's branch to a slot well off to one side leaves by, to run straight across to above its
     /// target, unless a box of the same layer is in the way. Of two branches toward one side only the farther one does.
-    fn across(&self, from: usize, to: usize) -> Option<i32> {
+    pub(super) fn across(&self, from: usize, to: usize) -> Option<i32> {
         let items = self.items;
         let item = &items[from];
         // Where the arrow lands: a wide bar may take it right under the diamond, far from the bar's centre.

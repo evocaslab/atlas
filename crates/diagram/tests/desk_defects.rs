@@ -31,11 +31,11 @@ fn bin() -> Command {
     Command::new(env!("CARGO_BIN_EXE_evocaslab-atlas-diagram"))
 }
 
-/// `diff` of `NESTED` with itself, with `args` added; the exit code.
-fn diff_same(args: &[&str]) -> Option<i32> {
+/// `diff` of `yaml` with itself, with `args` added; the exit code.
+fn diff_same(yaml: &str, args: &[&str]) -> Option<i32> {
     let dir = tempfile::tempdir().unwrap();
     let model = dir.path().join("m.yaml");
-    fs::write(&model, NESTED).unwrap();
+    fs::write(&model, yaml).unwrap();
     bin()
         .arg("diff")
         .args([&model, &model])
@@ -47,12 +47,17 @@ fn diff_same(args: &[&str]) -> Option<i32> {
 
 #[test]
 fn diff_hide_of_a_source_does_not_fail_validation() {
-    assert_eq!(diff_same(&["--hide", "a"]), Some(0));
+    // Two sources: with the only one hidden the source rule would not apply at all.
+    let two = NESTED.replace(
+        "edges:",
+        "  - {id: b, kind: source, label: \"B\", color: \"#0072B2\"}\n  - {id: e, kind: document, role: collector, label: \"E\", sources: [b]}\nedges:",
+    );
+    assert_eq!(diff_same(&two, &["--hide", "a"]), Some(0));
 }
 
 #[test]
 fn diff_fold_takes_a_container_and_the_one_inside_it() {
-    assert_eq!(diff_same(&["--fold", "p,c"]), Some(0));
+    assert_eq!(diff_same(NESTED, &["--fold", "p,c"]), Some(0));
 }
 
 #[test]
