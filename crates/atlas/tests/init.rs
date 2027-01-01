@@ -530,3 +530,31 @@ fn init_fails_on_a_non_utf8_compose_file() {
     assert!(err.contains("docker-compose.yml"), "{err}");
     assert!(!err.contains("nothing to draft"), "{err}");
 }
+
+#[test]
+fn init_on_a_file_is_a_bad_input_not_an_empty_repo() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("Cargo.toml");
+    fs::write(&file, "[package]\nname = \"shop\"\n").unwrap();
+    let out = atlas(&["init", file.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out.stderr));
+}
+
+#[test]
+fn walk_refuses_a_workspace_with_a_file_it_cannot_parse() {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        dir.path(),
+        &[
+            ("atlas.yaml", "format: atlas/0\nworkspace: w\ntitle: W\n"),
+            ("elements/broken.yaml", "id: [\n"),
+        ],
+    );
+    let out = atlas(&["walk", "flow", dir.path().to_str().unwrap()]);
+    assert_ne!(out.status.code(), Some(0));
+    assert!(
+        text(&out.stderr).contains("broken.yaml"),
+        "{}",
+        text(&out.stderr)
+    );
+}

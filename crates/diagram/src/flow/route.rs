@@ -154,13 +154,27 @@ impl Grid<'_> {
         })
     }
 
+    /// The x where an arrow from box `from` straight to slot `to` lands: a composite takes it at its port.
+    fn landing(&self, from: usize, to: usize) -> i32 {
+        let port = self
+            .chains
+            .iter()
+            .enumerate()
+            .find(|(_, c)| c.as_ref().is_some_and(|c| c[..] == [from, to]))
+            .and_then(|(k, _)| self.port_at(to, self.chain_edge[k], true));
+        match port {
+            Some(o) => self.items[to].x + o,
+            None => self.port(to, self.items[from].x),
+        }
+    }
+
     /// The side corner a diamond's branch to a slot well off to one side leaves by, to run straight across to above its
     /// target, unless a box of the same layer is in the way. Of two branches toward one side only the farther one does.
     pub(super) fn across(&self, from: usize, to: usize) -> Option<i32> {
         let items = self.items;
         let item = &items[from];
         // Where the arrow lands: a wide bar may take it right under the diamond, far from the bar's centre.
-        let target_x = self.port(to, item.x);
+        let target_x = self.landing(from, to);
         let half = item.w / 2;
         if !self.shape_of(item).diamond() || (target_x - item.x).abs() <= half + 4 {
             return None;
@@ -273,6 +287,16 @@ struct Piece {
     dst: usize,
 }
 
+/// Whether `p` may join its bus on a track: it lies on no arrow from another point there. Two arrows that meet at the
+/// port of one target may touch.
+fn clear_of_others(held: &[&Piece], p: &Piece) -> bool {
+    held.iter()
+        .filter(|q| (q.src, q.from) != (p.src, p.from))
+        .all(|q| {
+            q.x2 < p.x1 - 6 || p.x2 < q.x1 - 6 || (q.dst == p.dst && (q.x2 == p.x1 || p.x2 == q.x1))
+        })
+}
+
 /// The track of each horizontal piece, by (chain, step).
 type TrackOf = BTreeMap<(usize, usize), usize>;
 
@@ -320,17 +344,23 @@ pub(super) fn channels(grid: &Grid<'_>) -> (TrackOf, Vec<usize>) {
         // Arrows leaving one point share a track (a bus); others only when they do not touch. Two arrows that meet
         // exactly at the port of one target (one comes from each side) join there on one track, not 10 px apart.
         let mut ends: Vec<(i32, usize, usize, i32)> = Vec::new();
+        let mut on_track: Vec<Vec<&Piece>> = Vec::new();
         for p in mine {
             let t = ends
                 .iter()
-                .position(|&(e, src, dst, from)| {
-                    (src, from) == (p.src, p.from) || e < p.x1 - 6 || (dst == p.dst && e == p.x1)
+                .zip(&on_track)
+                .position(|(&(e, src, dst, from), held)| {
+                    ((src, from) == (p.src, p.from) && clear_of_others(held, p))
+                        || e < p.x1 - 6
+                        || (dst == p.dst && e == p.x1)
                 })
                 .unwrap_or_else(|| {
                     ends.push((i32::MIN, p.src, p.dst, p.from));
+                    on_track.push(Vec::new());
                     ends.len() - 1
                 });
             ends[t] = (ends[t].0.max(p.x2), p.src, p.dst, p.from);
+            on_track[t].push(p);
             track_of.insert((p.chain, p.step), t);
         }
         *tracks = ends.len();
@@ -377,15 +407,27 @@ pub(super) fn loop_plan(grid: &Grid<'_>) -> Vec<(i32, bool)> {
     plan
 }
 
-/// A gap that a loop leaves from below gets one more track for it.
-pub(super) fn belly_tracks(grid: &Grid<'_>, plan: &[(i32, bool)], tracks_in_gap: &mut [usize]) {
-    let mut belly_gap = vec![false; tracks_in_gap.len()];
-    for (k, &(a, _)) in grid.pairs.iter().enumerate() {
-        if grid.back[k] && plan[k].1 && !belly_gap[grid.layer[a]] {
-            belly_gap[grid.layer[a]] = true;
-            tracks_in_gap[grid.layer[a]] += 1;
+/// The track of a loop that leaves from below, by (layer it leaves, target, side).
+type BellyTracks = BTreeMap<(usize, usize, i32), usize>;
+
+/// A gap that loops leave from below gets one more track for each lane they run to, so loops to different targets
+/// do not share a line.
+pub(super) fn belly_tracks(
+    grid: &Grid<'_>,
+    plan: &[(i32, bool)],
+    tracks_in_gap: &mut [usize],
+) -> BellyTracks {
+    let mut out = BellyTracks::new();
+    for (k, &(a, b)) in grid.pairs.iter().enumerate() {
+        if grid.back[k] && plan[k].1 {
+            let gap = grid.layer[a];
+            out.entry((gap, b, plan[k].0)).or_insert_with(|| {
+                tracks_in_gap[gap] += 1;
+                tracks_in_gap[gap] - 1
+            });
         }
     }
+    out
 }
 
 /// An edge's label, wrapped to `width`.
@@ -738,13 +780,22 @@ fn loop_lanes(grid: &Grid<'_>, rows: &Rows, plan: &[(i32, bool)]) -> Vec<(Lane, 
 }
 
 /// Loop-back lanes: one per target and side, outside everything in the rows it spans.
-pub(super) fn route_loops(grid: &Grid<'_>, rows: &Rows, plan: &[(i32, bool)], out: &mut Routed) {
+pub(super) fn route_loops(
+    grid: &Grid<'_>,
+    rows: &Rows,
+    plan: &[(i32, bool)],
+    belly: &BellyTracks,
+    out: &mut Routed,
+) {
     for (l, tr) in loop_lanes(grid, rows, plan) {
         let lane_x = lane_x(grid, rows, &l, tr);
         for &(a, ce, below) in &l.sources {
             let ya = rows.centre(grid.layer[a]);
             let mut pts = if below {
-                let gy = rows.track_y(grid.layer[a], rows.tracks_in_gap[grid.layer[a]] - 1);
+                let gap = grid.layer[a];
+                let last = rows.tracks_in_gap[gap].saturating_sub(1);
+                let track = belly.get(&(gap, l.target, l.side)).copied();
+                let gy = rows.track_y(gap, track.unwrap_or(last));
                 let off = grid.port_at(a, ce, false);
                 let ax = grid.items[a].x + off.unwrap_or_else(|| grid.loop_offset(a, l.side));
                 vec![(ax, ya + grid.items[a].h / 2), (ax, gy), (lane_x, gy)]
@@ -948,4 +999,32 @@ pub(super) fn slide_labels(grid: &Grid<'_>, rows: &Rows, out: &mut Routed) {
             .iter()
             .any(|n| n.id == *from && n.shape == super::Shape::Decision)
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn piece(x1: i32, x2: i32, from: i32, src: usize, dst: usize) -> Piece {
+        Piece {
+            gap: 0,
+            x1,
+            x2,
+            from,
+            chain: 0,
+            step: 0,
+            src,
+            dst,
+        }
+    }
+
+    #[test]
+    fn a_shared_port_does_not_join_a_track_over_another_arrow() {
+        let (mine, other) = (piece(100, 200, 100, 1, 5), piece(0, 60, 0, 2, 6));
+        let left = piece(20, 100, 100, 1, 7);
+        assert!(!clear_of_others(&[&other, &mine], &left));
+        assert!(clear_of_others(&[&mine], &left), "its own bus");
+        let far = piece(300, 400, 300, 3, 8);
+        assert!(clear_of_others(&[&far, &mine], &left));
+    }
 }

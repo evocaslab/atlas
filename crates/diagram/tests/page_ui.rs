@@ -394,3 +394,18 @@ console.log(out.join("|"))"#
     };
     assert_eq!(out, "show _model|line a-b");
 }
+
+#[test]
+fn the_panel_lists_members_once() {
+    let p = page(STRUCTURE);
+    assert!(
+        p.contains(r#"if(i.kind!=="Container"&&i.members&&i.members.length)P.append(el("pre""#)
+    );
+    assert!(p.contains(r#"if(i.kind==="Container"&&i.members&&i.members.length)P.append(row("#));
+}
+
+#[test]
+fn the_keyboard_finds_a_trunk_by_any_of_its_targets() {
+    let p = page(STRUCTURE);
+    assert!(p.contains(r#"(x.dataset.to||"").split(" ").includes(id)"#));
+}

@@ -128,12 +128,14 @@ pub fn fold(chart: &FlowChart, ids: &[String]) -> FlowChart {
             if moved {
                 kept.label.clear();
             }
-            if !edges.iter().any(|k| {
+            // Only an arrow the fold moved can repeat another one: parallel arrows elsewhere all stay.
+            let same = |k: &FlowEdge| {
                 k.from == kept.from
                     && k.to == kept.to
                     && k.dashed == kept.dashed
                     && k.kind == kept.kind
-            }) {
+            };
+            if !moved || !(edges.iter().any(same) || out.edges.iter().any(same)) {
                 edges.push(kept);
             }
         }

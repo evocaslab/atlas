@@ -426,6 +426,20 @@ struct Drawing {
 }
 
 impl Drawing {
+    /// Number the labels over the whole drawing, inner levels first: each level counted its own from 1, so two
+    /// composite boxes side by side gave the same numbers.
+    fn renumber(&mut self, next: &mut usize) {
+        for inner in self.nested.values_mut() {
+            inner.renumber(next);
+        }
+        for (i, _) in &self.key {
+            if let Some(label) = self.labels.get_mut(*i) {
+                label.3 = vec![next.to_string()];
+                *next += 1;
+            }
+        }
+    }
+
     /// The numbered labels of this level and of the levels inside it, as (number, words).
     fn key_entries(&self) -> Vec<(usize, String)> {
         let mut out: Vec<(usize, String)> =
@@ -613,6 +627,13 @@ fn merged(group: &[&FlowEdge]) -> Option<FlowEdge> {
 
 /// The whole chart, in one row or cut into several.
 fn layout_chart(chart: &FlowChart, t: &Tree) -> Drawing {
+    let mut drawing = arrange(chart, t);
+    drawing.renumber(&mut 1);
+    drawing
+}
+
+/// [`layout_chart`] before the labels are numbered over the whole of it.
+fn arrange(chart: &FlowChart, t: &Tree) -> Drawing {
     let Ok(Some(plan)) = rows::plan(chart, t) else {
         return layout(chart, t, None);
     };
@@ -699,14 +720,14 @@ fn place(chart: &FlowChart, t: &Tree, holder: Option<usize>) -> Drawing {
     };
     let (track_of, mut tracks_in_gap) = channels(&grid);
     let plan = loop_plan(&grid);
-    belly_tracks(&grid, &plan, &mut tracks_in_gap);
+    let belly = belly_tracks(&grid, &plan, &mut tracks_in_gap);
     let (stub_room, drop_room) = label_room(&grid);
     let rows = Rows::new(&items, track_of, tracks_in_gap, stub_room, &drop_room);
 
     let mut out = Routed::default();
     route_forward(&grid, &rows, &mut out);
     route_ports(&grid, &rows, &groups, &mut out);
-    route_loops(&grid, &rows, &plan, &mut out);
+    route_loops(&grid, &rows, &plan, &belly, &mut out);
     route_notes(&grid, &rows, &mut out);
     slide_labels(&grid, &rows, &mut out);
     into_drawn(&grid, &rows, &boxes, nested, &lane_titles, &band_x, out)
@@ -2312,6 +2333,155 @@ mod tests {
         assert!(
             got == want,
             "flow layout changed; rerun with UPDATE_GOLDEN=1 and read the diff"
+        );
+    }
+
+    #[test]
+    fn an_unlabelled_arrow_between_rows_gets_no_label_box() {
+        let chart = FlowChart {
+            wrap: Some(2),
+            nodes: ["a", "b", "c", "d"]
+                .iter()
+                .map(|id| node(id, Shape::State))
+                .collect(),
+            edges: vec![edge("a", "b", ""), edge("b", "c", ""), edge("c", "d", "")],
+            ..FlowChart::default()
+        };
+        let d = layout_chart(&chart, &tree(&chart));
+        assert_eq!(d.labels, Vec::new());
+    }
+
+    #[test]
+    fn composites_side_by_side_do_not_repeat_label_numbers() {
+        let long =
+            "a very long label that cannot sit on its line because it wraps to many lines of text";
+        let n = |id: &str, shape: Shape, parent: Option<&str>| FlowNode {
+            parent: parent.map(Into::into),
+            ..node(id, shape)
+        };
+        let chart = FlowChart {
+            nodes: vec![
+                n("s", Shape::State, None),
+                n("a", Shape::State, Some("s")),
+                n("b", Shape::State, Some("s")),
+                n("t", Shape::State, None),
+                n("c", Shape::State, Some("t")),
+                n("d", Shape::State, Some("t")),
+            ],
+            edges: vec![
+                edge("a", "b", long),
+                edge("s", "t", ""),
+                edge("c", "d", long),
+            ],
+            ..FlowChart::default()
+        };
+        let numbers: Vec<usize> = layout_chart(&chart, &tree(&chart))
+            .key_entries()
+            .iter()
+            .map(|e| e.0)
+            .collect();
+        assert_eq!(numbers, [1, 2]);
+    }
+
+    #[test]
+    fn folding_one_lane_keeps_the_parallel_arrows_of_another() {
+        let lane = |id: &str| FlowLane {
+            id: id.into(),
+            title: id.into(),
+            icon: None,
+        };
+        let within = |id: &str, l: &str| FlowNode {
+            lane: Some(l.into()),
+            ..node(id, Shape::State)
+        };
+        let chart = FlowChart {
+            lanes: vec![lane("red"), lane("blue")],
+            nodes: vec![within("a", "red"), within("b", "red"), within("c", "blue")],
+            edges: vec![
+                edge("a", "b", "one"),
+                edge("a", "b", "two"),
+                edge("b", "c", ""),
+            ],
+            ..FlowChart::default()
+        };
+        let folded = fold(&chart, &["blue".to_owned()]);
+        assert_eq!(folded.edges.len(), 3, "{:?}", folded.edges);
+    }
+
+    #[test]
+    fn loops_to_different_targets_do_not_share_a_line() {
+        let chart = FlowChart {
+            marks: true,
+            nodes: ["t1", "t2", "w", "x", "y", "z"]
+                .iter()
+                .map(|id| node(id, Shape::State))
+                .collect(),
+            edges: [
+                ("t1", "t2"),
+                ("t2", "w"),
+                ("t2", "x"),
+                ("t2", "y"),
+                ("t2", "z"),
+                ("x", "t1"),
+                ("y", "t2"),
+                ("z", "t1"),
+            ]
+            .iter()
+            .map(|(a, b)| edge(a, b, ""))
+            .collect(),
+            ..FlowChart::default()
+        };
+        let t = tree(&chart);
+        let d = layout(&chart, &t, None);
+        // The run under the row of each loop: the level piece after its first drop.
+        let under = |from: usize, to: usize| {
+            let ce = chart
+                .edges
+                .iter()
+                .position(|e| e.from == chart.nodes[from].id && e.to == chart.nodes[to].id);
+            d.route_edge
+                .iter()
+                .position(|e| *e == ce)
+                .map(|i| d.routes[i].1[1].1)
+        };
+        assert_ne!(under(3, 0), under(4, 1), "{:?}", d.routes);
+    }
+
+    #[test]
+    fn a_branch_into_a_composite_does_not_run_back_through_its_diamond() {
+        let n = |id: &str, shape: Shape, parent: Option<&str>, words: usize| FlowNode {
+            text: "Word ".repeat(words),
+            parent: parent.map(Into::into),
+            ..node(id, shape)
+        };
+        let chart = FlowChart {
+            nodes: vec![
+                n("d", Shape::Decision, None, 1),
+                n("other", Shape::Step, None, 1),
+                n("grp", Shape::State, None, 1),
+                n("g1", Shape::State, Some("grp"), 2),
+                n("g2", Shape::State, Some("grp"), 2),
+                n("note", Shape::Note, None, 1),
+            ],
+            edges: vec![
+                edge("d", "other", "no"),
+                edge("d", "g1", "yes"),
+                edge("note", "d", ""),
+            ],
+            ..FlowChart::default()
+        };
+        let drawing = layout(&chart, &tree(&chart), None);
+        let diamond = drawing.boxes.iter().find(|b| b.node == 0).map(|b| b.x);
+        let branch = drawing.route_edge.iter().position(|e| *e == Some(1));
+        let (x, points) = (
+            diamond.expect("the diamond is drawn"),
+            &drawing.routes[branch.expect("the branch is routed")].1,
+        );
+        let (first, second) = (points[0], points[1]);
+        // A branch that leaves by a side corner goes on away from the diamond, never back over it.
+        assert!(
+            first.1 != second.1 || (second.0 - first.0) * (first.0 - x) >= 0,
+            "diamond at {x}: {points:?}"
         );
     }
 }

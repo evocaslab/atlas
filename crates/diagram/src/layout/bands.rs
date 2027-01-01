@@ -25,6 +25,8 @@ const MIN_CHANNEL: i32 = 40;
 const MIN_BOX: i32 = 110;
 /// Distance between two lanes of a gap or a channel.
 const LANE: i32 = 8;
+/// Extra room above a wrapped row that lines enter, so the final piece is longer than its arrow head.
+const WRAP_ROOM: i32 = 8;
 /// Room for a band's heading.
 const HEAD_H: i32 = 24;
 /// A line leaves its box this far left of the box's middle; lines land right of the middle.
@@ -368,6 +370,10 @@ fn place(plan: &Plan<'_>, groups: &[Group], grid: &Grid, spacing: Spacing) -> Sh
             sheet.close_frame(groups, grid, &mut open, spacing.gap);
         }
         sheet.lanes_zone(&plan.gaps, r);
+        // A wrapped row has no heading under the lanes: leave room for the last piece and its head.
+        if !new_band && common == groups_now.len() && !plan.gaps[r].is_empty() {
+            sheet.bottom += WRAP_ROOM;
+        }
         if new_band {
             band = Some(row.band);
             sheet.col_x.push(grid.x0);
@@ -591,7 +597,7 @@ fn frame(
     PlacedGroup {
         id: g.id.clone(),
         label: g.label.clone(),
-        icon: g.icon.clone(),
+        icon: g.icon.clone().or_else(|| Some("📁".to_owned())),
         color: g.color.clone(),
         rect: Rect {
             x: x0 - inset,
