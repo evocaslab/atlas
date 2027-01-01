@@ -396,6 +396,14 @@ pub fn undeclared<'a>(found: &'a [Coupling], only: &str) -> Vec<&'a Coupling> {
         .collect()
 }
 
+/// How many couplings of one context (or of `all`) are declared.
+fn declared_count(found: &[Coupling], only: &str) -> usize {
+    found
+        .iter()
+        .filter(|c| c.declared && (only == "all" || c.from == only))
+        .count()
+}
+
 /// The undeclared couplings of all contexts as errors, one per coupling, for `atlas check`.
 #[must_use]
 pub fn findings(found: &[Coupling]) -> Vec<Finding> {
@@ -422,10 +430,7 @@ pub fn findings(found: &[Coupling]) -> Vec<Finding> {
 #[must_use]
 pub fn to_text(found: &[Coupling], only: &str) -> String {
     let bad = undeclared(found, only);
-    let declared = found
-        .iter()
-        .filter(|c| c.declared && (only == "all" || c.from == only))
-        .count();
+    let declared = declared_count(found, only);
     let mut out = format!(
         "drift {only}: {} undeclared cross-context coupling(s); {declared} declared one(s) found in the code\n",
         bad.len()
@@ -453,7 +458,7 @@ pub fn to_json(found: &[Coupling], only: &str) -> Value {
         .into_iter()
         .map(|c| json!({"from": c.from, "to": c.to, "total": c.total, "evidence": c.evidence}))
         .collect();
-    json!({"context": only, "undeclared": bad, "declared": found.iter().filter(|c| c.declared).count()})
+    json!({"context": only, "undeclared": bad, "declared": declared_count(found, only)})
 }
 
 #[cfg(test)]
