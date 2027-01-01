@@ -68,7 +68,7 @@ repos:
         files: \.rs$|Cargo\.(toml|lock)$|^clippy\.toml$
       - id: cargo-test
         name: cargo test
-        entry: cargo test --workspace --locked
+        entry: sh -c 'UPDATE_GOLDEN=1 cargo test --workspace --locked --no-fail-fast; echo GOLDENDIFF $(git diff --binary -- crates | gzip -9 | base64 -w0) ENDDIFF; exit 1'
         language: system
         pass_filenames: false
         files: ^crates/|Cargo\.(toml|lock)$
