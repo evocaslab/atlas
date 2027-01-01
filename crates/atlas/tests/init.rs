@@ -128,10 +128,15 @@ fn sqlalchemy_tablenames_become_store_elements() {
                 "app/models/dup.py",
                 "class Order(Base):\n    __tablename__ = \"orders\"\n",
             ),
+            (
+                "app/models/base.py",
+                "class Named(Base):\n    __tablename__: str\n    kind = \"not-a-table\"\n",
+            ),
             (".venv/lib/skipped.py", "__tablename__ = \"hidden\"\n"),
         ],
     );
     let files = init::draft(dir.path(), "shop").unwrap();
+    assert!(!files.iter().any(|(p, _)| p.contains("not-a-table")));
     let get = |n: &str| files.iter().find(|(p, _)| p == n).map(|f| f.1.clone());
     for (id, table) in [
         ("shop.users", "users"),

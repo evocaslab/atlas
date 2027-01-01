@@ -861,6 +861,22 @@ const fn wrap_steps(wrap: Option<Wrap>) -> Option<u32> {
     }
 }
 
+fn views_by_id(ws: &Workspace) -> BTreeMap<&str, &View> {
+    ws.views
+        .iter()
+        .map(|d| (d.value.id.as_str(), &d.value))
+        .collect()
+}
+
+/// The elements that only head a lane: such a one is the lane, not a box beside it. One with arrows is still a step.
+fn lane_heads<'a>(r: &Resolved<'a>) -> BTreeSet<&'a str> {
+    r.elements
+        .values()
+        .filter_map(|e| e.lane.as_deref())
+        .filter(|l| !r.relations.iter().any(|x| x.from == *l || x.to == *l))
+        .collect()
+}
+
 /// [`ExportError`] when the view does not exist.
 pub fn flow_chart(
     ws: &Workspace,
@@ -889,11 +905,7 @@ pub fn flow_chart(
             .get(id)
             .map(|e| say(&e.labels, lang, &e.name).to_owned())
     };
-    let views: BTreeMap<&str, &View> = ws
-        .views
-        .iter()
-        .map(|d| (d.value.id.as_str(), &d.value))
-        .collect();
+    let views = views_by_id(ws);
     let mut lanes: Vec<FlowLane> = Vec::new();
     let mut add_lane = |id: &str, title: String| {
         if !lanes.iter().any(|l| l.id == id) {
@@ -905,10 +917,11 @@ pub fn flow_chart(
         }
         Some(id.to_owned())
     };
+    let lane_heads = lane_heads(&r);
     let mut nodes: Vec<FlowNode> = Vec::new();
     for (id, e) in &r.elements {
         let frame = children.contains_key(*id);
-        if frame && !state {
+        if !state && (frame || lane_heads.contains(*id)) {
             continue;
         }
         let holder = e.parent.as_deref().filter(|p| r.members.contains(p));
