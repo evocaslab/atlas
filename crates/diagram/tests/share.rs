@@ -57,6 +57,41 @@ fn request(s: &Server, method: &str, path: &str) -> (String, String, String) {
 }
 
 #[test]
+fn tailscale_refuses_a_bind_other_than_loopback() {
+    let dir = tempfile::tempdir().unwrap();
+    // An empty PATH: no real `tailscale` may run, whatever the command does.
+    let out = Command::new(env!("CARGO_BIN_EXE_evocaslab-atlas-diagram"))
+        .arg("share")
+        .arg(fixtures().join("model.diagram.yaml"))
+        .args(["--tailscale", "--bind", "0.0.0.0", "--for", "1"])
+        .env("PATH", dir.path())
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success());
+    assert!(
+        err.contains("--tailscale serves from loopback; drop --bind"),
+        "{err}"
+    );
+}
+
+#[test]
+fn a_request_head_over_the_limit_is_dropped() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = start(dir.path());
+
+    let mut c = TcpStream::connect(("127.0.0.1", s.port)).unwrap();
+    // One byte over 16 KiB, no end of head, and the write half stays open.
+    c.write_all(&vec![b'a'; 16 * 1024 + 1]).unwrap();
+    // Shorter than the server's own read timeout of 5 s, which would close the connection anyway.
+    c.set_read_timeout(Some(std::time::Duration::from_secs(3)))
+        .unwrap();
+    let mut out = Vec::new();
+    assert_eq!(c.read_to_end(&mut out).unwrap(), 0);
+    assert!(request(&s, "GET", "/").0.contains("200"));
+}
+
+#[test]
 fn serves_only_the_one_page_read_only_with_security_headers() {
     let dir = tempfile::tempdir().unwrap();
     let s = start(dir.path());
