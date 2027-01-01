@@ -47,6 +47,20 @@ fn print_fails_when_the_temp_page_cannot_be_written() {
     assert_eq!(source.kind(), io::ErrorKind::NotFound);
 }
 
+/// `/dev/full` refuses every write but resolves and can be unlinked, so only the write step can report it.
+#[cfg(target_os = "linux")]
+#[test]
+fn print_reports_a_failed_write_of_the_temp_page() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("diagram.pdf");
+    std::os::unix::fs::symlink("/dev/full", out.with_extension("print.html")).unwrap();
+    let err = pdf::print("chrome-not-run", "<html></html>", &out).unwrap_err();
+    let RenderError::Io(_, source) = err else {
+        panic!("expected RenderError::Io, got {err:?}");
+    };
+    assert_eq!(source.kind(), io::ErrorKind::StorageFull);
+}
+
 #[test]
 fn print_fails_when_chrome_cannot_start_and_removes_the_temp_page() {
     let dir = tempfile::tempdir().unwrap();
