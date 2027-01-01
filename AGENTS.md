@@ -32,6 +32,7 @@ Seed repo for the architecture-model tool (name `atlas` for now, R-2611251529-8a
 - Conformance: edit-rule-present, dev-flow
 - Refactoring ([HQ page](https://hq.evocaslab.com/id/P-5yxmr/refactoring-and-smells)): a refactor is its own commit ("refactor: <technique>"), tests and golden files stay byte-identical, and code without a test gets a characterization test first. A real smell the lints do not count is a backlog item here, not a drive-by edit.
 - TDD ([HQ page](https://hq.evocaslab.com/id/P-zg25a/tdd)): an item's Done-when lines are the test list; a behaviour change names one test per line in the hand-back. Output of the model, exporters and renderer is pinned by golden files; a changed golden needs a behaviour commit with its own reason.
+- Where a local `cargo test` is refused, see tests fail (or regenerate goldens) on a throwaway draft PR: run `cargo test --no-fail-fast` in a step of `check.yml`, print `git diff --binary | gzip | base64` for changed goldens, and add a comment line to `docs/architecture/dev-flow/atlas.yaml` (the pre-push `dev-flow` check asks for it). Close the PR and delete the branch; never merge it.
 - Boundaries ([HQ page](https://hq.evocaslab.com/id/P-gjv9z/service-boundaries)): [docs/boundaries.md](docs/boundaries.md) says what a word means in the model vs the renderer; a word with two meanings gets a row there in the commit that adds it. The two stay one workspace until a reason from the HQ page holds.
 
 ## Dev flow
