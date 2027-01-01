@@ -138,7 +138,7 @@ pub fn base_dir(pat: &str) -> &str {
 /// Files under a `paths:` entry, relative to the root with `/` separators.
 pub(crate) fn expand(root: &Path, pattern: &str) -> Vec<String> {
     // Collected paths never start with `./`.
-    let pat = pattern.trim_start_matches("./").trim_end_matches('/');
+    let pat = pattern.trim_end_matches('/');
     let base = if pat.contains('*') || root.join(pat).is_dir() {
         base_dir(pat)
     } else {
@@ -315,10 +315,7 @@ fn file_refs(
         if GENERIC.contains(&b.as_str()) || b.starts_with("test_") || b.len() < 8 {
             continue;
         }
-        names
-            .entry(b)
-            .and_modify(|v| *v = v.filter(|&first| first == o))
-            .or_insert(Some(o));
+        names.entry(b).and_modify(|v| *v = None).or_insert(Some(o));
     }
     let names: BTreeMap<String, usize> = names
         .into_iter()

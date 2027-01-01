@@ -238,9 +238,8 @@ pub(super) fn compose(chart: &FlowChart, plan: &Plan, rows: Vec<Drawing>) -> Dra
             points.into_iter().map(|p| upright(direction, p)).collect(),
         ));
         all.route_edge.push(Some(join.edge));
-        // An unlabelled arrow wraps to one empty line, which would be drawn as an empty framed box.
-        if !e.label.is_empty() {
-            let lines = label_lines(e, JOIN_LABEL);
+        let lines = label_lines(e, JOIN_LABEL);
+        if !lines.is_empty() {
             let (x, y) = upright(direction, (i32::midpoint(out, back), gap));
             let vertical = matches!(direction, Direction::Tb | Direction::Bt);
             all.labels.push((x, y, vertical, lines));

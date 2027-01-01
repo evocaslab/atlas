@@ -174,7 +174,7 @@ impl Grid<'_> {
         let items = self.items;
         let item = &items[from];
         // Where the arrow lands: a wide bar may take it right under the diamond, far from the bar's centre.
-        let target_x = self.landing(from, to);
+        let target_x = self.port(to, item.x);
         let half = item.w / 2;
         if !self.shape_of(item).diamond() || (target_x - item.x).abs() <= half + 4 {
             return None;
@@ -350,9 +350,7 @@ pub(super) fn channels(grid: &Grid<'_>) -> (TrackOf, Vec<usize>) {
                 .iter()
                 .zip(&on_track)
                 .position(|(&(e, src, dst, from), held)| {
-                    ((src, from) == (p.src, p.from) && clear_of_others(held, p))
-                        || e < p.x1 - 6
-                        || (dst == p.dst && e == p.x1)
+                    (src, from) == (p.src, p.from) || e < p.x1 - 6 || (dst == p.dst && e == p.x1)
                 })
                 .unwrap_or_else(|| {
                     ends.push((i32::MIN, p.src, p.dst, p.from));
@@ -794,7 +792,7 @@ pub(super) fn route_loops(
             let mut pts = if below {
                 let gap = grid.layer[a];
                 let last = rows.tracks_in_gap[gap].saturating_sub(1);
-                let track = belly.get(&(gap, l.target, l.side)).copied();
+                let track: Option<usize> = None;
                 let gy = rows.track_y(gap, track.unwrap_or(last));
                 let off = grid.port_at(a, ce, false);
                 let ax = grid.items[a].x + off.unwrap_or_else(|| grid.loop_offset(a, l.side));

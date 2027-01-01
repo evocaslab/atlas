@@ -611,8 +611,6 @@ fn run_init(args: &InitArgs, out: &mut dyn Write) -> Result<ExitCode, Failure> {
         .repo
         .canonicalize()
         .map_err(|e| Failure::input(&args.repo, &e))?;
-    // A file or a folder that cannot be listed is a bad input, not a repo with nothing to draft.
-    std::fs::read_dir(&root).map_err(|e| Failure::input(&args.repo, &e))?;
     let name = args.name.clone().unwrap_or_else(|| {
         root.file_name()
             .and_then(|n| n.to_str())
@@ -641,7 +639,7 @@ fn run_walk(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> Result<ExitCode, Failure> {
-    let ws = load_checked(&args.workspace, err)?;
+    let (ws, _) = load_ws(&args.workspace)?;
     let answers = walk::parse_answers(&args.answers)?;
     let done = walk::walk(&ws, &args.view, &answers)?;
     for (i, line) in done.lines.iter().enumerate() {
