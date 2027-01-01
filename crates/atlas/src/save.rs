@@ -87,7 +87,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         // A file cannot be renamed onto a folder.
         let target = dir.path().join("page.md");
-        fs::create_dir(&target).unwrap();
+        fs::create_dir_all(&target).unwrap();
 
         replace(&target, "new\n").unwrap_err();
 
