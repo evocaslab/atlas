@@ -410,15 +410,16 @@ fn share_cmd(a: ShareArgs) -> Result<(), RenderError> {
     } else {
         None
     };
-    let mut host = Vec::new();
-    if a.bind.is_unspecified() {
+    let host = if a.bind.is_unspecified() {
         writeln!(
             std::io::stderr().lock(),
             "evocaslab-atlas-diagram: warning: bound to every network interface over plain HTTP: anyone who can reach this machine can read the page"
         )
         .unwrap_or_default();
-        host = share::host_addresses();
-    }
+        share::host_addresses()
+    } else {
+        Vec::new()
+    };
     for url in share::urls(a.bind, port, &host) {
         say(&url);
     }
