@@ -269,7 +269,11 @@ fn orm_tables(text: &str) -> Vec<String> {
     for part in text.split("__tablename__").skip(1) {
         let rest = part.trim_start();
         let rest = rest.strip_prefix(':').map_or(rest, |r| {
-            r.split_once('=').map_or(r, |(_, after)| after).trim_start()
+            // The `=` of this statement only: a later line's is another assignment.
+            r.split_once('=')
+                .filter(|(before, _)| !before.contains('\n'))
+                .map_or(r, |(_, after)| after)
+                .trim_start()
         });
         let rest = rest.strip_prefix('=').unwrap_or(rest);
         let rest = rest.trim_start();

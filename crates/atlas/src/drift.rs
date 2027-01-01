@@ -422,7 +422,10 @@ pub fn findings(found: &[Coupling]) -> Vec<Finding> {
 #[must_use]
 pub fn to_text(found: &[Coupling], only: &str) -> String {
     let bad = undeclared(found, only);
-    let declared = found.iter().filter(|c| c.declared).count();
+    let declared = found
+        .iter()
+        .filter(|c| c.declared && (only == "all" || c.from == only))
+        .count();
     let mut out = format!(
         "drift {only}: {} undeclared cross-context coupling(s); {declared} declared one(s) found in the code\n",
         bad.len()

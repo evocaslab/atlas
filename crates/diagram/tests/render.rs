@@ -591,8 +591,8 @@ fn withheld_contents_are_nowhere_in_the_exported_page() {
         assert!(run.status.success(), "{run:?}");
         let page = std::fs::read_to_string(&out).unwrap();
         assert!(page.contains("const MODEL="), "the engine is embedded");
-        for secret in ["secret-example", "node-secret", "text-secret"] {
-            assert!(!page.contains(secret), "{documents}: {secret}");
+        for withheld in ["secret-example", "node-secret", "text-secret"] {
+            assert!(!page.contains(withheld), "{documents}: {withheld}");
         }
     }
 }

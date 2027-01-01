@@ -295,6 +295,9 @@ fn drift_filters_by_context() {
     let found = scan(&[], repo.path());
     assert_eq!(drift::undeclared(&found, "ctx.a").len(), 1);
     assert_eq!(drift::undeclared(&found, "ctx.b").len(), 0);
+    let found = scan(&[REL], repo.path());
+    assert!(drift::to_text(&found, "ctx.a").contains("; 1 declared"));
+    assert!(drift::to_text(&found, "ctx.b").contains("; 0 declared"));
 }
 
 #[test]

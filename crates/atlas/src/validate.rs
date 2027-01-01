@@ -181,10 +181,10 @@ fn parent_cycles(ws: &Workspace, out: &mut Vec<Finding>) {
     for e in &ws.elements {
         let start = e.value.id.as_str();
         let mut current = start;
-        let mut steps = 0_usize;
+        // A chain may run into a cycle that `start` is not part of; that cycle is reported at its own members.
+        let mut visited = BTreeSet::from([start]);
         while let Some(&next) = parent.get(current) {
-            steps += 1;
-            if next == start || steps > parent.len() {
+            if next == start {
                 out.push(Finding::error(
                     Code::ParentCycle,
                     &e.file,
@@ -192,6 +192,9 @@ fn parent_cycles(ws: &Workspace, out: &mut Vec<Finding>) {
                         "`{start}` is its own ancestor through `parent`; remove one parent link"
                     ),
                 ));
+                break;
+            }
+            if !visited.insert(next) {
                 break;
             }
             current = next;
@@ -258,6 +261,12 @@ fn relations(ws: &Workspace, end: &RefCheck<'_>, out: &mut Vec<Finding>) {
                     ),
                 ));
             }
+        } else if !is_valid_id(&v.id) {
+            out.push(Finding::error(
+                Code::BadId,
+                &r.file,
+                format!("relation id `{}` must use only a-z, 0-9, `.` and `-`", v.id),
+            ));
         }
     }
 }

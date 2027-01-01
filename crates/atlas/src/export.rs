@@ -905,10 +905,17 @@ pub fn flow_chart(
         }
         Some(id.to_owned())
     };
+    // An element that only heads a lane is the lane, not a box beside it; one with arrows is still a step.
+    let lane_heads: BTreeSet<&str> = r
+        .elements
+        .values()
+        .filter_map(|e| e.lane.as_deref())
+        .filter(|l| !r.relations.iter().any(|x| x.from == *l || x.to == *l))
+        .collect();
     let mut nodes: Vec<FlowNode> = Vec::new();
     for (id, e) in &r.elements {
         let frame = children.contains_key(*id);
-        if frame && !state {
+        if !state && (frame || lane_heads.contains(*id)) {
             continue;
         }
         let holder = e.parent.as_deref().filter(|p| r.members.contains(p));
