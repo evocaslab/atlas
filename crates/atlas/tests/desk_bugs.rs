@@ -29,7 +29,7 @@ fn found(ws: &Workspace, code: Code) -> Vec<String> {
 fn an_element_file_that_cannot_be_read_is_an_error_and_the_rest_still_loads() {
     let dir = tempfile::tempdir().unwrap();
     let elements = dir.path().join("elements");
-    std::fs::create_dir(&elements).unwrap();
+    std::fs::create_dir_all(&elements).unwrap();
     std::fs::write(dir.path().join("atlas.yaml"), MANIFEST).unwrap();
     // Not UTF-8, so reading it as text fails.
     std::fs::write(elements.join("bad.yaml"), [0xff, 0xfe]).unwrap();
