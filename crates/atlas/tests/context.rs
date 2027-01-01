@@ -298,6 +298,8 @@ fn drift_filters_by_context() {
     let found = scan(&[REL], repo.path());
     assert!(drift::to_text(&found, "ctx.a").contains("; 1 declared"));
     assert!(drift::to_text(&found, "ctx.b").contains("; 0 declared"));
+    assert_eq!(drift::to_json(&found, "ctx.a")["declared"], 1);
+    assert_eq!(drift::to_json(&found, "ctx.b")["declared"], 0);
 }
 
 #[test]

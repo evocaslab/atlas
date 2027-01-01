@@ -430,13 +430,19 @@ struct Section {
     entries: Vec<usize>,
 }
 
+/// Whether the line is the next top-level key. A list may be written at column 0, so its items are not.
+fn ends_section(line: &str) -> bool {
+    line.starts_with(|c: char| !c.is_whitespace() && c != '#')
+        && !(line == "-" || line.starts_with("- "))
+}
+
 fn section(lines: &[String], name: &str) -> Option<Section> {
     let header = lines
         .iter()
         .position(|l| l.trim_end() == format!("{name}:"))?;
     let mut entries = Vec::new();
     for (i, l) in lines.iter().enumerate().skip(header + 1) {
-        if l.starts_with(|c: char| !c.is_whitespace() && c != '#') {
+        if ends_section(l) {
             break;
         }
         if l.trim_start().starts_with("- ") {
@@ -472,7 +478,7 @@ fn append(lines: &mut Vec<String>, name: &str, entry: String) {
         let indent = |l: &str| l.len() - l.trim_start().len();
         let dash = s.entries.first().map_or(0, |&i| indent(&lines[i]));
         let mut at = s.entries.last().map_or(s.header, |l| *l) + 1;
-        while at < lines.len() && !lines[at].starts_with(|c: char| !c.is_whitespace() && c != '#') {
+        while at < lines.len() && !ends_section(&lines[at]) {
             at += 1;
         }
         while at > s.header + 1 && {
@@ -481,6 +487,11 @@ fn append(lines: &mut Vec<String>, name: &str, entry: String) {
         } {
             at -= 1;
         }
+        // The new entry is written as the others are: one list cannot mix two indents.
+        let entry = match s.entries.first() {
+            Some(_) => format!("{}{}", " ".repeat(dash), entry.trim_start()),
+            None => entry,
+        };
         lines.insert(at, entry);
     } else if let Some(i) = lines.iter().position(empty) {
         lines[i] = format!("{name}:");
@@ -527,7 +538,16 @@ fn set_key(line: &str, key: &str, value: Option<&str>) -> Result<String, RenderE
 /// Replace the id in the reference keys of one entry line.
 fn rename_in(line: &str, old: &str, new: &str) -> Result<String, RenderError> {
     let mut out = line.to_owned();
-    for key in ["id", "group", "parent", "from", "to", "sources"] {
+    for key in [
+        "id",
+        "group",
+        "parent",
+        "from",
+        "to",
+        "from_frame",
+        "to_frame",
+        "sources",
+    ] {
         let Some(ks) = keys(&out) else { return Ok(out) };
         let Some(k) = ks.iter().find(|k| k.name == key) else {
             continue;
@@ -558,8 +578,8 @@ fn rename_in(line: &str, old: &str, new: &str) -> Result<String, RenderError> {
     Ok(out)
 }
 
-/// What a deleted entry leaves behind: a deleted container hands its boxes, sources and inner containers to its own
-/// parent; a deleted source leaves the `sources:` of every box (a collector left with none becomes `unknown: true`).
+/// What a deleted entry leaves behind: a deleted container hands its boxes, sources, inner containers and edge frames
+/// to its own parent; a deleted source leaves the `sources:` of every box (a collector left with none becomes `unknown: true`).
 fn tidy_after_delete(
     lines: &mut [String],
     name: &str,
@@ -567,7 +587,7 @@ fn tidy_after_delete(
     parent: Option<&str>,
 ) -> Result<(), RenderError> {
     let sections: &[&str] = match name {
-        "groups" => &["groups", "nodes"],
+        "groups" => &["groups", "nodes", "edges"],
         "divisions" => &["nodes"],
         _ => &[],
     };
@@ -576,10 +596,16 @@ fn tidy_after_delete(
             continue;
         };
         for i in s.entries {
-            let key = if *sec == "groups" { "parent" } else { "group" };
-            if name == "groups" && get(&lines[i], key).as_deref() == Some(id) {
-                let to = parent.map(quote);
-                lines[i] = set_key(&lines[i], key, to.as_deref())?;
+            let keys: &[&str] = match *sec {
+                "groups" => &["parent"],
+                "edges" => &["from_frame", "to_frame"],
+                _ => &["group"],
+            };
+            for key in keys {
+                if name == "groups" && get(&lines[i], key).as_deref() == Some(id) {
+                    let to = parent.map(quote);
+                    lines[i] = set_key(&lines[i], key, to.as_deref())?;
+                }
             }
             if name == "divisions" {
                 lines[i] = drop_source(&lines[i], id)?;
@@ -839,7 +865,7 @@ fn flatten(
         let mut entry_indent = None;
         while at < lines.len() {
             let line = &lines[at];
-            if line.starts_with(|c: char| !c.is_whitespace() && c != '#') {
+            if ends_section(line) {
                 break;
             }
             let dash = line.trim_start().starts_with("- ");

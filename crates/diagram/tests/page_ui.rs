@@ -281,3 +281,52 @@ fn inline_markdown_splits_code_and_bold_and_keeps_the_rest_as_text() {
         )
     );
 }
+
+/// The part of the page script from `from` up to `to`.
+fn between<'a>(page: &'a str, from: &str, to: &str) -> &'a str {
+    let at = page.find(from).unwrap();
+    let tail = page.get(at..).unwrap();
+    tail.get(..tail.find(to).unwrap()).unwrap()
+}
+
+/// The panel's first child is the close button: a rename has to write the title, not that.
+#[test]
+fn a_rename_in_the_edit_panel_changes_the_title_and_keeps_the_close_button() {
+    let p = page(STRUCTURE);
+    let editor = between(&p, "function editor(k,i){", "let TA=null;");
+    let script = format!(
+        r#"{editor}
+const el=()=>({{append(){{}}}}),fields={{}},field=(l,v,f)=>(fields[l]=f,{{}}),setEdit=()=>{{}},DIRTY=false,$=()=>0;
+const close={{textContent:"✕"}};let title={{textContent:"Old",replaceWith(n){{title=n}}}};
+const titled=(t,i)=>({{textContent:i.label,replaceWith(n){{title=n}}}});
+const P={{firstChild:close,querySelector:()=>title}};
+editor("g",{{kind:"Container",label:"Old"}});fields.Name("New");
+console.log([close.textContent,title.textContent].join("|"))"#
+    );
+    let Some(out) = node_eval(&script) else {
+        return;
+    };
+    assert_eq!(out, "✕|New");
+}
+
+/// A collapsed container leaves a `fold-` entry that is not in the YAML: no list may offer it.
+#[test]
+fn the_container_lists_offer_no_collapsed_entry() {
+    let p = page(STRUCTURE);
+    let structure = between(&p, "function structure(k,i){", "const FORMATS=");
+    let fill = between(&p, "const fill=()=>{", "const sync=()=>");
+    let script = format!(
+        r#"{structure}
+const made=[],el=tag=>{{const e={{tag,kids:[],append(...a){{this.kids.push(...a)}}}};made.push(e);return e}};
+class Option{{constructor(text,value){{this.value=value}}}}
+const I={{g:{{kind:"Container",label:"G"}},"fold-g":{{kind:"Container",label:"G · collapsed",_fold:"g"}},n:{{role:"x",label:"N"}}}};
+const as=el(),ag=el(),$=id=>id==="as"?as:ag;
+{fill}
+structure("n",I.n);const move=made.find(e=>e.tag==="select");fill();
+console.log([move,ag].map(s=>s.kids.map(o=>o.value).join(",")).join("|"))"#
+    );
+    let Some(out) = node_eval(&script) else {
+        return;
+    };
+    assert_eq!(out, ",-,g|,g");
+}
