@@ -363,11 +363,12 @@ pub fn load_at_rev(rev: &str, file: &std::path::Path) -> Result<Model, RenderErr
 /// A token that only one side knows (a box added or removed since) applies to that side only; one that neither side
 /// knows is an error, like in `render`.
 ///
-/// The two are validated here, before narrowing, as in `render`: hiding a source leaves boxes without one.
+/// The two are validated here, each on its own and before narrowing, as in `render`: hiding a source leaves boxes
+/// without one.
 ///
 /// # Errors
 ///
-/// Returns [`RenderError::Invalid`] when the merged model has problems, [`RenderError::UnknownHide`] or
+/// Returns [`RenderError::Invalid`] when either model has problems, [`RenderError::UnknownHide`] or
 /// [`RenderError::UnknownFold`] for a token neither model has.
 pub fn narrow(
     old: &Model,
@@ -375,7 +376,12 @@ pub fn narrow(
     hide: &[String],
     fold: &[String],
 ) -> Result<(Model, Model), RenderError> {
-    let problems = validate::validate(&merged(old, new, &diff(old, new)));
+    let mut problems = validate::validate(old);
+    for p in validate::validate(new) {
+        if !problems.contains(&p) {
+            problems.push(p);
+        }
+    }
     if !problems.is_empty() {
         return Err(RenderError::Invalid(problems));
     }

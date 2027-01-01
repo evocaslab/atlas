@@ -128,7 +128,7 @@ JSON contract (every `--json`):
     name = "evocaslab-atlas",
     version = env!("ATLAS_VERSION"),
     about,
-    after_help = "Example, in the root of a repo:\n  evocaslab-atlas init\n  evocaslab-atlas check\n  evocaslab-atlas render overview -o overview.svg"
+    after_help = "Example, in the root of a repo:\n  evocaslab-atlas init\n  evocaslab-atlas check\n  evocaslab-atlas render overview --format svg -o overview.svg"
 )]
 struct Cli {
     #[command(subcommand)]

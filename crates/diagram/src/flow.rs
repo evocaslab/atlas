@@ -964,6 +964,76 @@ mod tests {
         }
     }
 
+    /// `start` forks to `left` and `right`, each with a box below; the one below `left` loops back to it, so the
+    /// loop runs on the left. A note explains `noted`, and stands left of it.
+    fn noted_loop(noted: &str) -> FlowChart {
+        FlowChart {
+            nodes: vec![
+                node("start", Shape::Terminal),
+                node("left", Shape::Step),
+                node("right", Shape::Step),
+                node("again", Shape::Step),
+                node("other", Shape::Step),
+                node("note", Shape::Note),
+            ],
+            edges: vec![
+                edge("start", "left", ""),
+                edge("start", "right", ""),
+                edge("left", "again", ""),
+                edge("right", "other", ""),
+                edge("again", "left", ""),
+                edge("note", noted, ""),
+            ],
+            ..FlowChart::default()
+        }
+    }
+
+    /// The pieces of the loop of [`noted_loop`] that meet the note's box.
+    fn loop_pieces_in_the_note(chart: &FlowChart) -> Vec<[(i32, i32); 2]> {
+        let d = layout(chart, &tree(chart), None);
+        let find = |v: usize| d.boxes.iter().find(|b| b.node == v);
+        let (note, loops): (Vec<_>, Vec<_>) = (
+            find(5).into_iter().collect(),
+            d.route_edge
+                .iter()
+                .zip(&d.routes)
+                .filter(|(e, _)| **e == Some(4))
+                .collect(),
+        );
+        assert_eq!((note.len(), loops.len()), (1, 1), "a note and one loop");
+        let n = note[0];
+        let (x0, x1) = (n.x - n.w / 2, n.x + n.w / 2);
+        let (y0, y1) = (n.y - n.h / 2, n.y + n.h / 2);
+        loops[0]
+            .1
+            .1
+            .windows(2)
+            .filter(|w| {
+                let (p, q) = (w[0], w[1]);
+                p.0.max(q.0) >= x0 && p.0.min(q.0) <= x1 && p.1.max(q.1) >= y0 && p.1.min(q.1) <= y1
+            })
+            .map(|w| [w[0], w[1]])
+            .collect()
+    }
+
+    #[test]
+    fn a_loop_does_not_leave_its_box_through_the_box_note() {
+        let chart = noted_loop("again");
+        assert_eq!(
+            loop_pieces_in_the_note(&chart),
+            Vec::<[(i32, i32); 2]>::new()
+        );
+    }
+
+    #[test]
+    fn a_loop_does_not_enter_its_target_through_the_target_note() {
+        let chart = noted_loop("left");
+        assert_eq!(
+            loop_pieces_in_the_note(&chart),
+            Vec::<[(i32, i32); 2]>::new()
+        );
+    }
+
     fn size(svg: &str) -> (i32, i32) {
         let num = |key: &str| -> i32 {
             let at = svg.find(key).unwrap_or_default() + key.len();

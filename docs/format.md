@@ -33,7 +33,7 @@ fixtures in `crates/atlas/tests/samples/`.
 - `kind` is one free word for what sort of relation it is (`change`, `feedback`). Flowchart views (`style: flow`, state
   and activity pictures) give each kind a colour and a line pattern on the arrow, the head and the label's frame, and
   name it in the legend (`legend: true`); colour is never the only sign. Line patterns go in the order of the kind names; six
-  patterns repeat after that. An `async: true` arrow stays dashed. Box views ignore `kind`.
+  patterns repeat after that. An `async: true` arrow stays dashed.
 - Box views (no `style: flow`) colour a line two ways: `color: "#RRGGBB"` on the relation, or a `kind` that says how it
   went (`pass` is green, `blocked` red, `retry` orange; the view's `kind-tones` sets it as below). `color` wins over
   `kind`, and other kinds keep the line's usual colour. A line coloured by its `kind` also takes a pattern, so colour
@@ -138,8 +138,8 @@ left. A box nothing points to sits in the column before the first box it feeds. 
 frame in each. `export diagram` carries a number, not a shape.
 
 A flowchart or state view wraps too. A row holds up to that many steps and ends where exactly one arrow goes on to the
-next step; that arrow runs around to the start of the next row. Rows stack for `direction: lr` and stand side by side
-for `tb`. A view with lanes, or with no such place, is drawn in one row and `render` says so. `render` draws a box view left to right whatever
+next step; that arrow runs around to the start of the next row. Rows stack for `direction: LR` and stand side by side
+for `TB`. A view with lanes, or with no such place, is drawn in one row and `render` says so. `render` draws a box view left to right whatever
 its `direction` says (the Mermaid export reads it), so `validate` warns about any other than `LR`.
 
 ## What each format keeps
@@ -148,10 +148,10 @@ its `direction` says (the Mermaid export reads it), so `validate` warns about an
 | --- | --- | --- | --- | --- |
 | Outcomes and guards | arrows with labels | same | same | labels on plain arrows |
 | Default outcome | slash and `[else]` | `[else]`, no slash | `[else]`, no slash | `[else]`, no slash |
-| `pick` and `on` | under the question and in the tooltip | inside the diamond | lost (a `<<choice>>` holds no text) | lost |
+| `pick` and `on` | under the question and in the tooltip | inside the diamond | lost | lost |
 | `first` order | numbered guards | numbered guards | numbered guards | numbered guards |
-| Decision shape and icon | diamond, icon | diamond, no icon | choice, no icon | lost: an ordinary element |
-| Arrow `kind` colours | colour and legend | classes | lost or named in the label | lost |
+| Decision shape and icon | diamond, icon | diamond, no icon | an ordinary state, no icon | lost: an ordinary element |
+| Arrow `kind` colours | colour and legend | lost or named in the label | lost or named in the label | lost |
 
 No export expands one block into several: a target that cannot say something drops it, as listed. `export diagram`
 is the box view's own file format and carries no decision meaning.

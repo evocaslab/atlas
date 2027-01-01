@@ -716,7 +716,7 @@ function foldedBy(ids){return ids.find(x=>CL.has(x))}
 function render(){
  GR.forEach(g=>{const id=g.dataset.id,anc=ancestors(id),hid=anc.some(x=>CL.has(x));g.style.display=hid?"none":"";
   const tg=g.querySelector(".tg text");if(tg)tg.textContent=CL.has(id)?"+":"−";
-  const c=COV[id];if(c)c.style.display=CL.has(id)&&!hid?"":"none"});
+  const c=COV[id];if(c){const on=CL.has(id)&&!hid;if(on)c.hint();c.style.display=on?"":"none"}});
  const nodeHid={};
  V.querySelectorAll("g.node").forEach(n=>{const gs=(n.dataset.groups||"").split(" ").filter(Boolean),h=gs.some(x=>CL.has(x));nodeHid[n.dataset.id]=h;n.style.display=h?"none":""});
  V.querySelectorAll("g.edge").forEach(e=>{e.style.display=nodeHid[e.dataset.from]&&nodeHid[e.dataset.to]?"none":""});
@@ -737,10 +737,12 @@ function bindFold(){GR=[...V.querySelectorAll("g.group")];COV={};GR.forEach(g=>{
  const ct=document.createElementNS(NS,"text");ct.setAttribute("x",x+10);ct.setAttribute("y",y+20);
  const per=Math.max(6,Math.floor((w-20)/6.8)),ls=[];let cur="▸";
  nm.split(/\s+/).forEach(wd=>{if((cur+" "+wd).length>per&&cur!=="▸"){ls.push(cur);cur=wd}else cur+=" "+wd});ls.push(cur);
- /* the canvas pass cannot inflect a count: the hint is written in the canvas language of the moment */
- const uk=window.atlasLang&&(w=>(w[1]==="auto"?w[0]:w[1])==="uk")(atlasLang.get());
- ls.push(uk?(cnt?cnt+" "+(+cnt%10===1&&+cnt%100!==11?"рамка":(+cnt%10>1&&+cnt%10<5&&(+cnt%100<10||+cnt%100>20)?"рамки":"рамок"))+" · ":"")+"розгорнути":(cnt?cnt+(+cnt===1?" box":" boxes")+" · ":"")+"expand");
- ls.forEach((t,k)=>{const sp=document.createElementNS(NS,"tspan");sp.setAttribute("x",x+10);sp.setAttribute("dy",k?15:0);if(k===ls.length-1)sp.setAttribute("class","hint");sp.textContent=t;ct.append(sp)});
+ /* the canvas pass cannot inflect a count: the hint is written in the canvas language of the moment, and again at
+    each collapse, because the first covers are made before the language script has run */
+ const hint=()=>{const uk=window.atlasLang&&(w=>(w[1]==="auto"?w[0]:w[1])==="uk")(atlasLang.get());
+  return uk?(cnt?cnt+" "+(+cnt%10===1&&+cnt%100!==11?"рамка":(+cnt%10>1&&+cnt%10<5&&(+cnt%100<10||+cnt%100>20)?"рамки":"рамок"))+" · ":"")+"розгорнути":(cnt?cnt+(+cnt===1?" box":" boxes")+" · ":"")+"expand"};
+ ls.push(hint());
+ ls.forEach((t,k)=>{const sp=document.createElementNS(NS,"tspan");sp.setAttribute("x",x+10);sp.setAttribute("dy",k?15:0);if(k===ls.length-1){sp.setAttribute("class","hint");cov.hint=()=>{sp.textContent=hint()}}sp.textContent=t;ct.append(sp)});
  const ti=document.createElementNS(NS,"title");ti.textContent=lab+" — collapsed, click to expand";
  cr.setAttribute("height",Math.min(h,ls.length*15+14));
  cov.append(cr,ct,ti);COV[id]=cov;

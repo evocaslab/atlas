@@ -227,48 +227,31 @@ impl Grid<'_> {
             || self.g.edges.iter().filter(|x| x.0 == from).count() >= 3
     }
 
-    /// The slots of member `a`'s row, notes left out.
-    fn row_of(&self, a: usize) -> Vec<usize> {
-        self.order[self.layer[a]]
-            .iter()
-            .copied()
-            .filter(|&i| self.items[i].real.is_none_or(|v| !self.g.is_note[v]))
-            .collect()
-    }
-
     /// The side a loop-back lane from box `a` runs on: right (1) or left (-1) where the box is the outermost of its
-    /// layer, 0 for a box in the middle. Notes do not count as neighbours.
+    /// layer, 0 for a box in the middle. A note is a neighbour: a lane on its side would be drawn through it.
     fn side_of(&self, a: usize) -> i32 {
-        let row = self.row_of(a);
-        let slot = row.iter().position(|&i| i == a).unwrap_or(0);
-        if slot + 1 == row.len() {
+        if self.outermost_on(a, 1) {
             1
-        } else if slot == 0 {
+        } else if self.outermost_on(a, -1) {
             -1
         } else {
             0
         }
     }
 
-    /// A box of the target's row on side `s`: a loop entering the target from there would have to go over it.
+    /// A box or note of the target's row on side `s`: a loop entering the target from there would have to go over it.
     fn blocked(&self, target: usize, s: i32) -> bool {
         let items = self.items;
-        self.order[self.layer[target]].iter().any(|&v| {
-            v != target
-                && items[v].real.is_none_or(|r| !self.g.is_note[r])
-                && s * items[v].x > s * items[target].x
-        })
+        self.order[self.layer[target]]
+            .iter()
+            .any(|&v| v != target && s * items[v].x > s * items[target].x)
     }
 
-    /// Whether box `a` is the outermost of its row on side `s`.
+    /// Whether box `a` is the outermost of its row on side `s`, notes counted.
     fn outermost_on(&self, a: usize, s: i32) -> bool {
-        let row = self.row_of(a);
-        let slot = row.iter().position(|&i| i == a).unwrap_or(0);
-        if s > 0 {
-            slot + 1 == row.len()
-        } else {
-            slot == 0
-        }
+        let row = &self.order[self.layer[a]];
+        let end = if s > 0 { row.last() } else { row.first() };
+        end == Some(&a)
     }
 
     /// The outer side of member `v`'s box on side `s`.

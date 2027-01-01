@@ -190,6 +190,20 @@ fn bands_lay_the_small_model_out_cleanly() {
 }
 
 #[test]
+fn a_label_too_long_for_the_canvas_is_centred() {
+    let long = "x".repeat(200);
+    let text = SMALL.replace(
+        r#"{from: d2, to: o1, label: "y"}"#,
+        &format!(r#"{{from: d2, to: o1, label: "{long}"}}"#),
+    );
+    let m = Model::parse(&text).unwrap_or_else(|e| panic!("{e}"));
+    let l = bands(&m, Density::Normal);
+    let e = l.edges.iter().find(|e| e.label == long);
+    assert_eq!(e.map(|e| e.label_at.0), Some(l.width / 2));
+    assert!(svg::render(&l).contains(&long));
+}
+
+#[test]
 fn bands_lay_the_pipeline_model_out_cleanly() {
     let m = pipeline();
     for d in [Density::Normal, Density::Compact] {
