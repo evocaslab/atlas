@@ -113,7 +113,8 @@ Exit codes:
      is missing or unreadable
 
 JSON contract (every `--json`):
-  stdout holds one JSON object and a newline; messages go to stderr. `query` and `diff` also send findings there.
+  stdout holds one JSON object and a newline; messages go to stderr. `query` and `summary` refuse a workspace with errors and print them
+  there; `diff` also sends findings there.
   Every object has \"schema_version\" (an integer, now 1). An added key keeps the version; a removed or renamed key
   raises it. Read the keys you need and ignore the rest.
   `validate`, `check-tags` and `check` answer: command, ok (false exactly when the exit code is not 0), workspace (null
@@ -468,9 +469,9 @@ fn run(command: Command, out: &mut dyn Write, err: &mut dyn Write) -> Result<Exi
         }
         Command::Check(args) => run_check(&args, out, err),
         Command::Init(args) => run_init(&args, out),
-        Command::Query(args) => run_query(&args, out),
+        Command::Query(args) => run_query(&args, out, err),
         Command::Summary(args) => {
-            let (ws, _) = load_ws(&args.workspace)?;
+            let ws = load_checked(&args.workspace, err)?;
             let text = agent::summary(&ws, &args.view).map_err(|e| e.to_string())?;
             out.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
             Ok(ExitCode::SUCCESS)
@@ -728,7 +729,7 @@ fn load_checked(dir: &Path, err: &mut dyn Write) -> Result<Workspace, Failure> {
             writeln!(err, "{f}").unwrap_or_default();
         }
         return Err(
-            "the workspace has errors; run `evocaslab-atlas validate` and fix them before exporting"
+            "the workspace has errors; run `evocaslab-atlas validate` and fix them first"
                 .to_owned()
                 .into(),
         );
@@ -875,8 +876,12 @@ fn run_drift(args: &QueryArgs, ws: &Workspace, out: &mut dyn Write) -> Result<Ex
     })
 }
 
-fn run_query(args: &QueryArgs, out: &mut dyn Write) -> Result<ExitCode, Failure> {
-    let (ws, _) = load_ws(&args.workspace)?;
+fn run_query(
+    args: &QueryArgs,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<ExitCode, Failure> {
+    let ws = load_checked(&args.workspace, err)?;
     let question = match args.question {
         QuestionArg::DependsOn => Question::DependsOn,
         QuestionArg::UsedBy => Question::UsedBy,

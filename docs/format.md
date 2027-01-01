@@ -47,8 +47,7 @@ fixtures in `crates/atlas/tests/samples/`.
   `good` is green, `bad` red, `warning` orange. Without it a kind named `pass`, `passed`, `ok`, `success`,
   `approved`, `accepted`, `good` or `green` is good; `fail`, `failed`, `failure`, `refused`, `rejected`, `denied`,
   `error`, `blocked`, `bad` or `red` is bad; `warning`, `warn`, `retry`, `rework`, `timeout` or `risk` is a warning.
-  Every other kind takes blue, purple, magenta or slate, in the order of the names, never one of these three. The line pattern and the legend name each kind as
-  before. A kind in `kind-tones` that no arrow has is the warning `kind-tone`.
+  Every other kind is grey, never one of these three; the line pattern and the legend name each kind. A kind in `kind-tones` that no arrow has is the warning `kind-tone`.
   Relations between the same two ends that merge into one arrow and differ in kind give a plain arrow, with each kind
   named after its label line.
 - `default: true` marks the outcome of a decision that is taken when no guard holds (if / else, the `default` case of

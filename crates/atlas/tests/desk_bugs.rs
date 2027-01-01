@@ -202,3 +202,70 @@ fn a_lane_of_a_non_member_without_lane_labels_is_a_missing_translation() {
         "{messages:?}"
     );
 }
+
+/// `yes` and `no` are the verbs of a decision's lines: only their characters are checked, not the reserved ids.
+#[test]
+fn a_relation_verb_may_be_a_reserved_word() {
+    let element = |id: &str| format!("id: {id}\nkind: component\nname: {id}\n");
+    let w = ws(
+        MANIFEST,
+        &[
+            ("elements/ask.yaml", &element("ask")),
+            ("elements/go.yaml", &element("go")),
+            (
+                "relations/ask--yes--go.yaml",
+                "id: ask--yes--go\nfrom: ask\nto: go\n",
+            ),
+            (
+                "relations/ask--No--go.yaml",
+                "id: ask--No--go\nfrom: ask\nto: go\n",
+            ),
+        ],
+    );
+    let messages = found(&w, Code::RelationId);
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert!(messages[0].contains("ask--No--go"), "{messages:?}");
+}
+
+/// A timeline draws the elements its steps name, and the hover text of a line: both need their translations.
+#[test]
+fn timeline_steps_and_line_descriptions_need_translations() {
+    let w = ws(
+        "format: atlas/0\nworkspace: t\nlanguages: [en, uk]\n",
+        &[
+            (
+                "elements/pack.yaml",
+                "id: pack\nkind: component\nname: Pack\n",
+            ),
+            (
+                "elements/a.yaml",
+                "id: a\nkind: component\nname: A\ntags: [final]\nlabels: {uk: А}\n",
+            ),
+            (
+                "elements/b.yaml",
+                "id: b\nkind: component\nname: B\ntags: [final]\nlabels: {uk: Б}\n",
+            ),
+            (
+                "relations/a--feeds--b.yaml",
+                "id: a--feeds--b\nfrom: a\nto: b\ndescription: nightly\n",
+            ),
+            (
+                "views/day.yaml",
+                "id: day\ntitle: Day\nlabels: {uk: День}\nstyle: timeline\nsteps:\n  - {element: pack}\n",
+            ),
+            (
+                "views/v.yaml",
+                "id: v\ntitle: V\nlabels: {uk: В}\ninclude: [\"tag = final\"]\n",
+            ),
+        ],
+    );
+    let messages = found(&w, Code::MissingTranslation);
+    assert!(
+        messages.iter().any(|m| m.contains("for name")),
+        "the step's element: {messages:?}"
+    );
+    assert!(
+        messages.iter().any(|m| m.contains("for description;")),
+        "the line: {messages:?}"
+    );
+}

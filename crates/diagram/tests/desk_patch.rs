@@ -90,3 +90,49 @@ fn edits_work_on_a_list_written_at_column_0() {
         checked(&out);
     }
 }
+
+/// The edited glossary line keeps the indent of its list.
+#[test]
+fn a_glossary_edit_keeps_the_indent_of_its_list() {
+    for pad in ["", "    "] {
+        let y = format!(
+            "title: \"T\"\nnodes:\n  - {{id: s, kind: source, label: \"S\", color: \"#E69F00\"}}\n  - {{id: a, kind: document, role: collector, label: \"A\", sources: [s]}}\nglossary:\n{pad}- {{term: AB, full: \"Old\"}}\n{pad}- {{term: CD, full: \"Other\"}}\n"
+        );
+        let json = r#"{"op":"glossary_set","term":"AB","new_term":"AB","full":"New"}"#;
+        let out = apply(&y, &op(json)).unwrap();
+        checked(&out);
+        assert!(
+            out.contains(&format!("\n{pad}- {{term: \"AB\", full: \"New\"}}\n")),
+            "{out}"
+        );
+    }
+}
+
+/// A comment indented less than its entry still belongs to it: the edit says so, not that the YAML broke.
+#[test]
+fn a_low_indent_comment_inside_an_entry_is_named_as_such() {
+    let y = concat!(
+        "title: \"T\"\n",
+        "nodes:\n",
+        "  - id: a\n    kind: program\n",
+        "# why\n",
+        "    role: output\n    label: A\n",
+    );
+    let err = apply(y, &op(r#"{"op":"delete","id":"a"}"#))
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("has a comment inside"), "{err}");
+}
+
+/// A key of a new entry is written into the YAML as it stands: anything but a plain word is refused.
+#[test]
+fn an_added_entry_takes_only_plain_keys() {
+    let y = "title: \"T\"\nnodes:\n  - {id: s, kind: source, label: \"S\", color: \"#E69F00\"}\n";
+    for key in ["a:b", "a,b", "}", ""] {
+        let json = serde_json::json!({
+            "op": "add", "section": "nodes", "fields": {"id": "n", (key): "x"}
+        });
+        let err = apply(y, &op(&json.to_string())).unwrap_err().to_string();
+        assert!(err.contains("bad key"), "{key:?}: {err}");
+    }
+}

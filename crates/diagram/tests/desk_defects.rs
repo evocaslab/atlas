@@ -262,3 +262,48 @@ fn a_page_without_wasm_never_reads_the_model_constant_unguarded() {
     assert!(p.contains("typeof MODEL===\"undefined\")return"));
     assert!(p.contains("const entry=id=>typeof MODEL===\"undefined\"?undefined:"));
 }
+
+/// A serve that is already on the https port belongs to someone else: share must neither replace it nor, on
+/// exit, switch it off.
+#[cfg(unix)]
+#[test]
+fn share_refuses_an_https_port_already_served_and_leaves_it_on() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let dir = tempfile::tempdir().unwrap();
+    let calls = dir.path().join("calls");
+    let fake = dir.path().join("tailscale");
+    std::fs::write(
+        &fake,
+        format!(
+            // Anything but `status` fails, so that a missing check ends the run instead of serving for ever.
+            "#!/bin/sh\necho \"$*\" >> '{}'\n[ \"$2\" = status ] || exit 1\necho '{{\"Web\":{{\"host.example.ts.net:8443\":{{}}}}}}'\n",
+            calls.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let path = std::env::join_paths(
+        std::iter::once(dir.path().to_path_buf()).chain(std::env::split_paths(&path)),
+    )
+    .unwrap();
+
+    let out = bin()
+        .env("PATH", path)
+        .args(["share", "--tailscale", "--port", "0"])
+        .arg(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures/model.diagram.yaml"),
+        )
+        .output()
+        .unwrap();
+
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("already uses https port 8443"), "{err}");
+    assert_eq!(
+        std::fs::read_to_string(&calls).unwrap(),
+        "serve status --json\n"
+    );
+}

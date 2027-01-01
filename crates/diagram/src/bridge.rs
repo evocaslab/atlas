@@ -187,4 +187,13 @@ mod tests {
         assert_eq!(got["svg"].as_str(), Some(want.as_str()));
         assert_eq!(placed.orientation, layout::Orientation::Layers);
     }
+
+    #[test]
+    fn a_model_that_does_not_validate_is_refused_with_its_problems() {
+        let request = r#"{"model":{"title":"T","nodes":[{"id":"a","kind":"program","role":"output","label":"A"}]}}"#;
+        let got: serde_json::Value = serde_json::from_str(&render_json(request)).expect("json");
+        assert_eq!(got["ok"], false, "{got}");
+        let error = got["error"].as_str().expect("text");
+        assert!(error.contains("nobody feeds"), "{error}");
+    }
 }

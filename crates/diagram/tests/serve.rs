@@ -446,6 +446,41 @@ fn undo_and_redo_step_through_the_saved_texts() {
 }
 
 #[test]
+fn a_failed_undo_or_redo_keeps_its_history_entry() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = start(dir.path());
+    let path = dir.path().join("model.yaml");
+    let example = dir.path().join("examples/sales-sample.txt");
+    let away = dir.path().join("examples/sales-sample.away");
+    let before = std::fs::read_to_string(&path).unwrap();
+    let (status, why) = call(
+        &s,
+        "POST",
+        "/patch",
+        r#"{"op":"title","value":"Other title"}"#,
+    );
+    assert!(status.contains("200"), "{status} {why}");
+    let changed = std::fs::read_to_string(&path).unwrap();
+    assert_ne!(changed, before);
+
+    for (step, now, then) in [("/undo", &changed, &before), ("/redo", &before, &changed)] {
+        // Both texts name this file, so neither can be written while it is gone.
+        std::fs::rename(&example, &away).unwrap();
+        let (status, why) = call(&s, "POST", step, "");
+        assert!(
+            !status.contains("200") && !status.contains("409"),
+            "{step} with a missing file: {status} {why}"
+        );
+        assert_eq!(&std::fs::read_to_string(&path).unwrap(), now);
+
+        std::fs::rename(&away, &example).unwrap();
+        let (status, why) = call(&s, "POST", step, "");
+        assert!(status.contains("200"), "{step} again: {status} {why}");
+        assert_eq!(&std::fs::read_to_string(&path).unwrap(), then);
+    }
+}
+
+#[test]
 fn a_stalled_connection_does_not_block_other_requests() {
     let dir = tempfile::tempdir().unwrap();
     let s = start(dir.path());
@@ -568,4 +603,21 @@ fn diff_endpoint_marks_the_working_model_against_a_git_revision() {
     );
     let (status, _) = request(&s, "GET", "/diff", "wrong", &host, "");
     assert!(status.contains("403"), "{status}");
+}
+
+#[test]
+fn a_request_head_over_the_limit_closes_the_connection() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = start(dir.path());
+    let mut c = TcpStream::connect(("127.0.0.1", s.port)).unwrap();
+    // One byte over 64 KiB and no end of the head: without the limit the server would wait for the rest.
+    let mut head = b"GET / HTTP/1.1\r\nX: ".to_vec();
+    head.resize(64 * 1024 + 1, b'a');
+    c.write_all(&head).unwrap();
+    // Shorter than the server's own read timeout of 10 s.
+    c.set_read_timeout(Some(std::time::Duration::from_secs(3)))
+        .unwrap();
+    let mut out = Vec::new();
+    assert_eq!(c.read_to_end(&mut out).unwrap(), 0);
+    assert!(call(&s, "GET", "/", "").0.contains("200"));
 }
