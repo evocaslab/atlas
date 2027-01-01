@@ -4,8 +4,8 @@
 # Usage:
 #   scripts/wasm.sh build         build the module (profile `wasm`), run wasm-opt when it is on PATH, copy it to
 #                                 the assets folder and rewrite the fingerprint beside it
-#   scripts/wasm.sh hosted        build the pushed branch on a GitHub runner (.github/workflows/wasm.yml) and copy the
-#                                 module and its fingerprint back; needs `gh`, commits nothing
+#   scripts/wasm.sh hosted        build the working tree's sources on a GitHub runner (.github/workflows/wasm.yml) and
+#                                 copy the module and its fingerprint back; needs `gh`, commits and pushes nothing
 #   scripts/wasm.sh check         fast gate: compare the fingerprint of the sources with the recorded one (exit 1 when stale)
 #   scripts/wasm.sh fingerprint   print the fingerprint of the sources
 #   scripts/wasm.sh inputs        list the files the fingerprint covers
@@ -110,17 +110,26 @@ build)
     echo "wasm.sh: ${asset} $(wc -c <"${asset}" | tr -d ' ') bytes, fingerprint $(recorded)"
     ;;
 hosted)
-    branch="$(git branch --show-current)"
-    head="$(git rev-parse HEAD)"
-    if [[ -z "${branch}" || "$(git ls-remote origin "refs/heads/${branch}" | cut -f1)" != "${head}" ]]; then
-        echo "wasm.sh: push the branch first: the runner builds origin's copy of it" >&2
+    # The sources travel as a patch on a commit of main: `wasm-check` refuses to commit stale sources, so they
+    # cannot be pushed before the module is built.
+    if [[ -n "$(git ls-files --others --exclude-standard -- crates)" ]]; then
+        echo "wasm.sh: git add the new files under crates/ first: untracked files are not sent" >&2
+        exit 1
+    fi
+    ref="${WASM_REF:-main}" # the ref whose wasm.yml runs; set it to try a change of the workflow itself
+    git fetch -q origin main
+    base="$(git merge-base HEAD origin/main)"
+    patch="$(git diff --binary --full-index "${base}" -- crates Cargo.toml Cargo.lock ':!crates/diagram/assets' |
+        gzip -9 | base64 | tr -d '\n')"
+    if ((${#patch} > 60000)); then
+        echo "wasm.sh: the source changes are too large for a workflow input (${#patch} of 60000); split them" >&2
         exit 1
     fi
     nonce="$$-$(date +%s)"
-    gh workflow run wasm.yml --ref "${branch}" -f "nonce=${nonce}"
+    gh workflow run wasm.yml --ref "${ref}" -f "nonce=${nonce}" -f "base=${base}" -f "patch=${patch}"
     run=""
     for _ in $(seq 20); do
-        run="$(gh run list --workflow wasm.yml --branch "${branch}" --limit 10 --json databaseId,displayTitle \
+        run="$(gh run list --workflow wasm.yml --branch "${ref}" --limit 10 --json databaseId,displayTitle \
             --jq "map(select(.displayTitle | endswith(\"${nonce}\"))) | .[0].databaseId // empty")"
         [[ -n "${run}" ]] && break
         sleep 3

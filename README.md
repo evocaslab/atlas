@@ -142,7 +142,7 @@ or renamed key raises it). The three checks list their findings in it as `diagno
 | Check a rendered page's accessibility without a browser (language, headings, ids, names of controls) | `scripts/page_a11y.py view.html` | `uv` |
 | Tag a release (`push` publishes it) | `just release <version> [push]` | `just`, `git`, the gate's tools |
 | Rebuild the page's layout engine after a change in `crates/diagram-wasm` | `just wasm-build` | `wasm-opt` (binaryen) |
-| The same on a machine that may not compile this repo: a GitHub runner builds the pushed branch | `just wasm-hosted`, then commit the two files | `gh` |
+| The same on a machine that may not compile this repo: a GitHub runner builds your uncommitted sources | `git add` them, `just wasm-hosted`, then commit them with the two files | `gh` |
 | Count the layout's instructions ([crates/speed](crates/speed/README.md)) | `cargo bench -p evocaslab-atlas-speed --bench layout` | `valgrind`, `gungraun-runner` |
 
 The `diagrams` hook redraws the timeline SVG when its model changes; after a renderer change, `cargo test` fails until
