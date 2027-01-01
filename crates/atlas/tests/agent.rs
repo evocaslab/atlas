@@ -378,6 +378,34 @@ fn cli_diff_prints_json_and_renders_only_changed_views() {
 }
 
 #[test]
+fn diff_load_rev_fails_on_invalid_yaml() {
+    let repo = tempfile::tempdir().unwrap();
+    git(repo.path(), &["init", "-q"]);
+    let dir = repo.path().join("docs/atlas");
+    fs::create_dir_all(dir.join("elements")).unwrap();
+    fs::write(dir.join("atlas.yaml"), "format: atlas/0\nworkspace: t\n").unwrap();
+    fs::write(dir.join("elements/s.yaml"), "id: [\n").unwrap();
+    git(repo.path(), &["add", "-A"]);
+    git(repo.path(), &["commit", "-q", "-m", "broken"]);
+    git(repo.path(), &["tag", "broken"]);
+
+    let err = diff::load_rev(&dir, "broken").unwrap_err();
+    assert!(err.starts_with("at `broken`: "), "{err}");
+}
+
+#[test]
+fn help_example_that_writes_an_svg_asks_for_svg() {
+    let out = atlas(&["--help"]);
+    let text = String::from_utf8_lossy(&out.stdout);
+    let examples: Vec<&str> = text.lines().filter(|l| l.contains(".svg")).collect();
+    assert!(!examples.is_empty(), "{text}");
+    assert!(
+        examples.iter().all(|l| l.contains("--format svg")),
+        "{examples:?}"
+    );
+}
+
+#[test]
 fn diff_load_rev_fails_when_revision_lacks_workspace() {
     let repo = tempfile::tempdir().unwrap();
     git(repo.path(), &["init", "-q"]);

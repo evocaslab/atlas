@@ -450,7 +450,7 @@ pub(super) fn render(b: &Behavior) -> String {
         .collect();
     for &(a, k) in &loops {
         let lw = if lr { elabel_box[k].1 } else { elabel_box[k].0 };
-        vtx[a].pad = 30 + lw;
+        vtx[a].pad = vtx[a].pad.max(30 + lw);
     }
     let mut routes: Vec<Route> = Vec::new();
     let mut links: Vec<(usize, usize)> = Vec::new();

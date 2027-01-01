@@ -513,6 +513,20 @@ mod tests {
     }
 
     #[test]
+    fn json_counts_only_the_asked_contexts_declared_couplings() {
+        let found = [Coupling {
+            from: "a".to_owned(),
+            to: "b".to_owned(),
+            declared: true,
+            total: 1,
+            evidence: Vec::new(),
+        }];
+        assert_eq!(to_json(&found, "a")["declared"], 1);
+        assert_eq!(to_json(&found, "b")["declared"], 0);
+        assert_eq!(to_json(&found, "all")["declared"], 1);
+    }
+
+    #[test]
     fn inside_rejects_paths_that_leave_root() {
         let root = Path::new("/repo");
         assert_eq!(inside(root, "../other/Cargo.toml"), None);
