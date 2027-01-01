@@ -323,11 +323,7 @@ fn json_str(text: &str) -> String {
 fn version(opts: &Options) -> String {
     let text = std::fs::read_to_string(&opts.model).unwrap_or_default();
     let mut seen = vec![text];
-    if let Some(mut dir) = opts.model.parent() {
-        // A bare file name has the parent "", which `read_dir` refuses.
-        if dir.as_os_str().is_empty() {
-            dir = Path::new(".");
-        }
+    if let Some(dir) = opts.model.parent() {
         let mut stack = vec![(dir.to_path_buf(), 0_u8)];
         while let Some((d, depth)) = stack.pop() {
             let Ok(entries) = std::fs::read_dir(&d) else {
