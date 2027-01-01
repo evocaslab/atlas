@@ -219,6 +219,43 @@ fn structural_edits_patch_lines_and_refuse_what_breaks_the_model() {
     );
 }
 
+/// An upload over the 4 MB limit is refused by name before any file is stored.
+#[test]
+fn an_upload_over_the_limit_is_refused_and_nothing_is_written() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = start(dir.path());
+    let model = dir.path().join("model.yaml");
+    let before = std::fs::read_to_string(&model).unwrap();
+    let id = first_node_id(&before);
+
+    // 5 592 408 base64 characters decode to 4 MiB and two bytes.
+    let data = "A".repeat(5_592_408);
+    let body = format!(
+        r#"{{"nodes":{{"{id}":{{"add_attachments":[{{"name":"big.bin","data":"{data}"}}]}}}}}}"#
+    );
+    let (status, why) = call(&s, "PUT", "/edits", &body);
+    assert!(status.contains("422"), "{status} {why}");
+    assert!(why.contains("file `big.bin` is larger than 4 MB"), "{why}");
+    assert!(!dir.path().join("model-files").exists());
+    assert_eq!(std::fs::read_to_string(&model).unwrap(), before);
+}
+
+/// A model that does not parse still answers with a page that shows why and lets it be fixed.
+#[test]
+fn an_invalid_model_is_served_as_the_recovery_editor() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = start(dir.path());
+    std::fs::write(dir.path().join("model.yaml"), "title: [broken\n").unwrap();
+
+    let (status, page) = call(&s, "GET", "/", "");
+    assert!(status.contains("200"), "{status}");
+    assert!(page.contains("<pre role=\"alert\">"), "{page}");
+    assert!(
+        page.contains("<textarea id=\"y\"") && page.contains("title: [broken"),
+        "{page}"
+    );
+}
+
 fn first_node_id(yaml: &str) -> String {
     let nodes = yaml.split("\nnodes:").nth(1).unwrap();
     let line = nodes
