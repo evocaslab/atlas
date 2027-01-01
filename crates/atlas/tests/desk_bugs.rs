@@ -251,7 +251,7 @@ fn timeline_steps_and_line_descriptions_need_translations() {
             ),
             (
                 "views/day.yaml",
-                "id: day\ntitle: Day\nlabels: {uk: День}\nstyle: timeline\nsteps:\n  - {element: pack, at: \"01:00\"}\n",
+                "id: day\ntitle: Day\nlabels: {uk: День}\nstyle: timeline\nsteps:\n  - {element: pack}\n",
             ),
             (
                 "views/v.yaml",
