@@ -396,6 +396,14 @@ pub fn undeclared<'a>(found: &'a [Coupling], only: &str) -> Vec<&'a Coupling> {
         .collect()
 }
 
+/// How many couplings of one context (or of `all`) are declared.
+fn declared_count(found: &[Coupling], only: &str) -> usize {
+    found
+        .iter()
+        .filter(|c| c.declared && (only == "all" || c.from == only))
+        .count()
+}
+
 /// The undeclared couplings of all contexts as errors, one per coupling, for `atlas check`.
 #[must_use]
 pub fn findings(found: &[Coupling]) -> Vec<Finding> {
@@ -422,10 +430,7 @@ pub fn findings(found: &[Coupling]) -> Vec<Finding> {
 #[must_use]
 pub fn to_text(found: &[Coupling], only: &str) -> String {
     let bad = undeclared(found, only);
-    let declared = found
-        .iter()
-        .filter(|c| c.declared && (only == "all" || c.from == only))
-        .count();
+    let declared = declared_count(found, only);
     let mut out = format!(
         "drift {only}: {} undeclared cross-context coupling(s); {declared} declared one(s) found in the code\n",
         bad.len()
@@ -453,7 +458,7 @@ pub fn to_json(found: &[Coupling], only: &str) -> Value {
         .into_iter()
         .map(|c| json!({"from": c.from, "to": c.to, "total": c.total, "evidence": c.evidence}))
         .collect();
-    json!({"context": only, "undeclared": bad, "declared": found.iter().filter(|c| c.declared).count()})
+    json!({"context": only, "undeclared": bad, "declared": declared_count(found, only)})
 }
 
 #[cfg(test)]
@@ -505,6 +510,20 @@ mod tests {
         ];
         let (ws, _) = crate::load::load_texts(&files).unwrap();
         assert_eq!(scan(&ws, dir.path()).len(), 1);
+    }
+
+    #[test]
+    fn json_counts_only_the_asked_contexts_declared_couplings() {
+        let found = [Coupling {
+            from: "a".to_owned(),
+            to: "b".to_owned(),
+            declared: true,
+            total: 1,
+            evidence: Vec::new(),
+        }];
+        assert_eq!(to_json(&found, "a")["declared"], 1);
+        assert_eq!(to_json(&found, "b")["declared"], 0);
+        assert_eq!(to_json(&found, "all")["declared"], 1);
     }
 
     #[test]

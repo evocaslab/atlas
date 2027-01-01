@@ -163,6 +163,36 @@ edges:
     assert_eq!(svg.matches(r#"class="diff-strike""#).count(), 2 + 1);
 }
 
+#[test]
+fn narrow_takes_two_valid_models_when_a_source_became_a_box() {
+    let old = parse(
+        r##"
+title: "T"
+nodes:
+  - {id: a, kind: source, label: "A", color: "#E69F00"}
+  - {id: b, kind: source, label: "B", color: "#009E73"}
+  - {id: d, kind: document, role: collector, label: "D", sources: [a]}
+  - {id: o, kind: program, role: output, label: "O"}
+edges:
+  - {from: d, to: o}
+"##,
+    );
+    let new = parse(
+        r##"
+title: "T"
+nodes:
+  - {id: b, kind: source, label: "B", color: "#009E73"}
+  - {id: a, kind: document, role: collector, label: "A", sources: [b]}
+  - {id: o, kind: program, role: output, label: "O"}
+edges:
+  - {from: a, to: o}
+"##,
+    );
+    let (old, new) = diff::narrow(&old, &new, &[], &[]).unwrap_or_else(|e| panic!("{e}"));
+    let svg = marked_svg(&old, &new);
+    assert!(svg.contains(r#"data-id="d""#), "the removed box is drawn");
+}
+
 /// A hook (the gate) sets `GIT_DIR` and friends; the scratch repos must not see them.
 fn clean_git_env(cmd: &mut Command) {
     // A hook (the gate) sets `GIT_DIR` and friends; the scratch repos must not see them.

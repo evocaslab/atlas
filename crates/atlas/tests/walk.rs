@@ -77,6 +77,20 @@ fn messages(ws: &Workspace) -> Vec<String> {
 }
 
 #[test]
+fn walk_without_initial_node_is_an_error() {
+    let w = ws(with_parent(vec![
+        element("f.build", "Build", "step"),
+        element("f.done", "Done", "final"),
+        relation("f.build", "f.done", None),
+    ]));
+    let err = walk::walk(&w, "flow", &walk::Answers::new()).unwrap_err();
+    assert_eq!(
+        err,
+        "view `flow` has no node tagged `initial` to start from"
+    );
+}
+
+#[test]
 fn a_sound_flow_has_no_findings() {
     assert_eq!(messages(&good()), Vec::<String>::new());
 }

@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- Diagram flow charts: a loop-back line no longer runs through a note, neither leaving its box nor entering its
+  target, and a narrow self-loop label no longer takes away the room of a wider one on the same box.
+- Diagram: a line label wider than the portrait (`bands`) layout no longer stops the render, and `diff` accepts two
+  valid models where a source became a box.
+- Diagram page without the wasm module: the hint on a collapsed container follows the canvas language.
+- `evocaslab-atlas --help` shows `--format svg` in the example that writes an SVG file, and `docs/format.md` is
+  corrected on `kind` in box views, the Mermaid exports and `direction`.
 - Diagram `serve`: a model given as a bare file name offers a reload when a file beside it changes.
 - Diagram `share`: the printed address matches `--bind`, also for a LAN or IPv6 address.
 - Diagram: a PDF render removes `.edits.json.bak`; `diff --hide` of a source and `diff --fold parent,child` work.

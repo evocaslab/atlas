@@ -609,7 +609,13 @@ fn frame(
 fn label_x(taken: &mut Vec<(i32, i32, i32)>, y: i32, x1: i32, x2: i32, label: &str) -> i32 {
     let len = metrics::width(label, 11, false) + 12;
     let (lo, hi) = (x1.min(x2), x1.max(x2));
-    let mid = i32::midpoint(lo, hi).clamp(len / 2 + 4, BAND_W - len / 2 - 4);
+    // A label wider than the canvas has no room to move in: it is centred on the canvas.
+    let margin = len / 2 + 4;
+    let mid = if margin > BAND_W - margin {
+        BAND_W / 2
+    } else {
+        i32::midpoint(lo, hi).clamp(margin, BAND_W - margin)
+    };
     let free = |x: i32, taken: &[(i32, i32, i32)]| {
         taken
             .iter()
