@@ -33,7 +33,7 @@ Display and wordmark: Space Mono (Bold). Body: Source Sans 3. Both from Google F
 
 ## Animated variant
 
-`mark-animated.svg` (R-2611071424-c622): the four nodes pop in, the frame draws around them, then the accent node pulses
-every 3 s. Pure CSS inside the SVG (no script), follows `prefers-color-scheme`, and shows the finished static mark under
+`mark-animated.svg` (R-2611071424-c622): the four nodes pop in and the frame draws around them, once, then it rests as the
+still mark. Pure CSS inside the SVG (no script), follows `prefers-color-scheme`, and shows the finished static mark under
 `prefers-reduced-motion`. Use it for loading and splash screens, the web app's first paint and the README header; use the
 static `mark.svg` everywhere else, and never animate the favicon. The motion is tied to the mark: do not reuse it on other shapes.
