@@ -420,11 +420,13 @@ fn load_what_is_there(text: &str, file: &std::path::Path) -> Result<Model, Rende
     let attach = |list: &mut [Attachment]| {
         for a in list {
             a.data = a.file.as_ref().and_then(|f| {
+                // omma:ignore RS017 the user's own model names the files to embed (SECURITY.md)
                 let bytes = std::fs::read(base.join(f)).ok()?;
                 (bytes.len() <= MAX_ATTACHMENT).then(|| (attachment_type(f).to_owned(), bytes))
             });
         }
     };
+    // omma:ignore RS017 the user's own model names the files to embed (SECURITY.md)
     let read = |f: &str| std::fs::read_to_string(base.join(f)).unwrap_or_default();
     attach(&mut model.attachments);
     for node in &mut model.nodes {
@@ -441,6 +443,7 @@ fn load_what_is_there(text: &str, file: &std::path::Path) -> Result<Model, Rende
                 .images
                 .iter()
                 .filter_map(|i| {
+                    // omma:ignore RS017 the user's own model names the files to embed (SECURITY.md)
                     let bytes = std::fs::read(base.join(i)).ok()?;
                     Some((media_type(i).to_owned(), bytes))
                 })

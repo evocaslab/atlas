@@ -74,15 +74,16 @@ jobs:
   # macOS runs nightly and before a release (nightly-macos.yml), not on a pull request or main run: GitHub often gives
   # no macOS runner, and that turned them red.
   action:
+    if: ${{ !inputs.macos }}
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.macos && '["macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     permissions:
       contents: read
-    steps:
+    steps: &action-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
@@ -99,3 +100,12 @@ jobs:
         with:
           workspace: docs/architecture/dev-flow
           version: ${{ steps.release.outputs.tag }}
+
+  # The same steps on macOS. A fixed runner label: a runner chosen by an input fails HQ's public-repo check.
+  action-macos:
+    if: ${{ inputs.macos }}
+    runs-on: macos-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps: *action-steps

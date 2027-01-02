@@ -8,4 +8,4 @@ sources:
   - {kind: file, ref: .github/workflows/nightly-macos.yml}
   - {kind: file, ref: .github/workflows/speed.yml}
 effect: blocks the next release tag
-description: "nightly-macos.yml runs the action job on macOS, daily, by hand and before a release. Its verdict job says NOT RUN when no runner came. speed.yml runs daily too, as a report that blocks nothing."
+description: "nightly-macos.yml runs the action-macos job (the action job's steps) on macOS, daily, by hand and before a release. Its verdict job says NOT RUN when no runner came. speed.yml runs daily too, as a report that blocks nothing."

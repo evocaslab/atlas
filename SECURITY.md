@@ -12,6 +12,12 @@ GitHub, email **[security@evocaslab.com](mailto:security@evocaslab.com)**.
 
 Include what you found, how to reproduce it and the version. A first answer comes within a week.
 
+## Model files and local files
+
+A diagram model file can name files to embed (`example_file`, `images`, `attachments`). The tool reads them from the
+paths given, also absolute ones and ones outside the model's folder, and puts their content into the output. Render
+only model files you trust, and look at a model from someone else before you share what it rendered.
+
 ## Static scans
 
 The last static security scan and its findings: [security scan record](docs/security-scan.md).
