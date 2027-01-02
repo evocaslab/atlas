@@ -63,8 +63,7 @@ the model is `docs/architecture/dev-flow` (Atlas; `evocaslab-atlas validate docs
 
 ## Tasks live in HQ
 
-This repo keeps no `docs/backlog/B-*.md` files: its tasks live in HQ's backlog (`backlog_repo.source = hub`,
-exported at `b39e45cc49fc6fc4a389b400862be0b13c9bdff2`). Pick, claim, note, file and close them with the `hq` MCP (`backlog_next`,
+This repo keeps no `docs/backlog/B-*.md` files: its tasks live in HQ's backlog (`backlog_repo.source = hub`). Pick, claim, note, file and close them with the `hq` MCP (`backlog_next`,
 `backlog_file`, `backlog_done`) or `hq backlog`; the `no-backlog-files` hook refuses an item file. The old
-text of an item: `git show b39e45cc49fc6fc4a389b400862be0b13c9bdff2:docs/backlog/<id>.md`. Practice:
+text of an item: `git log --diff-filter=D -p -- docs/backlog/<id>.md`. Practice:
 [tasks-in-hq](https://hq.evocaslab.com/id/P-s0srp/tasks-in-hq).
