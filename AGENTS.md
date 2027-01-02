@@ -46,7 +46,7 @@ the model is `docs/architecture/dev-flow` (Atlas; `evocaslab-atlas validate docs
 | T1 push | `just q-check`, the pre-push hook | the same hooks on all files, plus `cargo test` (pre-push stage), before hand-back |
 | T2 landing | `check.yml` on a pull request, required check `gate` | the same hooks on a runner; no browser or e2e layer exists. The `action` job runs `action.yml` on Linux and Windows (not required; macOS is T4). `autofix.yml` commits formatter changes to an own pull request, runs the gate on that commit merged with the base branch and reports it as the status `gate` |
 | T3 main | `check.yml` on push to main | the same gate again; nothing heavier to add |
-| T4 nightly | `nightly.yml`, daily at 02:13 UTC and by hand | the same hooks, then `gitleaks-history` over the whole git history; a second job runs `just q-deny` (cargo-deny). `nightly-macos.yml`, daily at 03:17 UTC, by hand and before a release, runs the `action` job on macOS; its `verdict` job says NOT RUN when no runner came |
+| T4 nightly | `nightly.yml`, daily at 02:13 UTC and by hand | the same hooks, then `gitleaks-history` over the whole git history; a second job runs `just q-deny` (cargo-deny). `nightly-macos.yml`, daily at 03:17 UTC, by hand and before a release, runs the `action-macos` job (the `action` job's steps) on macOS; its `verdict` job says NOT RUN when no runner came |
 
 - A red T4 blocks the next release tag, never a landing. `just q-ommascan` stays manual.
 - `speed.yml` (pull requests, daily at 03:43 UTC and by hand) reports the layout's instruction counts against the base

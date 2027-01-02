@@ -4,3 +4,4 @@ title: "atlas dev flow: commit to release"
 sources:
   - {repo: evocaslab/atlas, path: ., model: docs/architecture/dev-flow/}
 imports: []
+# 2027-01-02: the macOS run of the action is its own job in check.yml (a fixed runner label); the flow is unchanged.
